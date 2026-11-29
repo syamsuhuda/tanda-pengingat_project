@@ -881,7 +881,9 @@ export function ItineraryTab({
                 if (!g.ok) return `${g.name} (gagal${g.error ? `: ${g.error}` : ""})`;
                 const tagInfo =
                   g.mentionMode === "all"
-                    ? "Tag semua"
+                    ? g.mentionedCount > 0
+                      ? `Tag semua: ${g.mentionedCount} anggota`
+                      : "Tag semua"
                     : g.mentionMode === "selected"
                       ? `Tag ${g.mentionedCount} anggota`
                       : "Tanpa tag";

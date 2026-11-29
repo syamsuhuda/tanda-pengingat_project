@@ -414,12 +414,12 @@ export function WhatsAppGroupPicker({
                     </p>
                     <p className="text-[11px] text-[var(--ink-muted)]">
                       {selGroup.mentionMode === "all"
-                        ? "Tag semua anggota (hidetag)"
+                        ? "Tag semua anggota: menandai anggota dengan @nama secara ringkas di bagian bawah pesan agar langsung mendapat notifikasi."
                         : selGroup.mentionMode === "selected"
                           ? selGroup.mentionJids.length > 0
-                            ? `Tag ${selGroup.mentionJids.length} anggota terpilih`
-                            : "Pilih anggota yang ingin di-tag"
-                          : "Tanpa tag (paling aman)"}
+                            ? `Tag ${selGroup.mentionJids.length} anggota: menandai anggota terpilih dengan @nama secara ringkas di bagian bawah pesan.`
+                            : "Pilih anggota yang ingin ditandai dengan @nama di bagian bawah pesan."
+                          : "Tanpa tag (paling aman, tidak mengirim notifikasi mention)."}
                     </p>
                   </div>
 

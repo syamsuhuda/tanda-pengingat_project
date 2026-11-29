@@ -20,7 +20,10 @@ import {
 import type { RecipientAddress } from "@/lib/types";
 import { sendItinerarySchema } from "@/lib/validators";
 import { sendWhatsAppMessage } from "@/lib/whatsapp";
-import { buildItineraryWhatsApp } from "@/lib/whatsapp-templates";
+import {
+  buildItineraryWhatsApp,
+  resolveWhatsAppItineraryIntro,
+} from "@/lib/whatsapp-templates";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -271,15 +274,26 @@ export async function POST(request: Request) {
         }
         sentStep += 1;
 
+        const targetRecipientName = target.name ?? dateRecipientName;
+        const waIntro = resolveWhatsAppItineraryIntro({
+          mode,
+          tone: messageTone,
+          senderName: resolvedSenderName,
+          recipientName: targetRecipientName,
+          categoryLabel: resolvedCategoryLabel,
+          sessionCount: sessions.length,
+          customIntroMessage,
+        });
+
         const res = await sendWhatsAppMessage(
           target.phone,
           buildItineraryWhatsApp({
             mode,
             subject,
             senderName: resolvedSenderName,
-            recipientName: target.name ?? dateRecipientName,
+            recipientName: targetRecipientName,
             categoryLabel: resolvedCategoryLabel,
-            customIntroMessage,
+            customIntroMessage: waIntro,
             sessions,
           }),
         );
@@ -294,6 +308,14 @@ export async function POST(request: Request) {
 
         const mentionAll = group.mentionMode === "all";
         const mentions = group.mentionMode === "selected" ? group.mentionJids : undefined;
+        const waGroupIntro = resolveWhatsAppItineraryIntro({
+          mode,
+          tone: messageTone,
+          senderName: resolvedSenderName,
+          categoryLabel: resolvedCategoryLabel,
+          sessionCount: sessions.length,
+          customIntroMessage,
+        });
 
         const res = await sendWhatsAppMessage({
           to: group.id,
@@ -302,7 +324,7 @@ export async function POST(request: Request) {
             subject,
             senderName: resolvedSenderName,
             categoryLabel: resolvedCategoryLabel,
-            customIntroMessage,
+            customIntroMessage: waGroupIntro,
             sessions,
             isGroup: true,
           }),
@@ -318,7 +340,8 @@ export async function POST(request: Request) {
           ...(res.error ? { error: res.error } : {}),
           mentionMode: group.mentionMode,
           mentionedCount:
-            group.mentionMode === "selected" ? group.mentionJids.length : 0,
+            res.mentionedCount ??
+            (group.mentionMode === "selected" ? group.mentionJids.length : 0),
         });
       }
 
@@ -391,7 +414,9 @@ export async function POST(request: Request) {
       .map((g) => {
         const tagLabel =
           g.mentionMode === "all"
-            ? "Tag semua"
+            ? g.mentionedCount > 0
+              ? `Tag semua: ${g.mentionedCount} anggota`
+              : "Tag semua"
             : g.mentionMode === "selected"
               ? `Tag ${g.mentionedCount} anggota`
               : "Tanpa tag";

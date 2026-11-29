@@ -14,6 +14,7 @@ export interface WhatsAppSendResult {
   ok: boolean;
   to: string;
   messageId?: string;
+  mentionedCount?: number;
   error?: string;
 }
 
@@ -569,13 +570,20 @@ export async function sendWhatsAppMessage(
       signal: AbortSignal.timeout(12000),
     });
 
-    let bodyData: { ok?: unknown; messageId?: unknown; id?: unknown; error?: unknown; message?: unknown } | null =
-      null;
+    let bodyData: {
+      ok?: unknown;
+      messageId?: unknown;
+      id?: unknown;
+      mentionedCount?: unknown;
+      error?: unknown;
+      message?: unknown;
+    } | null = null;
     try {
       bodyData = (await response.json()) as {
         ok?: unknown;
         messageId?: unknown;
         id?: unknown;
+        mentionedCount?: unknown;
         error?: unknown;
         message?: unknown;
       };
@@ -602,10 +610,16 @@ export async function sendWhatsAppMessage(
           ? bodyData.id
           : undefined;
 
+    const mentionedCount =
+      typeof bodyData?.mentionedCount === "number" && Number.isFinite(bodyData.mentionedCount)
+        ? Math.max(0, Math.floor(bodyData.mentionedCount))
+        : undefined;
+
     return {
       ok: true,
       to: targetRecipient,
       ...(messageId ? { messageId } : {}),
+      ...(mentionedCount !== undefined ? { mentionedCount } : {}),
     };
   } catch (error) {
     const isTimeout =
