@@ -10,6 +10,8 @@ interface AttendanceCopyVariant {
   body: string;
 }
 
+const SECTION_DIVIDER = "──────────────";
+
 const STAGE_CTA_LINE: Record<AttendanceStage | "manual", string> = {
   morning: "Kalau udah absen, klik di sini ya:",
   afternoon: "Kalau lagi senggang, klik di sini ya buat konfirmasi:",
@@ -172,17 +174,16 @@ export function buildAttendanceReminderWhatsApp(params: {
   const ctaLine = STAGE_CTA_LINE[params.stage];
 
   const blocks: string[] = [
-    greeting,
-    body,
+    `${greeting}\n${body}`,
     `Tanggal: *${dateLabel}*`,
+    SECTION_DIVIDER,
   ];
 
   if (cleanNote) {
-    blocks.push(`*Catatan dari ${cleanSenderName}:*`, cleanNote);
+    blocks.push(`*Catatan dari ${cleanSenderName}:*\n${cleanNote}`, SECTION_DIVIDER);
   }
 
-  blocks.push(`${ctaLine}\n${params.confirmUrl}`);
-  blocks.push(`— ${cleanSenderName}`);
+  blocks.push(`${ctaLine}\n${params.confirmUrl}`, `— ${cleanSenderName}`);
 
   return blocks.join("\n\n");
 }
