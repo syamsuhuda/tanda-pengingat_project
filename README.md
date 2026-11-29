@@ -1,181 +1,226 @@
-# Pengingat Jadwal
+# Tanda Pengingat Dashboard (`tanda-pengingat-dashboard`)
 
-Aplikasi web full-stack dan sistem otomasi latar belakang untuk **Pengingat Absen Harian (WIB)** serta **Generator Undangan Itinerary & Acara** yang terintegrasi langsung ke Gmail dan Google Calendar (RFC 5545/5546). Seluruh komponen dibangun untuk berjalan 100% pada paket gratis (Vercel Hobby, Upstash Redis Free Tier, Gmail SMTP App Password, dan GitHub Actions atau cron-job.org).
+Dashboard operasional berbasis Next.js App Router untuk mengotomatiskan pengingat absen harian (WIB / `Asia/Jakarta`) dan mengirim undangan jadwal/itinerary melalui Email (`.ics` kalender) serta WhatsApp (pribadi dan grup).
+
+## Arsitektur & Alur Integrasi
+
+```text
+  [cron-job.org / GitHub Actions]
+         |  POST atau GET /api/cron/attendance
+         |  Header: Authorization: Bearer <CRON_SECRET>
+         v
+  +----------------------------------------------------+
+  |  tanda-pengingat-dashboard (Next.js App Router)    |
+  |  - /              : Dashboard (Kontrol Absen &     |
+  |                     Undangan & Itinerary)          |
+  |  - /confirm       : Halaman konfirmasi penerima    |
+  |  - /api/*         : Auth, Cron, WA Proxy, Itinerary|
+  +----------------------------------------------------+
+     |                |                    |
+     | REST API       | SMTP (port 465)    | HTTP + x-api-key
+     v                v                    v
+  [Upstash Redis]  [Gmail SMTP]      [tanda-wa-gateway (VPS)]
+  State jadwal,    Email pengingat   Kirim pesan pribadi/grup,
+  log, kontak,     & lampiran .ics   tarik daftar grup & anggota
+  token & PIN
+```
+
+- **State di Upstash Redis:** Pengaturan penerima aktif, jadwal per slot, hari libur, catatan kecil, kontak tersimpan, dan 30 entri terakhir Log Aktivitas disimpan di Redis via REST API (`@upstash/redis`), dengan fallback ke env saat belum diubah dari dashboard.
+- **Konfirmasi Aman (`/confirm`):** Tautan konfirmasi memakai token HMAC-SHA256 harian (`date` + `token`). Request `GET` hanya membaca status (read-only) agar link preview atau scanner email tidak memicu konfirmasi otomatis; status baru tercatat saat penerima menekan tombol konfirmasi (`POST /api/attendance/confirm`).
+
+---
 
 ## Fitur Utama
 
-1. **Pengingat Absen Harian Fleksibel & Smart Dispatcher (`Asia/Jakarta` / WIB):**
-   - **Jam kirim fleksibel dari dashboard (`bot:config:schedule`):** Default `09:00` (`morning`), `15:00` (`afternoon`), dan `20:30 WIB` (`urgent`), seluruhnya dapat diubah (interval 30 menit) atau dinonaktifkan per tahap dengan validasi urutan kronologis `Pagi < Sore < Urgent`.
-   - **Smart Dispatcher (`stage: "auto"`):** Dipicu setiap 30 menit (`0,30 * * * *`), memiliki jendela toleransi 90 menit untuk menahan jitter cron, memprioritaskan `urgent > afternoon > morning`, dan tidak memenuhi log aktivitas saat belum waktunya (`skipped_not_due`).
-   - **Pagi (`morning`):** Mengirim pengingat pagi + undangan kalender `.ics` berdurasi 30 menit mengikuti jam pagi aktif (`VALARM` 15 menit) dan tombol tambah manual Google Calendar.
-   - **Sore (`afternoon`):** Pengecekan sore jika hari ini belum dikonfirmasi (tanpa duplikat `.ics`, hanya tautan konfirmasi).
-   - **Urgent (`urgent`):** Jika masih belum dikonfirmasi, mengirim peringatan urgent ke penerima aktif sekaligus email eskalasi terpisah ke `MY_EMAIL` secara paralel (`Promise.allSettled`).
-2. **Penerima Dinamis, Pesan Khusus, & Jadwal Libur Fleksibel (Off-Days):**
-   - **Penerima aktif dinamis (`bot:config:recipient`):** Nama dan email pasangan dapat diubah langsung dari dashboard (fallback otomatis ke `PARTNER_NAME`/`PARTNER_EMAIL` di env) dan langsung sinkron ke mode **Date Itinerary**.
-   - **Pesan khusus pengingat (`bot:config:custom_message`):** Catatan pribadi yang disisipkan ke email pengingat otomatis, dapat diatur **Hanya untuk hari ini** (otomatis hilang besok) atau **Pakai terus sampai saya ubah**.
-   - **Jadwal libur fleksibel / shift off-days (`bot:config:off_days`):** Tombol cepat **Liburkan Hari Ini** / **Liburkan Besok** dan penjadwalan tanggal libur mendatang (otomatis *prune* tanggal lampau di Redis).
-3. **Konfirmasi Aman Anti-Scanner Email (`/confirm`):**
-   - Tautan email memuat `date` dan `token` HMAC-SHA256 berbasis `attendance-confirm:{date}` (tetap valid walaupun email penerima diganti di tengah hari).
-   - Permintaan `GET` pada halaman `/confirm` bersifat read-only (tidak mengubah Redis), sehingga pemindai tautan email otomatis tidak memicu konfirmasi palsu.
-   - Konfirmasi baru disimpan saat pengguna menekan tombol **Konfirmasi: Saya Sudah Absen** (`POST /api/attendance/confirm`, TTL 48 jam, idempotent, jendela validasi hari ini dan H-1 WIB).
-4. **Generator Undangan Itinerary Date & Acara Teman:**
-   - **Mode Date Itinerary:** Penerima otomatis mengikuti penerima aktif terbaru dari server.
-   - **Mode Acara / Hangout Teman:** Pemilih kontak tersimpan dengan filter grup dan pilih semua per grup, input chip email manual, modal CRUD **Kelola Kontak** di Redis, maksimal 30 penerima unik dalam satu transaksi SMTP.
-   - Mendukung acara tunggal maupun multi-sesi (otomatis salin tanggal dan saran jam berikutnya, pindah urutan naik/turun, dukungan lintas tengah malam `+1 hari`), pilihan alarm (`15`, `30`, `60` menit), pilihan 1 file `.ics` gabungan atau file `.ics` terpisah per sesi, serta pratinjau timeline sebelum dikirim.
+### 1. Kontrol Absen
+- **3 Slot Pengingat Otomatis (WIB) + Kirim Manual:**
+  - Slot default adalah `09:00` (Pagi), `15:00` (Siang/Sore), dan `20:30` (Malam/Urgent). Jam dan status aktif tiap slot dapat diubah dari dashboard dengan validasi urutan `Pagi < Sore < Urgent`.
+  - Endpoint cron `stage: "auto"` mengevaluasi jendela kirim aktif dan memakai lock di Redis agar slot yang sama tidak terkirim dua kali pada hari yang sama.
+  - Pengingat juga dapat dipicu langsung kapan saja melalui modal **Kirim Pengingat Sekarang**.
+- **Kanal Fleksibel & Halaman Konfirmasi Non-Teknis:**
+  - Kanal pengingat dapat dipilih antara `Email`, `WhatsApp`, atau `Keduanya`.
+  - Halaman `/confirm` menggunakan bahasa sehari-hari tanpa istilah teknis dan berlaku untuk tanggal hari ini atau H-1 (WIB).
+- **Catatan Kecil & Rotasi Pesan WhatsApp:**
+  - Catatan kecil bisa diset `Hanya hari ini` atau `Pakai terus`.
+  - Pesan WhatsApp pengingat otomatis memiliki 6 variasi kalimat pembuka yang berotasi setiap hari berdasarkan tanggal WIB agar tidak terasa monoton, dipisahkan dengan pembatas garis tipis dan jeda antar-blok.
+- **Jadwal Libur Dua Lapisan (WIB):**
+  - Mendukung **Libur Rutin Mingguan** (Senin–Minggu) dan **Libur Tanggal Khusus/Shift**, tombol cepat liburkan hari ini/besok, serta override **Aktifkan Khusus Hari Ini** apabila hari libur rutin mendadak tetap masuk.
+- **Kontrol Operasional:**
+  - Mode **Jeda Bot** sementara dengan catatan jeda opsional.
+  - **Log Aktivitas Terakhir** dengan filter `Semua`, `Absen`, dan `Kirim`.
+  - Modal tunggal **Diagnosa Kesehatan Bot** untuk mengecek status WhatsApp Gateway, Gmail SMTP, Upstash Redis, dan ping terakhir cron scheduler.
 
-## Stack Teknologi
-
-- **Framework:** Next.js App Router, React 19, TypeScript (`strict: true`), Tailwind CSS v4, Zod, Lucide React
-- **Storage:** Upstash Redis via `@upstash/redis` (REST API saja)
-- **Email & Kalender:** Nodemailer via Gmail SMTP (`smtp.gmail.com`, port `465`, `secure: true`) dengan payload MIME berlapis (`text/plain`, `text/html`, inline `text/calendar; charset="utf-8"; method=REQUEST`, dan lampiran `.ics`)
-- **Scheduler:** GitHub Actions Cron Job (`0,30 * * * *`) atau alternatif gratis `cron-job.org`
-
----
-
-## Panduan Setup Lengkap
-
-### 1. Siapkan Gmail App Password
-
-Gmail memblokir login SMTP memakai password akun biasa. Buat App Password khusus:
-
-1. Buka [Google Account Security](https://myaccount.google.com/security).
-2. Pastikan **2-Step Verification (Verifikasi 2 Langkah)** sudah aktif.
-3. Cari menu **App passwords** (atau buka langsung [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords)).
-4. Masukkan nama aplikasi, misalnya `Pengingat Jadwal`, lalu klik **Create**.
-5. Salin 16 karakter App Password yang muncul ke `GMAIL_APP_PASSWORD` (spasi otomatis dibersihkan di server).
-
-### 2. Siapkan Upstash Redis (Free Tier)
-
-1. Daftar atau masuk di [console.upstash.com](https://console.upstash.com).
-2. Klik **Create Database**, pilih region terdekat (misalnya `ap-southeast-1` Singapura) dan paket Free.
-3. Pada halaman detail database, buka bagian **REST API** (jangan pakai koneksi TCP `redis://`).
-4. Salin nilai `UPSTASH_REDIS_REST_URL` dan `UPSTASH_REDIS_REST_TOKEN`.
-
-### 3. Generate Secrets Keamanan
-
-Instal dependensi lalu jalankan skrip generator:
-
-```bash
-npm install
-npm run secrets:generate
-```
-
-Anda juga bisa langsung menyertakan PIN sebagai argumen (contoh PIN 6 digit):
-
-```bash
-node scripts/generate-secrets.mjs 123456
-```
-
-Skrip akan mencetak 4 variabel berikut:
-- `APP_PIN_HASH` (hash SHA-256 dari PIN Anda)
-- `SESSION_SECRET` (64 karakter hex acak untuk tanda tangan session cookie)
-- `CRON_SECRET` (64 karakter hex acak untuk autentikasi endpoint cron)
-- `HMAC_SECRET` (64 karakter hex acak untuk tanda tangan tautan `/confirm`)
-
-### 4. Konfigurasi Environment Lokal
-
-Salin `.env.example` menjadi `.env.local` lalu lengkapi seluruh nilai:
-
-```bash
-cp .env.example .env.local
-```
-
-Daftar lengkap variabel server:
-
-| Variabel | Keterangan |
-|---|---|
-| `GMAIL_USER` | Alamat Gmail pengirim |
-| `GMAIL_APP_PASSWORD` | App Password 16 karakter Gmail |
-| `SENDER_NAME` | Nama tampil pengirim pada email dan properti `ORGANIZER` ICS |
-| `PARTNER_EMAIL` | Email penerima bawaan (fallback bila belum diubah dari dashboard) |
-| `PARTNER_NAME` | Nama panggilan penerima bawaan |
-| `MY_EMAIL` | Email Anda untuk menerima notifikasi eskalasi urgent |
-| `UPSTASH_REDIS_REST_URL` | Endpoint REST Upstash Redis |
-| `UPSTASH_REDIS_REST_TOKEN` | Token REST Upstash Redis |
-| `APP_PIN_HASH` | Hash SHA-256 hex (64 karakter) dari PIN dashboard |
-| `SESSION_SECRET` | Secret minimal 32 karakter untuk session cookie |
-| `CRON_SECRET` | Secret minimal 32 karakter untuk header `Bearer` cron |
-| `HMAC_SECRET` | Secret minimal 32 karakter untuk token konfirmasi absen |
-| `APP_URL` | URL publik aplikasi (contoh `https://proyek-anda.vercel.app`) |
-
-Jalankan secara lokal:
-
-```bash
-npm run dev
-```
-
-Buka `http://localhost:3000`. Anda akan diarahkan ke `/login` untuk memasukkan PIN.
-
-### 5. Deploy ke Vercel Hobby
-
-1. Push repositori ini ke GitHub (atau deploy langsung via Vercel CLI).
-2. Buka [vercel.com](https://vercel.com), klik **Add New Project**, lalu impor proyek ini.
-3. Pada menu **Settings > Environment Variables**, tambahkan seluruh 13 variabel di atas (pastikan `APP_URL` diisi domain produksi Vercel Anda, tanpa garis miring di akhir).
-4. Klik **Deploy**.
-
-### 6. Konfigurasi Scheduler Otomatis (Pilih Salah Satu)
-
-#### Opsi A: GitHub Actions Cron (Direkomendasikan jika memakai GitHub)
-1. Buka repositori GitHub Anda, lalu masuk ke **Settings > Secrets and variables > Actions**.
-2. Tambahkan 2 **Repository Secrets**:
-   - `APP_URL`: URL produksi Vercel Anda (contoh: `https://pengingat-jadwal.vercel.app`)
-   - `CRON_SECRET`: nilai yang persis sama dengan `CRON_SECRET` di Vercel Environment Variables.
-3. Buka tab **Actions** dan pastikan workflow `Daily Attendance Reminder Cron` (jadwal `0,30 * * * *`, memanggil `{"stage":"auto"}`) serta `Keep GitHub Actions Active` dalam keadaan aktif.
-
-#### Opsi B: cron-job.org (Direkomendasikan untuk Presisi Menit Bebas `00`–`59`)
-Jika Anda mengatur jam & menit bebas (misalnya `09:07`, `16:23`, `20:55` WIB) dan ingin email terkirim tepat pada menit tersebut tanpa menunggu antrean GitHub Actions:
-
-1. Buat akun gratis di [cron-job.org](https://cron-job.org), lalu klik **Create cronjob**.
-2. Isi konfigurasi dasar:
-   - **Title:** `Pengingat Absen Smart Dispatcher`
-   - **URL:** `https://<domain-vercel-anda>/api/cron/attendance`
-   - **Execution schedule:** pilih **Every 1 minute** atau **Every 5 minutes** (aman untuk kuota gratis & menjaga status scheduler dashboard tetap hijau).
-3. Buka tab **Advanced**:
-   - **Request method:** `POST` (endpoint juga mendukung `GET` dengan header yang sama)
-   - **Headers:** tambahkan dua header berikut:
-     - `Authorization`: `Bearer <CRON_SECRET_ANDA>`
-     - `Content-Type`: `application/json`
-   - **Request body:**
-     ```json
-     {"stage":"auto"}
-     ```
-4. Klik **Test Run** untuk memastikan server membalas HTTP `200`, lalu klik **Create**.
+### 2. Undangan & Itinerary
+- **Dua Mode Pengiriman:**
+  - `Date Itinerary`: Penerima otomatis sinkron dengan penerima aktif di Kontrol Absen; nama pengirim memakai default pasangan dan bisa diubah per undangan.
+  - `Acara & Kegiatan`: Mendukung daftar kontak tersimpan per grup, input email manual, dan pengiriman ke **Grup WhatsApp**.
+- **Multi-Sesi WIB & Lampiran Kalender `.ics`:**
+  - Mendukung satu atau banyak sesi (hingga 15 sesi, termasuk jadwal lintas tengah malam `+1 hari`), lokasi, link Google Maps, serta catatan per sesi.
+  - Untuk kanal Email, melampirkan file `.ics` (gabungan atau terpisah per sesi) dengan pilihan alarm `15`, `30`, atau `60` menit sebelum mulai.
+- **Integrasi Grup WhatsApp & Anti-Ban Pacing:**
+  - Menarik daftar grup dan daftar anggota langsung dari `tanda-wa-gateway` melalui proxy API server-side (dengan cooldown refresh 15 detik di UI dan pencocokan nama anggota secara lokal terhadap kontak tersimpan di Redis).
+  - Dibatasi maksimal **5 grup per kiriman** demi keamanan akun.
+  - Mendukung 3 mode mention per grup: **Tanpa Tag** (default), **Tag Semua**, atau **Pilih Anggota** (selective mention).
+  - Pengiriman ke beberapa target WhatsApp dijalankan **berurutan** (`for...of`) dengan jeda acak **2.500–4.000 ms** antar target untuk mengurangi risiko spam filter.
 
 ---
 
-## Langkah Verifikasi & Pengujian
+## Tech Stack
 
-### A. Verifikasi Lokal (TypeScript, Timezone WIB -> UTC, RFC 5545 ICS, Smart Dispatcher, Build)
+- **Framework:** Next.js `15.5` (App Router), React `19`, TypeScript (`strict: true`)
+- **Styling & UI:** Tailwind CSS v4, Lucide React
+- **Validasi:** Zod (`3.24`)
+- **Database / State:** Upstash Redis (`@upstash/redis` REST API)
+- **Email & Kalender:** Nodemailer (`10.6`) via Gmail SMTP (`smtp.gmail.com`, port `465`, TLS) + generator `.ics`
+- **WhatsApp:** HTTP client server-side ke `tanda-wa-gateway`
 
-```bash
-npx tsc --noEmit
-npm run verify:ics
-npm run build
-```
+---
 
-### B. Pengujian End-to-End Setelah Deploy
+## Environment Variables
 
-1. **Uji Login & Rate Limit:**
-   - Buka `${APP_URL}`: pastikan langsung dialihkan ke `/login`.
-   - Masukkan PIN yang benar: pastikan masuk ke dashboard 2 tab.
-2. **Uji Smart Dispatcher (`auto`) & Tahap Manual (`morning`/`afternoon`/`urgent`):**
-   - Jalankan `POST ${APP_URL}/api/cron/attendance` dengan `{"stage":"auto"}` di luar jendela jam kirim: pastikan respons HTTP `200` dengan `status: "skipped_not_due"` dan tidak menambah entri sampah ke Log Aktivitas.
-   - Uji kirim tahap pagi secara langsung lewat GitHub Actions **Run workflow** (`stage: morning`) atau `curl`:
+Salin `.env.example` menjadi `.env.local` untuk development lokal, atau masukkan seluruh variabel berikut di Vercel Project Settings. Jangan pernah memberi prefix `NEXT_PUBLIC_` pada secret atau API key.
+
+### Auth & Keamanan
+
+| Variabel | Wajib | Keterangan |
+| --- | --- | --- |
+| `APP_PIN_HASH` | Ya | Hash SHA-256 hex (64 karakter) dari PIN login dashboard |
+| `SESSION_SECRET` | Ya | Secret acak minimal 32 karakter untuk tanda tangan session cookie |
+| `CRON_SECRET` | Ya | Token minimal 32 karakter untuk header `Authorization: Bearer` endpoint cron |
+| `HMAC_SECRET` | Ya | Secret acak minimal 32 karakter untuk token tautan `/confirm` |
+
+### Upstash Redis
+
+| Variabel | Wajib | Keterangan |
+| --- | --- | --- |
+| `UPSTASH_REDIS_REST_URL` | Ya | URL REST API database Upstash Redis (bukan `redis://`) |
+| `UPSTASH_REDIS_REST_TOKEN` | Ya | Token REST API Upstash Redis |
+
+### Gmail SMTP
+
+| Variabel | Wajib | Keterangan |
+| --- | --- | --- |
+| `GMAIL_USER` | Ya | Alamat Gmail pengirim (contoh: `pengirim@gmail.com`) |
+| `GMAIL_APP_PASSWORD` | Ya | Google App Password 16 karakter (bukan password akun Google biasa) |
+
+### Default Penerima & Pengirim
+
+| Variabel | Wajib | Keterangan |
+| --- | --- | --- |
+| `SENDER_NAME` | Ya | Nama pengirim bawaan untuk email/WA dan properti `ORGANIZER` pada `.ics` |
+| `PARTNER_NAME` | Ya | Nama panggilan penerima bawaan sebelum diubah dari dashboard |
+| `PARTNER_EMAIL` | Ya | Email penerima bawaan sebelum diubah dari dashboard |
+| `MY_EMAIL` | Ya | Alamat email untuk menerima eskalasi saat tahap `urgent` dipicu |
+
+### WhatsApp Gateway
+
+| Variabel | Wajib | Keterangan |
+| --- | --- | --- |
+| `WA_GATEWAY_URL` | Opsional | Base URL layanan `tanda-wa-gateway` (contoh: `https://wa-gateway.domain-anda.com`) |
+| `WA_API_KEY` | Opsional | API key untuk header `x-api-key` ke `tanda-wa-gateway` (wajib jika `WA_GATEWAY_URL` diisi) |
+
+### App URL
+
+| Variabel | Wajib | Keterangan |
+| --- | --- | --- |
+| `APP_URL` | Opsional | URL publik aplikasi tanpa trailing slash (contoh: `https://proyek-anda.vercel.app`). Jika kosong di Vercel, fallback ke `VERCEL_PROJECT_PRODUCTION_URL`, `VERCEL_URL`, atau `http://localhost:3000`. |
+
+---
+
+## Setup Lokal & Deploy
+
+### 1. Setup Lokal
+
+1. Instal dependensi dan generate secret keamanan:
    ```bash
-   curl --fail-with-body -X POST "${APP_URL}/api/cron/attendance" \
-     -H "Authorization: Bearer ${CRON_SECRET}" \
-     -H "Content-Type: application/json" \
-     -d '{"stage":"morning"}'
+   npm install
+   npm run secrets:generate
    ```
-   - Cek inbox penerima aktif: email menyapa dengan nama pasangan, menampilkan pesan khusus (jika aktif), memuat kartu undangan kalender `.ics` sesuai jam pagi yang diatur di dashboard + tombol **Konfirmasi: Saya Sudah Absen** + tombol **Tambah Manual ke Google Calendar**.
-   - **Catatan penerima pertama kali:** jika jadwal belum otomatis muncul di Google Calendar, klik tombol **"I know the sender"** (Saya mengenal pengirim) di bagian atas email Gmail.
-3. **Uji Idempotency Lock & Konfirmasi Anti-Scanner (`/confirm`):**
-   - Jalankan lagi `stage: morning` pada hari yang sama: respons harus `status: "skipped_duplicate"` tanpa mengirim email ganda.
-   - Buka tautan `/confirm` dari email: pastikan hanya membuka halaman konfirmasi (read-only) tanpa mengubah status.
-   - Tekan **Konfirmasi: Saya Sudah Absen**: status berubah menjadi terkonfirmasi, dan pengecekan `stage: afternoon` setelahnya mengembalikan `status: "skipped_confirmed"`.
-4. **Uji Jadwal Libur (Off-Days) & Jam Fleksibel:**
-   - Klik **Liburkan Hari Ini** di dashboard: Hero Card menampilkan **Hari Ini Libur (Bot Tidak Mengirim)**, lini masa menampilkan status `Libur`, dan pemanggilan cron mengembalikan `status: "skipped_off_day"`.
-   - Ubah jam kirim di **Pengaturan Jam Kirim Fleksibel** dan pastikan lini masa langsung memperbarui jam WIB aktual.
-5. **Uji Eskalasi Urgent & Generator Itinerary:**
-   - Reset status hari ini, batalkan libur, lalu jalankan `stage: urgent` untuk memastikan penerima aktif dan `MY_EMAIL` menerima email paralel.
-   - Buka tab **Undangan & Itinerary**, pastikan mode **Date Itinerary** otomatis menampilkan penerima aktif terbaru dari Tab 1, lalu uji kirim single/multi-sesi lintas tengah malam.
+   Untuk langsung menentukan PIN awal (misalnya `123456`):
+   ```bash
+   node scripts/generate-secrets.mjs 123456
+   ```
+2. Salin file contoh environment lalu isi nilainya:
+   ```bash
+   cp .env.example .env.local
+   ```
+3. Jalankan server development:
+   ```bash
+   npm run dev
+   ```
+   Buka `http://localhost:3000` (otomatis diarahkan ke `/login`).
+4. Verifikasi sebelum deploy:
+   ```bash
+   npm run typecheck
+   npm run verify:ics
+   npm run build
+   ```
+
+### 2. Deploy ke Vercel
+
+1. Hubungkan repositori ke Vercel.
+2. Tambahkan seluruh environment variable pada bagian **Settings > Environment Variables**.
+3. Deploy proyek; `POST /api/itinerary/send` menggunakan `maxDuration = 60` agar pengiriman berurutan ke beberapa grup WhatsApp dengan jeda aman tidak terkena timeout default.
+
+### 3. Konfigurasi `cron-job.org`
+
+Aplikasi mengandalkan trigger eksternal ke endpoint `/api/cron/attendance`:
+
+- **URL:** `https://<domain-vercel-anda>/api/cron/attendance`
+- **Method:** `POST` (endpoint juga menerima `GET` dengan query `?stage=auto`)
+- **Headers:**
+  - `Authorization: Bearer <CRON_SECRET>`
+  - `Content-Type: application/json`
+- **Body JSON (untuk `POST`):**
+  ```json
+  {"stage":"auto"}
+  ```
+- **Interval yang disarankan:** `Every 1 minute` atau `Every 5 minutes` agar jam kirim custom per menit (`00`–`59` WIB) berjalan tepat waktu dan status scheduler di Diagnosa Kesehatan Bot tetap hijau.
+
+### 4. Integrasi dengan `tanda-wa-gateway`
+
+Dashboard berkomunikasi dengan `tanda-wa-gateway` secara server-side melalui `src/lib/whatsapp.ts` menggunakan header `x-api-key: <WA_API_KEY>`:
+- `GET /health` — cek status koneksi bot (digunakan di Diagnosa Kesehatan Bot).
+- `GET /groups` (dan `?refresh=1`) — ambil daftar grup WhatsApp yang diikuti bot.
+- `GET /groups/:groupId/participants` — ambil daftar anggota grup untuk fitur Pilih Anggota.
+- `POST /send` — kirim pesan teks ke nomor pribadi (`628xxx`) atau grup (`...@g.us`) dengan dukungan `mentionAll` dan `mentions`.
+
+---
+
+## Struktur Folder Ringkas
+
+```text
+src/
+├── app/
+│   ├── api/
+│   │   ├── attendance/      # Status, jadwal, libur, jeda, pesan, penerima, trigger manual, confirm
+│   │   ├── auth/            # Login, logout, ubah/reset PIN via OTP
+│   │   ├── contacts/        # CRUD kontak tersimpan (Redis)
+│   │   ├── cron/attendance/ # Endpoint smart dispatcher untuk cron eksternal
+│   │   ├── dashboard/       # Snapshot status dashboard
+│   │   ├── health/          # Pengecekan & diagnosa sistem
+│   │   ├── itinerary/send/  # Pengirim undangan Email (.ics) & WhatsApp (pribadi/grup)
+│   │   └── whatsapp/        # Proxy status, tes kirim, daftar grup, & anggota grup
+│   ├── confirm/             # Halaman konfirmasi absen penerima (non-teknis)
+│   ├── login/               # Halaman login PIN
+│   └── page.tsx             # Entry dashboard utama
+├── components/
+│   ├── dashboard/           # AttendanceTab, ItineraryTab, WhatsAppGroupPicker, modal & card
+│   └── ui/                  # Komponen UI dasar (PIN input, TimePicker 24h)
+└── lib/
+    ├── cron-attendance.ts   # Logika dispatcher cron & lock harian
+    ├── email-templates.ts   # Template email pengingat & itinerary
+    ├── env.ts               # Validasi env server-side (Zod)
+    ├── ics.ts               # Generator kalender .ics (RFC 5545, konversi WIB -> UTC)
+    ├── itinerary-copy.ts    # Preset & generator pesan pembuka itinerary
+    ├── mailer.ts            # Pengirim email via Gmail SMTP
+    ├── security.ts          # Session cookie, scrypt/SHA-256 PIN, HMAC token
+    ├── store.ts             # Layer baca/tulis Upstash Redis & log aktivitas
+    ├── timezone.ts          # Helper waktu WIB & resolusi jadwal/libur
+    ├── validators.ts        # Skema validasi request API (Zod)
+    ├── whatsapp-templates.ts# Template pesan WA absen (rotasi 6 variasi) & itinerary
+    └── whatsapp.ts          # HTTP client ke tanda-wa-gateway
+scripts/
+├── generate-secrets.mjs     # Generator APP_PIN_HASH, SESSION_SECRET, CRON_SECRET, HMAC_SECRET
+└── verify-ics-timezone.ts   # Skrip verifikasi konversi WIB -> UTC dan format .ics
+```
