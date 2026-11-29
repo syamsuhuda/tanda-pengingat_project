@@ -8,7 +8,6 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
-  Mail,
   MessageCircle,
   Send,
   UserRound,
@@ -54,7 +53,7 @@ const ICS_START_OFFSETS: IcsStartOffsetMinutes[] = [10, 15, 20, 30, 45, 60];
 const ICS_DURATIONS: IcsDurationMinutes[] = [15, 30, 60];
 const ICS_ALARMS: IcsAlarmBeforeMinutes[] = [0, 5, 10, 15, 30];
 
-type SettingsSubTab = "recipient" | "schedule";
+type SettingsSubTab = "identity" | "schedule" | "test_wa";
 
 const STAGE_ROWS: Array<{ stage: AttendanceStage; title: string }> = [
   { stage: "morning", title: "Pagi + Kalender" },
@@ -96,18 +95,13 @@ export function BotSettingsCard({
   onRecipientUpdated,
   onConfigChanged,
 }: BotSettingsCardProps) {
-  const [subTab, setSubTab] = useState<SettingsSubTab>("recipient");
+  const [subTab, setSubTab] = useState<SettingsSubTab>("identity");
 
   const [name, setName] = useState(recipient.name);
   const [email, setEmail] = useState(recipient.email);
   const [whatsapp, setWhatsapp] = useState(recipient.whatsapp ?? "");
   const [channel, setChannel] = useState<NotificationChannel>(recipient.channel ?? "email");
   const [recipientDirty, setRecipientDirty] = useState(false);
-  const [savingRecipient, setSavingRecipient] = useState(false);
-  const [recipientFeedback, setRecipientFeedback] = useState<{
-    type: "success" | "error";
-    text: string;
-  } | null>(null);
 
   const [waTestMessage, setWaTestMessage] = useState(DEFAULT_WA_TEST_MESSAGE);
   const [testingWaSend, setTestingWaSend] = useState(false);
@@ -118,8 +112,8 @@ export function BotSettingsCard({
 
   const [senderDraft, setSenderDraft] = useState(senderName);
   const [senderDirty, setSenderDirty] = useState(false);
-  const [savingSender, setSavingSender] = useState(false);
-  const [senderFeedback, setSenderFeedback] = useState<{
+  const [savingIdentity, setSavingIdentity] = useState(false);
+  const [identityFeedback, setIdentityFeedback] = useState<{
     type: "success" | "error";
     text: string;
   } | null>(null);
@@ -284,13 +278,32 @@ export function BotSettingsCard({
     }
   }
 
-  async function handleSaveRecipient(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSaveIdentity(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const trimmedName = name.trim();
+    const trimmedSender = senderDraft.trim();
+    const trimmedEmail = email.trim();
     const trimmedWa = whatsapp.trim();
     const normalizedWa = normalizeWaPreview(trimmedWa);
 
+    if (!trimmedName) {
+      setIdentityFeedback({
+        type: "error",
+        text: "Nama pasangan wajib diisi.",
+      });
+      return;
+    }
+
+    if (!trimmedSender) {
+      setIdentityFeedback({
+        type: "error",
+        text: "Nama pengirim wajib diisi.",
+      });
+      return;
+    }
+
     if ((channel === "whatsapp" || channel === "both") && !trimmedWa) {
-      setRecipientFeedback({
+      setIdentityFeedback({
         type: "error",
         text: "Nomor WhatsApp wajib diisi jika kanal WhatsApp atau Keduanya dipilih.",
       });
@@ -298,59 +311,79 @@ export function BotSettingsCard({
     }
 
     if (trimmedWa && !isValidWaNormalized(normalizedWa)) {
-      setRecipientFeedback({
+      setIdentityFeedback({
         type: "error",
         text: "Format nomor WhatsApp tidak valid. Gunakan awalan 08xxx atau 628xxx (10-15 digit).",
       });
       return;
     }
 
-    setSavingRecipient(true);
-    setRecipientFeedback(null);
+    setSavingIdentity(true);
+    setIdentityFeedback(null);
 
     try {
-      const response = await fetch("/api/attendance/recipient", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          email: email.trim(),
-          whatsapp: trimmedWa,
-          channel,
+      const [recipientRes, senderRes] = await Promise.all([
+        fetch("/api/attendance/recipient", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: trimmedName,
+            email: trimmedEmail,
+            whatsapp: trimmedWa,
+            channel,
+          }),
         }),
-      });
+        fetch("/api/attendance/sender", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: trimmedSender }),
+        }),
+      ]);
 
-      const body = (await response.json()) as {
-        ok: boolean;
-        message?: string;
-        data?: ActiveRecipientConfig;
-      };
+      const [recipientBody, senderBody] = (await Promise.all([
+        recipientRes.json(),
+        senderRes.json(),
+      ])) as [
+        { ok: boolean; message?: string; data?: ActiveRecipientConfig },
+        { ok: boolean; message?: string },
+      ];
 
-      if (!response.ok || !body.ok || !body.data) {
-        setRecipientFeedback({
+      if (!recipientRes.ok || !recipientBody.ok || !recipientBody.data) {
+        setIdentityFeedback({
           type: "error",
-          text: body.message ?? "Gagal menyimpan penerima aktif.",
+          text: recipientBody.message ?? "Gagal menyimpan identitas penerima.",
         });
         return;
       }
 
-      setName(body.data.name);
-      setEmail(body.data.email);
-      setWhatsapp(body.data.whatsapp ?? "");
-      setChannel(body.data.channel ?? "email");
+      if (!senderRes.ok || !senderBody.ok) {
+        setIdentityFeedback({
+          type: "error",
+          text: senderBody.message ?? "Penerima tersimpan, tetapi gagal menyimpan nama pengirim.",
+        });
+        await onRecipientUpdated(recipientBody.data);
+        return;
+      }
+
+      setName(recipientBody.data.name);
+      setEmail(recipientBody.data.email);
+      setWhatsapp(recipientBody.data.whatsapp ?? "");
+      setChannel(recipientBody.data.channel ?? "email");
+      setSenderDraft(trimmedSender);
       setRecipientDirty(false);
-      setRecipientFeedback({
+      setSenderDirty(false);
+      setIdentityFeedback({
         type: "success",
-        text: body.message ?? "Data penerima diperbarui.",
+        text: "Identitas penerima & pengirim berhasil disimpan.",
       });
-      await onRecipientUpdated(body.data);
+      await onRecipientUpdated(recipientBody.data);
     } catch {
-      setRecipientFeedback({
+      setIdentityFeedback({
         type: "error",
-        text: "Koneksi gagal saat menyimpan penerima.",
+        text: "Koneksi gagal saat menyimpan identitas.",
       });
     } finally {
-      setSavingRecipient(false);
+      setSavingIdentity(false);
     }
   }
 
@@ -453,52 +486,15 @@ export function BotSettingsCard({
     }
   }
 
-  async function handleSaveSender(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSavingSender(true);
-    setSenderFeedback(null);
-
-    try {
-      const response = await fetch("/api/attendance/sender", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: senderDraft.trim() }),
-      });
-
-      const body = (await response.json()) as { ok: boolean; message?: string };
-      if (!response.ok || !body.ok) {
-        setSenderFeedback({
-          type: "error",
-          text: body.message ?? "Gagal menyimpan nama pengirim default.",
-        });
-        return;
-      }
-
-      setSenderDirty(false);
-      setSenderFeedback({
-        type: "success",
-        text: body.message ?? "Nama pengirim default diperbarui.",
-      });
-      await onConfigChanged();
-    } catch {
-      setSenderFeedback({
-        type: "error",
-        text: "Koneksi gagal saat menyimpan nama pengirim.",
-      });
-    } finally {
-      setSavingSender(false);
-    }
-  }
-
   return (
     <section
       aria-labelledby="bot-settings-heading"
       className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 shadow-xs sm:p-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-3">
         <h2
           id="bot-settings-heading"
-          className="font-display text-lg font-semibold text-[var(--ink)]"
+          className="font-display whitespace-nowrap text-lg font-semibold text-[var(--ink)]"
         >
           Pengaturan Bot
         </h2>
@@ -506,21 +502,21 @@ export function BotSettingsCard({
         <div
           role="tablist"
           aria-label="Sub-tab pengaturan bot"
-          className="grid w-full grid-cols-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1 sm:w-auto"
+          className="grid w-full grid-cols-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1 sm:w-auto sm:shrink-0"
         >
           <button
             type="button"
             role="tab"
-            aria-selected={subTab === "recipient"}
-            onClick={() => setSubTab("recipient")}
-            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors sm:min-h-[36px] sm:px-3 ${
-              subTab === "recipient"
+            aria-selected={subTab === "identity"}
+            onClick={() => setSubTab("identity")}
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors sm:min-h-[34px] sm:px-3 ${
+              subTab === "identity"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                 : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
             }`}
           >
             <UserRound className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-            <span className="truncate">Penerima</span>
+            <span>Identitas</span>
           </button>
 
           <button
@@ -528,316 +524,301 @@ export function BotSettingsCard({
             role="tab"
             aria-selected={subTab === "schedule"}
             onClick={() => setSubTab("schedule")}
-            className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold transition-colors sm:min-h-[36px] sm:px-3 ${
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors sm:min-h-[34px] sm:px-3 ${
               subTab === "schedule"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                 : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
             }`}
           >
             <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-            <span className="truncate">Jam Kirim</span>
+            <span>Jam Kirim</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === "test_wa"}
+            onClick={() => setSubTab("test_wa")}
+            className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors sm:min-h-[34px] sm:px-3 ${
+              subTab === "test_wa"
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+            }`}
+          >
+            <MessageCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <span>Tes WA</span>
           </button>
         </div>
       </div>
 
-      {subTab === "recipient" ? (
-        <div className="mt-4 space-y-5">
-          <form onSubmit={handleSaveRecipient} className="space-y-3" noValidate>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="settings-recipient-name"
-                  className="block text-xs font-semibold text-[var(--ink)]"
-                >
-                  Nama Pasangan
-                </label>
-                <input
-                  id="settings-recipient-name"
-                  type="text"
-                  required
-                  maxLength={60}
-                  value={name}
-                  onChange={(event) => {
-                    setName(event.target.value);
-                    setRecipientDirty(true);
-                    if (recipientFeedback) setRecipientFeedback(null);
-                  }}
-                  placeholder="Nama panggilan"
-                  className="mt-1 min-h-[44px] w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] sm:text-sm"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="settings-recipient-email"
-                  className="block text-xs font-semibold text-[var(--ink)]"
-                >
-                  Email Pasangan
-                </label>
-                <input
-                  id="settings-recipient-email"
-                  type="email"
-                  required
-                  maxLength={160}
-                  value={email}
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                    setRecipientDirty(true);
-                    if (recipientFeedback) setRecipientFeedback(null);
-                  }}
-                  placeholder="nama@email.com"
-                  className="mt-1 min-h-[44px] w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] sm:text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="settings-recipient-whatsapp"
-                  className="block text-xs font-semibold text-[var(--ink)]"
-                >
-                  Nomor WhatsApp <span className="font-normal text-[var(--ink-muted)]">(Opsional)</span>
-                </label>
-                <input
-                  id="settings-recipient-whatsapp"
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={30}
-                  value={whatsapp}
-                  onChange={(event) => {
-                    setWhatsapp(event.target.value);
-                    setRecipientDirty(true);
-                    if (recipientFeedback) setRecipientFeedback(null);
-                    if (waTestFeedback) setWaTestFeedback(null);
-                  }}
-                  placeholder="08xxxxxxxxxx atau 628xxxxxxxxxx"
-                  className="mt-1 min-h-[44px] w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] sm:text-sm"
-                />
-              </div>
-
-              <div>
-                <span className="block text-xs font-semibold text-[var(--ink)]">
-                  Kanal Pengiriman Pengingat
-                </span>
-                <div
-                  role="radiogroup"
-                  aria-label="Kanal pengiriman pengingat"
-                  className="mt-1 grid min-h-[44px] grid-cols-3 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] p-1"
-                >
-                  {(
-                    [
-                      { value: "email", label: "Email" },
-                      { value: "whatsapp", label: "WhatsApp" },
-                      { value: "both", label: "Keduanya" },
-                    ] as const
-                  ).map((option) => (
-                    <button
-                      key={option.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={channel === option.value}
-                      onClick={() => {
-                        setChannel(option.value);
-                        setRecipientDirty(true);
-                        if (recipientFeedback) setRecipientFeedback(null);
-                      }}
-                      className={`rounded-lg px-2 text-xs font-semibold transition-colors ${
-                        channel === option.value
-                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                          : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-                      }`}
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <p className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-              <Mail className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-              <span>
-                Sapaan pengingat: <strong className="text-[var(--ink)]">Pagi, {name.trim() || "Nama"}!</strong> (sinkron ke Date Itinerary)
-              </span>
-            </p>
-
-            {recipientFeedback ? (
-              <div
-                role={recipientFeedback.type === "error" ? "alert" : "status"}
-                className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
-                  recipientFeedback.type === "error"
-                    ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-                    : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]"
-                }`}
-              >
-                {recipientFeedback.type === "error" ? (
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-                ) : (
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-                )}
-                <span>{recipientFeedback.text}</span>
-              </div>
-            ) : null}
-
-            <button
-              type="submit"
-              disabled={savingRecipient}
-              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[var(--ink)] px-4 text-sm font-semibold text-[var(--bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-60 sm:w-auto"
-            >
-              {savingRecipient ? "Menyimpan..." : "Simpan Penerima"}
-            </button>
-          </form>
-
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/70 p-3.5 space-y-2.5">
-            <div className="flex items-center gap-2">
-              <MessageCircle className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
-              <span className="text-xs font-semibold text-[var(--ink)]">
-                Uji Coba Bot WhatsApp
-              </span>
-            </div>
-
+      {subTab === "identity" ? (
+        <form onSubmit={handleSaveIdentity} className="mt-4 space-y-3.5" noValidate>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="wa-test-custom-message"
-                  className="text-[11px] font-semibold text-[var(--ink-muted)]"
-                >
-                  Pesan Tes Custom
-                </label>
-                <div className="flex items-center gap-2.5">
-                  {waTestMessage !== DEFAULT_WA_TEST_MESSAGE ? (
-                    <button
-                      type="button"
-                      onClick={() => setWaTestMessage(DEFAULT_WA_TEST_MESSAGE)}
-                      className="text-[11px] font-medium text-[var(--accent)] hover:underline"
-                    >
-                      Reset Default
-                    </button>
-                  ) : null}
-                  <span className="font-mono-num text-[11px] text-[var(--ink-muted)]">
-                    {waTestMessage.length}/1000
-                  </span>
-                </div>
-              </div>
-
-              <textarea
-                id="wa-test-custom-message"
-                rows={2}
-                maxLength={1000}
-                value={waTestMessage}
+              <label
+                htmlFor="settings-recipient-name"
+                className="block text-xs font-semibold text-[var(--ink)]"
+              >
+                Nama Pasangan
+              </label>
+              <input
+                id="settings-recipient-name"
+                type="text"
+                required
+                maxLength={60}
+                value={name}
                 onChange={(event) => {
-                  setWaTestMessage(event.target.value);
-                  if (waTestFeedback) setWaTestFeedback(null);
+                  setName(event.target.value);
+                  setRecipientDirty(true);
+                  if (identityFeedback) setIdentityFeedback(null);
                 }}
-                placeholder={DEFAULT_WA_TEST_MESSAGE}
-                className="mt-1 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3 py-2 text-xs leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
+                placeholder="Nama panggilan pasangan"
+                className="mt-1 min-h-[44px] w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] sm:text-sm"
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {(() => {
-                const rawTarget = whatsapp.trim() || recipient.whatsapp || "";
-                const preview = normalizeWaPreview(rawTarget);
-                return preview ? (
-                  <span className="font-mono-num text-[11px] text-[var(--ink-muted)]">
-                    Dikirim ke: <strong className="text-[var(--ink)]">{preview}</strong>
-                  </span>
-                ) : (
-                  <span className="text-[11px] text-[var(--warning-fg)]">
-                    Isi Nomor WhatsApp di atas untuk tes kirim.
-                  </span>
-                );
-              })()}
-
-              <button
-                type="button"
-                onClick={() => void handleTestWhatsApp()}
-                disabled={testingWaSend}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-              >
-                <Send className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                <span>{testingWaSend ? "Mengirim..." : "Tes Kirim WA"}</span>
-              </button>
-            </div>
-
-            {waTestFeedback ? (
-              <div
-                role={waTestFeedback.type === "error" ? "alert" : "status"}
-                className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${
-                  waTestFeedback.type === "error"
-                    ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-                    : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]"
-                }`}
-              >
-                {waTestFeedback.type === "error" ? (
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-                ) : (
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-                )}
-                <span>{waTestFeedback.text}</span>
-              </div>
-            ) : null}
-          </div>
-
-          <form
-            onSubmit={handleSaveSender}
-            className="space-y-3 border-t border-[var(--border-subtle)] pt-4"
-            noValidate
-          >
             <div>
               <label
                 htmlFor="settings-sender-name"
                 className="block text-xs font-semibold text-[var(--ink)]"
               >
-                Nama Pengirim untuk Pasangan
+                Nama Pengirim
               </label>
-              <div className="mt-1 flex flex-col gap-2 sm:flex-row">
-                <input
-                  id="settings-sender-name"
-                  type="text"
-                  required
-                  maxLength={60}
-                  value={senderDraft}
-                  onChange={(event) => {
-                    setSenderDraft(event.target.value);
-                    setSenderDirty(true);
-                    if (senderFeedback) setSenderFeedback(null);
-                  }}
-                  placeholder="Nama pengirim pengingat pasangan"
-                  className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] sm:text-sm"
-                />
-                <button
-                  type="submit"
-                  disabled={savingSender}
-                  className="min-h-[44px] shrink-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] disabled:opacity-60"
-                >
-                  {savingSender ? "Menyimpan..." : "Simpan Pengirim"}
-                </button>
-              </div>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--ink-muted)]">
-                Dipakai untuk Pengingat Absen &amp; Date Itinerary saja (tidak terbawa ke Acara &amp; Kegiatan).
+              <input
+                id="settings-sender-name"
+                type="text"
+                required
+                maxLength={60}
+                value={senderDraft}
+                onChange={(event) => {
+                  setSenderDraft(event.target.value);
+                  setSenderDirty(true);
+                  if (identityFeedback) setIdentityFeedback(null);
+                }}
+                placeholder="Nama pengirim pengingat"
+                className="mt-1 min-h-[44px] w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] sm:text-sm"
+              />
+              <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+                Tampil di Pengingat Absen &amp; Date Itinerary
               </p>
             </div>
+          </div>
 
-            {senderFeedback ? (
-              <div
-                role={senderFeedback.type === "error" ? "alert" : "status"}
-                className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
-                  senderFeedback.type === "error"
-                    ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-                    : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]"
-                }`}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label
+                htmlFor="settings-recipient-email"
+                className="block text-xs font-semibold text-[var(--ink)]"
               >
-                {senderFeedback.type === "error" ? (
-                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-                ) : (
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-                )}
-                <span>{senderFeedback.text}</span>
+                Email Pasangan
+              </label>
+              <input
+                id="settings-recipient-email"
+                type="email"
+                required
+                maxLength={160}
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setRecipientDirty(true);
+                  if (identityFeedback) setIdentityFeedback(null);
+                }}
+                placeholder="nama@email.com"
+                className="mt-1 min-h-[44px] w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] sm:text-sm"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="settings-recipient-whatsapp"
+                className="block text-xs font-semibold text-[var(--ink)]"
+              >
+                Nomor WhatsApp <span className="font-normal text-[var(--ink-muted)]">(Opsional)</span>
+              </label>
+              <input
+                id="settings-recipient-whatsapp"
+                type="tel"
+                inputMode="numeric"
+                maxLength={30}
+                value={whatsapp}
+                onChange={(event) => {
+                  setWhatsapp(event.target.value);
+                  setRecipientDirty(true);
+                  if (identityFeedback) setIdentityFeedback(null);
+                  if (waTestFeedback) setWaTestFeedback(null);
+                }}
+                placeholder="08xxxxxxxxxx atau 628xxxxxxxxxx"
+                className="mt-1 min-h-[44px] w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] sm:text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <span className="block text-xs font-semibold text-[var(--ink)]">
+              Kanal Pengiriman Pengingat
+            </span>
+            <div
+              role="radiogroup"
+              aria-label="Kanal pengiriman pengingat"
+              className="mt-1 grid min-h-[44px] w-full grid-cols-3 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] p-1"
+            >
+              {(
+                [
+                  { value: "email", label: "Email" },
+                  { value: "whatsapp", label: "WhatsApp" },
+                  { value: "both", label: "Keduanya" },
+                ] as const
+              ).map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={channel === option.value}
+                  onClick={() => {
+                    setChannel(option.value);
+                    setRecipientDirty(true);
+                    if (identityFeedback) setIdentityFeedback(null);
+                  }}
+                  className={`rounded-lg px-2 text-xs font-semibold transition-colors ${
+                    channel === option.value
+                      ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                      : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <p className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/70 px-3 py-2 text-xs text-[var(--ink-muted)]">
+            Dari <strong className="text-[var(--ink)]">{senderDraft.trim() || "Pengirim"}</strong>{" "}
+            untuk <strong className="text-[var(--ink)]">{name.trim() || "Pasangan"}</strong> · sinkron ke Date Itinerary
+          </p>
+
+          {identityFeedback ? (
+            <div
+              role={identityFeedback.type === "error" ? "alert" : "status"}
+              className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
+                identityFeedback.type === "error"
+                  ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
+                  : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]"
+              }`}
+            >
+              {identityFeedback.type === "error" ? (
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+              ) : (
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+              )}
+              <span>{identityFeedback.text}</span>
+            </div>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={savingIdentity}
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[var(--ink)] px-4 text-sm font-semibold text-[var(--bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-60 sm:w-auto"
+          >
+            {savingIdentity ? "Menyimpan..." : "Simpan Identitas"}
+          </button>
+        </form>
+      ) : subTab === "test_wa" ? (
+        <div className="mt-4 space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/70 p-3.5">
+          <div className="flex items-center gap-2">
+            <MessageCircle className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
+            <span className="text-xs font-semibold text-[var(--ink)]">
+              Uji Coba Bot WhatsApp
+            </span>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="wa-test-custom-message"
+                className="text-[11px] font-semibold text-[var(--ink-muted)]"
+              >
+                Pesan Tes Custom
+              </label>
+              <div className="flex items-center gap-2.5">
+                {waTestMessage !== DEFAULT_WA_TEST_MESSAGE ? (
+                  <button
+                    type="button"
+                    onClick={() => setWaTestMessage(DEFAULT_WA_TEST_MESSAGE)}
+                    className="text-[11px] font-medium text-[var(--accent)] hover:underline"
+                  >
+                    Reset Default
+                  </button>
+                ) : null}
+                <span className="font-mono-num text-[11px] text-[var(--ink-muted)]">
+                  {waTestMessage.length}/1000
+                </span>
               </div>
-            ) : null}
-          </form>
+            </div>
+
+            <textarea
+              id="wa-test-custom-message"
+              rows={3}
+              maxLength={1000}
+              value={waTestMessage}
+              onChange={(event) => {
+                setWaTestMessage(event.target.value);
+                if (waTestFeedback) setWaTestFeedback(null);
+              }}
+              placeholder={DEFAULT_WA_TEST_MESSAGE}
+              className="mt-1 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3 py-2 text-xs leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {(() => {
+              const rawTarget = whatsapp.trim() || recipient.whatsapp || "";
+              const preview = normalizeWaPreview(rawTarget);
+              return preview ? (
+                <span className="font-mono-num text-[11px] text-[var(--ink-muted)]">
+                  Dikirim ke: <strong className="text-[var(--ink)]">{preview}</strong>
+                </span>
+              ) : (
+                <span className="text-[11px] text-[var(--warning-fg)]">
+                  Nomor WhatsApp belum diisi.{" "}
+                  <button
+                    type="button"
+                    onClick={() => setSubTab("identity")}
+                    className="font-semibold underline"
+                  >
+                    Isi di tab Identitas
+                  </button>
+                </span>
+              );
+            })()}
+
+            <button
+              type="button"
+              onClick={() => void handleTestWhatsApp()}
+              disabled={testingWaSend}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+            >
+              <Send className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              <span>{testingWaSend ? "Mengirim..." : "Tes Kirim WA"}</span>
+            </button>
+          </div>
+
+          {waTestFeedback ? (
+            <div
+              role={waTestFeedback.type === "error" ? "alert" : "status"}
+              className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs font-medium ${
+                waTestFeedback.type === "error"
+                  ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
+                  : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]"
+              }`}
+            >
+              {waTestFeedback.type === "error" ? (
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+              ) : (
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+              )}
+              <span>{waTestFeedback.text}</span>
+            </div>
+          ) : null}
         </div>
       ) : subTab === "schedule" ? (
         <form onSubmit={handleSaveSchedule} className="mt-4 space-y-2.5" noValidate>

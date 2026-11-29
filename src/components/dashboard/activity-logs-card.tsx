@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { formatIsoToWibDateTime } from "@/lib/timezone";
 import type { ActivityLogEntry, ActivityLogType } from "@/lib/types";
 
@@ -57,31 +57,40 @@ const RESULT_BADGE: Record<
 
 export function ActivityLogsCard({ logs, className = "" }: ActivityLogsCardProps) {
   const [filter, setFilter] = useState<LogFilter>("all");
+  const scrollContainerRef = useRef<HTMLUListElement | null>(null);
 
   const filteredLogs = useMemo(() => {
     if (filter === "all") return logs;
     return logs.filter((entry) => getLogCategory(entry.type) === filter);
   }, [logs, filter]);
 
+  useEffect(() => {
+    scrollContainerRef.current?.scrollTo({ top: 0 });
+  }, [filter]);
+
   return (
     <section
       aria-labelledby="activity-logs-heading"
       className={`flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 shadow-xs sm:p-6 ${className}`}
     >
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex items-baseline gap-2">
+      <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-3">
+        <div className="flex min-w-0 items-center gap-2">
           <h2
             id="activity-logs-heading"
-            className="font-display text-lg font-semibold text-[var(--ink)]"
+            className="font-display whitespace-nowrap text-base font-semibold text-[var(--ink)] sm:text-lg"
           >
             Log Aktivitas Terakhir
           </h2>
-          <span className="font-mono-num text-xs text-[var(--ink-muted)]">
+          <span className="font-mono-num inline-flex min-w-[2.25rem] shrink-0 items-center justify-center rounded-md bg-[var(--surface-elevated)] px-1.5 py-0.5 text-xs font-semibold tabular-nums text-[var(--ink-muted)]">
             ({filteredLogs.length})
           </span>
         </div>
 
-        <div className="flex items-center gap-1" role="group" aria-label="Filter log aktivitas">
+        <div
+          className="grid w-full grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1 sm:flex sm:w-auto sm:shrink-0"
+          role="group"
+          aria-label="Filter log aktivitas"
+        >
           {(
             [
               { key: "all", label: "Semua" },
@@ -93,10 +102,10 @@ export function ActivityLogsCard({ logs, className = "" }: ActivityLogsCardProps
               key={item.key}
               type="button"
               onClick={() => setFilter(item.key)}
-              className={`min-h-[38px] rounded-lg px-2.5 text-xs font-semibold transition-colors sm:min-h-[32px] ${
+              className={`min-h-[34px] whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors sm:min-h-[30px] ${
                 filter === item.key
-                  ? "bg-[var(--ink)] text-[var(--bg)]"
-                  : "bg-[var(--surface-elevated)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--border-subtle)]"
+                  : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
               }`}
             >
               {item.label}
@@ -113,7 +122,10 @@ export function ActivityLogsCard({ logs, className = "" }: ActivityLogsCardProps
         </div>
       ) : (
         <div className="relative mt-4 lg:flex-1 lg:min-h-[260px]">
-          <ul className="custom-scrollbar max-h-[380px] space-y-2 overflow-y-auto overscroll-y-contain pr-1.5 lg:max-h-none lg:absolute lg:inset-0">
+          <ul
+            ref={scrollContainerRef}
+            className="custom-scrollbar max-h-[380px] space-y-2 overflow-y-auto overscroll-y-contain pr-1.5 lg:max-h-none lg:absolute lg:inset-0"
+          >
             {filteredLogs.map((entry) => {
               const category = getLogCategory(entry.type);
               const badge = RESULT_BADGE[entry.result];

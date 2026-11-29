@@ -1188,7 +1188,7 @@ export function AttendanceTab({
       </section>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch lg:gap-6">
-        <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-6">
+        <div className="contents lg:col-span-6 lg:flex lg:flex-col lg:gap-6">
           <div className="order-1 shrink-0 lg:order-none">
             <CustomMessageCard
               customMessage={data.customMessage}
@@ -1198,6 +1198,17 @@ export function AttendanceTab({
             />
           </div>
 
+          <OffDaysCard
+            todayWib={data.todayWib}
+            tomorrowWib={data.tomorrowWib}
+            upcomingOffDays={data.upcomingOffDays}
+            weeklyOffDays={data.weeklyOffDays}
+            onChanged={onRefresh}
+            className="order-3 flex shrink-0 flex-col lg:order-none"
+          />
+        </div>
+
+        <div className="contents lg:col-span-6 lg:flex lg:flex-col lg:gap-6 lg:min-h-0">
           <div className="order-2 shrink-0 lg:order-none">
             <BotSettingsCard
               recipient={data.recipient}
@@ -1208,17 +1219,6 @@ export function AttendanceTab({
               onConfigChanged={onRefresh}
             />
           </div>
-        </div>
-
-        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-6 lg:min-h-0">
-          <OffDaysCard
-            todayWib={data.todayWib}
-            tomorrowWib={data.tomorrowWib}
-            upcomingOffDays={data.upcomingOffDays}
-            weeklyOffDays={data.weeklyOffDays}
-            onChanged={onRefresh}
-            className="order-3 flex shrink-0 flex-col lg:order-none"
-          />
 
           <ActivityLogsCard
             logs={data.logs}
