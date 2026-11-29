@@ -9,6 +9,7 @@ import {
   getDashboardVersion,
 } from "@/lib/store";
 import {
+  findNextActiveDayWib,
   formatHmTimeWibLabel,
   formatWibDateIndonesian,
   getCurrentWibMinutes,
@@ -16,6 +17,7 @@ import {
   getNowWibTimeLabel,
   getTodayWibDate,
   isStageMissedWib,
+  resolveDateOffStatus,
   shiftYmdDate,
 } from "@/lib/timezone";
 import type {
@@ -81,10 +83,33 @@ export async function GET(request: Request) {
     const tomorrowWib = shiftYmdDate(todayWib, 1);
     const snapshot = await getDashboardSnapshotViaPipeline(todayWib);
 
-    const todayOffEntry = snapshot.upcomingOffDays.find((entry) => entry.date === todayWib);
-    const todayOffDay: TodayOffDayStatus = todayOffEntry
-      ? { isOff: true, ...(todayOffEntry.note ? { note: todayOffEntry.note } : {}) }
-      : { isOff: false };
+    const todayOffDay: TodayOffDayStatus = resolveDateOffStatus({
+      dateWib: todayWib,
+      weeklyOffDays: snapshot.weeklyOffDays,
+      offDayEntries: snapshot.upcomingOffDays,
+      activeOverrideDates: snapshot.activeOverrideDates,
+    });
+
+    const tomorrowOffDay: TodayOffDayStatus = resolveDateOffStatus({
+      dateWib: tomorrowWib,
+      weeklyOffDays: snapshot.weeklyOffDays,
+      offDayEntries: snapshot.upcomingOffDays,
+      activeOverrideDates: snapshot.activeOverrideDates,
+    });
+
+    const firstActiveStageTime =
+      (snapshot.schedule.morning.enabled && snapshot.schedule.morning.time) ||
+      (snapshot.schedule.afternoon.enabled && snapshot.schedule.afternoon.time) ||
+      (snapshot.schedule.urgent.enabled && snapshot.schedule.urgent.time) ||
+      null;
+
+    const nextActiveInfo = findNextActiveDayWib({
+      fromDateWib: todayWib,
+      weeklyOffDays: snapshot.weeklyOffDays,
+      offDayEntries: snapshot.upcomingOffDays,
+      activeOverrideDates: snapshot.activeOverrideDates,
+      firstActiveStageTime,
+    });
 
     const nowMinutesWib = getCurrentWibMinutes(now);
 
@@ -127,7 +152,7 @@ export async function GET(request: Request) {
       paused: snapshot.pauseConfig.paused,
       pauseNote: snapshot.pauseConfig.note,
       isTodayOff: todayOffDay.isOff,
-      offDayNote: todayOffDay.note,
+      offDayNote: todayOffDay.reasonLabel ?? todayOffDay.note,
       schedule: snapshot.schedule,
       cronHealth: snapshot.cronHealth,
       lastError: snapshot.healthLastError,
@@ -151,7 +176,11 @@ export async function GET(request: Request) {
       recipient: snapshot.recipient,
       customMessage: snapshot.customMessage,
       todayOffDay,
+      tomorrowOffDay,
       upcomingOffDays: snapshot.upcomingOffDays,
+      weeklyOffDays: snapshot.weeklyOffDays,
+      activeOverrideDates: snapshot.activeOverrideDates,
+      nextActiveInfo,
       schedule: snapshot.schedule,
       icsConfig: snapshot.icsConfig,
       attendance: snapshot.attendance,

@@ -288,8 +288,10 @@ export function AttendanceTab({
   }
 
   const isConfirmed = data.attendance !== null;
-  const isTodayOff = data.todayOffDay.isOff;
-  const isTomorrowOff = data.upcomingOffDays.some((item) => item.date === data.tomorrowWib);
+  const todayOffStatus = data.todayOffDay;
+  const tomorrowOffStatus = data.tomorrowOffDay;
+  const isTodayOff = todayOffStatus.isOff;
+  const isTomorrowOff = tomorrowOffStatus.isOff;
 
   const activeStageTimesText = (["morning", "afternoon", "urgent"] as const)
     .filter((stage) => data.schedule[stage].enabled)
@@ -302,8 +304,11 @@ export function AttendanceTab({
   const sentStagesCount = data.timeline.filter((item) => item.status === "sent").length;
 
   const nextScheduleCountdownText = (() => {
-    if (isConfirmed || isTodayOff) {
-      return "Pengingat berhenti sampai besok";
+    if (isTodayOff) {
+      return data.nextActiveInfo.label;
+    }
+    if (isConfirmed) {
+      return isTomorrowOff ? data.nextActiveInfo.label : "Pengingat berhenti sampai besok";
     }
     if (pauseDraft) {
       return "Dijeda manual";
@@ -371,17 +376,31 @@ export function AttendanceTab({
 
   async function toggleQuickOffDay(target: "today" | "tomorrow") {
     const targetDate = target === "today" ? data.todayWib : data.tomorrowWib;
-    const isCurrentlyOff = target === "today" ? isTodayOff : isTomorrowOff;
+    const targetStatus = target === "today" ? todayOffStatus : tomorrowOffStatus;
 
     setQuickOffBusy(target);
     setStatusFeedback(null);
 
     try {
-      const response = isCurrentlyOff
-        ? await fetch(`/api/attendance/off-days?date=${encodeURIComponent(targetDate)}`, {
+      let response: Response;
+      if (targetStatus.isOff && (targetStatus.source === "weekly" || targetStatus.source === "both")) {
+        response = await fetch("/api/attendance/off-days", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ date: targetDate, activeOverride: true }),
+        });
+      } else if (targetStatus.isOff) {
+        response = await fetch(`/api/attendance/off-days?date=${encodeURIComponent(targetDate)}`, {
           method: "DELETE",
-        })
-        : await fetch("/api/attendance/off-days", {
+        });
+      } else if (targetStatus.overriddenActive) {
+        response = await fetch("/api/attendance/off-days", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ date: targetDate, activeOverride: false }),
+        });
+      } else {
+        response = await fetch("/api/attendance/off-days", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -389,6 +408,7 @@ export function AttendanceTab({
             note: target === "today" ? "Libur hari ini" : "Libur besok",
           }),
         });
+      }
 
       const body = (await response.json()) as { ok: boolean; message?: string };
       if (!response.ok || !body.ok) {
@@ -541,23 +561,56 @@ export function AttendanceTab({
         ? "border-[var(--off-border)]"
         : "border-[var(--border-subtle)]";
 
+  const activeChannel = data.recipient.channel ?? "email";
+  const usesWa = activeChannel === "whatsapp" || activeChannel === "both";
+  const missingWaNumber = usesWa && !data.recipient.whatsapp;
+  const waDisconnected =
+    usesWa && Boolean(data.recipient.whatsapp) && waGatewayStatus !== null && !waGatewayStatus.ok;
+  const hasChannelIssue = missingWaNumber || waDisconnected;
+
+  const primaryBadgeLabel = (() => {
+    if (effectiveBotHealth.severity === "error") {
+      return isTodayOff ? "Libur · Perlu Cek" : effectiveBotHealth.label;
+    }
+    if (effectiveBotHealth.severity === "warning") {
+      return effectiveBotHealth.label;
+    }
+    if (missingWaNumber) {
+      return isTodayOff ? "Libur · Nomor WA Kosong" : "Bot Aktif · Nomor WA Kosong";
+    }
+    if (waDisconnected) {
+      return isTodayOff ? "Libur · WA Terputus" : "Bot Aktif · WA Terputus";
+    }
+    if (effectiveBotHealth.state === "holiday") {
+      return "Libur · Sistem Sehat";
+    }
+    return "Bot Aktif · Sistem Sehat";
+  })();
+
   const pillStyles =
-    effectiveBotHealth.state === "active"
-      ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]"
-      : effectiveBotHealth.state === "holiday"
-        ? "border-[var(--off-border)] bg-[var(--off-bg)] text-[var(--off-fg)]"
-        : effectiveBotHealth.severity === "warning"
-          ? "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-fg)]"
-          : "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]";
+    effectiveBotHealth.severity === "error"
+      ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
+      : effectiveBotHealth.severity === "warning" || hasChannelIssue
+        ? "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-fg)]"
+        : effectiveBotHealth.state === "holiday"
+          ? "border-[var(--off-border)] bg-[var(--off-bg)] text-[var(--off-fg)]"
+          : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]";
 
   const pillDotClass =
-    effectiveBotHealth.state === "active"
-      ? "bg-emerald-500 animate-pulse"
-      : effectiveBotHealth.state === "holiday"
-        ? "bg-sky-500"
-        : effectiveBotHealth.severity === "warning"
-          ? "bg-amber-500"
-          : "bg-rose-500";
+    effectiveBotHealth.severity === "error"
+      ? "bg-rose-500"
+      : effectiveBotHealth.severity === "warning" || hasChannelIssue
+        ? "bg-amber-500"
+        : effectiveBotHealth.state === "holiday"
+          ? "bg-sky-500"
+          : "bg-emerald-500 animate-pulse";
+
+  const channelBadgeLabel =
+    activeChannel === "both"
+      ? "Kanal: Email + WA"
+      : activeChannel === "whatsapp"
+        ? "Kanal: WhatsApp"
+        : "Kanal: Email";
 
   return (
     <div className="space-y-5">
@@ -598,68 +651,21 @@ export function AttendanceTab({
                 type="button"
                 onClick={() => setHealthDialogOpen((prev) => !prev)}
                 aria-expanded={healthDialogOpen}
-                title="Klik untuk melihat diagnosa kesehatan sistem bot"
-                className={`inline-flex min-h-[30px] items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-bold transition-opacity hover:opacity-90 ${pillStyles}`}
+                title="Klik untuk melihat Diagnosa Kesehatan Bot"
+                className={`inline-flex min-h-[30px] items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-bold transition-opacity hover:opacity-90 ${pillStyles}`}
               >
                 <span className={`h-2 w-2 shrink-0 rounded-full ${pillDotClass}`} aria-hidden="true" />
-                <span>{effectiveBotHealth.label}</span>
+                <span>{primaryBadgeLabel}</span>
                 <ChevronDown className="h-3.5 w-3.5 opacity-75" strokeWidth={2} aria-hidden="true" />
               </button>
 
-              <span className="font-mono-num rounded-md bg-[var(--surface-elevated)] px-2.5 py-1 text-xs font-medium text-[var(--ink-muted)]">
-                {data.todayFormatted}
-              </span>
-              <span className="rounded-md bg-[var(--surface-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--ink)]">
+              <span className="whitespace-nowrap rounded-md bg-[var(--surface-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--ink)]">
                 Untuk {data.recipient.name}
               </span>
-              {(() => {
-                const activeChannel = data.recipient.channel ?? "email";
-                const channelBadgeLabel =
-                  activeChannel === "both"
-                    ? "Kanal: Email + WA"
-                    : activeChannel === "whatsapp"
-                      ? "Kanal: WhatsApp"
-                      : "Kanal: Email";
-                const usesWa = activeChannel === "whatsapp" || activeChannel === "both";
-                const missingWaNumber = usesWa && !data.recipient.whatsapp;
-                const waDisconnected = usesWa && Boolean(data.recipient.whatsapp) && waGatewayStatus !== null && !waGatewayStatus.ok;
-                const serviceHealthy = !missingWaNumber && !waDisconnected;
-                const serviceLabel = missingWaNumber
-                  ? "Nomor WA Kosong"
-                  : waDisconnected
-                    ? "WA Terputus"
-                    : activeChannel === "whatsapp"
-                      ? "WA Terhubung"
-                      : activeChannel === "both"
-                        ? "Email & WA Siap"
-                        : "Email Siap";
-                const serviceDotClass = missingWaNumber || waDisconnected
-                  ? "bg-amber-500"
-                  : "bg-emerald-500";
-                const serviceBadgeClass = missingWaNumber || waDisconnected
-                  ? "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-fg)]"
-                  : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]";
 
-                return (
-                  <>
-                    <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--ink)]">
-                      {channelBadgeLabel}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setHealthDialogOpen(true)}
-                      title="Klik untuk membuka Diagnosa Kesehatan Bot"
-                      className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold transition-opacity hover:opacity-85 ${serviceBadgeClass}`}
-                    >
-                      <span
-                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${serviceDotClass} ${serviceHealthy && usesWa ? "animate-pulse" : ""}`}
-                        aria-hidden="true"
-                      />
-                      <span>{serviceLabel}</span>
-                    </button>
-                  </>
-                );
-              })()}
+              <span className="whitespace-nowrap rounded-md border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-muted)]">
+                {channelBadgeLabel}
+              </span>
             </div>
 
             <div className="flex items-center gap-3.5">
@@ -699,8 +705,14 @@ export function AttendanceTab({
                     </>
                   ) : isTodayOff ? (
                     <>
-                      Pengingat otomatis off hari ini{data.todayOffDay.note ? ` (${data.todayOffDay.note})` : ""}.
+                      Pengingat otomatis off hari ini
+                      {todayOffStatus.reasonLabel || todayOffStatus.note
+                        ? ` (${todayOffStatus.reasonLabel ?? todayOffStatus.note})`
+                        : ""}
+                      .
                     </>
+                  ) : todayOffStatus.overriddenActive ? (
+                    "Aktif khusus hari ini (override libur rutin). Menunggu konfirmasi absen."
                   ) : pauseDraft ? (
                     <>
                       Pengiriman otomatis dijeda sementara{data.pauseConfig.note ? ` (${data.pauseConfig.note})` : ""}.
@@ -1053,9 +1065,16 @@ export function AttendanceTab({
               type="button"
               disabled={quickOffBusy !== null}
               onClick={() => void toggleQuickOffDay("today")}
+              title={
+                isTodayOff && (todayOffStatus.source === "weekly" || todayOffStatus.source === "both")
+                  ? "Aktifkan pengingat khusus hari ini tanpa mengubah jadwal libur rutin minggu depan"
+                  : undefined
+              }
               className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors active:scale-[0.98] disabled:opacity-50 sm:px-3.5 ${isTodayOff
                   ? "border-[var(--off-border)] bg-[var(--off-bg)] text-[var(--off-fg)]"
-                  : "border-[var(--border-control)] bg-[var(--surface-elevated)] text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                  : todayOffStatus.overriddenActive
+                    ? "border-[var(--accent)]/50 bg-[var(--accent-tint)] text-[var(--accent)]"
+                    : "border-[var(--border-control)] bg-[var(--surface-elevated)] text-[var(--ink)] hover:bg-[var(--surface-muted)]"
                 }`}
             >
               <CalendarOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -1063,8 +1082,12 @@ export function AttendanceTab({
                 {quickOffBusy === "today"
                   ? "..."
                   : isTodayOff
-                    ? "Batal Libur Hari Ini"
-                    : "Liburkan Hari Ini"}
+                    ? todayOffStatus.source === "weekly" || todayOffStatus.source === "both"
+                      ? "Aktifkan Khusus Hari Ini"
+                      : "Batal Libur Hari Ini"
+                    : todayOffStatus.overriddenActive
+                      ? "Kembalikan Libur Hari Ini"
+                      : "Liburkan Hari Ini"}
               </span>
             </button>
 
@@ -1072,9 +1095,16 @@ export function AttendanceTab({
               type="button"
               disabled={quickOffBusy !== null}
               onClick={() => void toggleQuickOffDay("tomorrow")}
+              title={
+                isTomorrowOff && (tomorrowOffStatus.source === "weekly" || tomorrowOffStatus.source === "both")
+                  ? "Aktifkan pengingat khusus besok tanpa mengubah jadwal libur rutin minggu depan"
+                  : undefined
+              }
               className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors active:scale-[0.98] disabled:opacity-50 sm:px-3.5 ${isTomorrowOff
                   ? "border-[var(--off-border)] bg-[var(--off-bg)] text-[var(--off-fg)]"
-                  : "border-[var(--border-control)] bg-[var(--surface-elevated)] text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                  : tomorrowOffStatus.overriddenActive
+                    ? "border-[var(--accent)]/50 bg-[var(--accent-tint)] text-[var(--accent)]"
+                    : "border-[var(--border-control)] bg-[var(--surface-elevated)] text-[var(--ink)] hover:bg-[var(--surface-muted)]"
                 }`}
             >
               <CalendarOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -1082,8 +1112,12 @@ export function AttendanceTab({
                 {quickOffBusy === "tomorrow"
                   ? "..."
                   : isTomorrowOff
-                    ? "Batal Libur Besok"
-                    : "Liburkan Besok"}
+                    ? tomorrowOffStatus.source === "weekly" || tomorrowOffStatus.source === "both"
+                      ? "Aktifkan Khusus Besok"
+                      : "Batal Libur Besok"
+                    : tomorrowOffStatus.overriddenActive
+                      ? "Kembalikan Libur Besok"
+                      : "Liburkan Besok"}
               </span>
             </button>
           </div>
@@ -1180,12 +1214,6 @@ export function AttendanceTab({
               senderName={data.senderName}
               schedule={data.schedule}
               icsConfig={data.icsConfig}
-              botHealth={effectiveBotHealth}
-              cronHealth={data.cronHealth}
-              checkingNow={healthCheckBusy || checkingNow}
-              onCheckNow={handleRunHealthCheck}
-              onOpenCronGuide={() => setCronGuideOpen(true)}
-              onOpenHealthDiagnostics={() => setHealthDialogOpen(true)}
               onRecipientUpdated={onRecipientUpdated}
               onConfigChanged={onRefresh}
             />
@@ -1195,6 +1223,7 @@ export function AttendanceTab({
             todayWib={data.todayWib}
             tomorrowWib={data.tomorrowWib}
             upcomingOffDays={data.upcomingOffDays}
+            weeklyOffDays={data.weeklyOffDays}
             onChanged={onRefresh}
             className="flex flex-col lg:flex-1"
           />
@@ -1299,6 +1328,8 @@ export function AttendanceTab({
                   status: "ok" | "warning" | "error";
                   badgeText?: string;
                   detail: string;
+                  actionLabel?: string;
+                  onAction?: () => void;
                 }> = [
                   {
                     label: "WhatsApp Gateway (VPS)",
@@ -1340,6 +1371,11 @@ export function AttendanceTab({
                     label: "Scheduler Otomatis (cron-job.org)",
                     status: effectiveBotHealth.checks.scheduler.status,
                     detail: effectiveBotHealth.checks.scheduler.detail,
+                    actionLabel: "Panduan Cron",
+                    onAction: () => {
+                      setHealthDialogOpen(false);
+                      setCronGuideOpen(true);
+                    },
                   },
                 ];
 
@@ -1363,6 +1399,14 @@ export function AttendanceTab({
                             <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ink-muted)]">
                               {check.badgeText}
                             </span>
+                          ) : check.actionLabel && check.onAction ? (
+                            <button
+                              type="button"
+                              onClick={check.onAction}
+                              className="rounded-md border border-[var(--border-control)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                            >
+                              {check.actionLabel}
+                            </button>
                           ) : null}
                         </div>
                         <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--ink-muted)]">

@@ -231,6 +231,18 @@ export const addOffDaysSchema = z.object({
     .transform((val) => (val ? val : undefined)),
 });
 
+export const weeklyOffDaysSchema = z.object({
+  weeklyOffDays: z
+    .array(z.number().int("Hari harus berupa angka bulat 0-6").min(0).max(6))
+    .max(7, "Maksimal 7 hari dalam seminggu")
+    .transform((days) => Array.from(new Set(days))),
+});
+
+export const activeOverrideDateSchema = z.object({
+  date: ymdDateSchema,
+  activeOverride: z.boolean(),
+});
+
 const scheduleStageSchema = z.object({
   enabled: z.boolean(),
   time: hmTimeSchema,

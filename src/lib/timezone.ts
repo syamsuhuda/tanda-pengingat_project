@@ -1,7 +1,7 @@
 export const WIB_TIMEZONE = "Asia/Jakarta";
 export const WIB_OFFSET_HOURS = 7;
 
-const INDONESIAN_DAYS = [
+export const INDONESIAN_DAYS = [
   "Minggu",
   "Senin",
   "Selasa",
@@ -10,6 +10,201 @@ const INDONESIAN_DAYS = [
   "Jumat",
   "Sabtu",
 ] as const;
+
+export const WEEKDAY_OPTIONS = [
+  { day: 1, short: "Sen", full: "Senin" },
+  { day: 2, short: "Sel", full: "Selasa" },
+  { day: 3, short: "Rab", full: "Rabu" },
+  { day: 4, short: "Kam", full: "Kamis" },
+  { day: 5, short: "Jum", full: "Jumat" },
+  { day: 6, short: "Sab", full: "Sabtu" },
+  { day: 0, short: "Min", full: "Minggu" },
+] as const;
+
+function weekdayDisplayRank(day: number): number {
+  return day === 0 ? 7 : day;
+}
+
+export function normalizeWeeklyOffDays(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  const valid = new Set<number>();
+  for (const item of raw) {
+    if (typeof item === "number" && Number.isInteger(item) && item >= 0 && item <= 6) {
+      valid.add(item);
+    }
+  }
+  return Array.from(valid).sort((a, b) => weekdayDisplayRank(a) - weekdayDisplayRank(b));
+}
+
+export function getWibDayOfWeekFromYmd(ymd: string): number {
+  const { year, month, day } = parseYmdDate(ymd);
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+}
+
+export function getTodayWibDayOfWeek(now: Date = new Date()): number {
+  return getWibDayOfWeekFromYmd(getTodayWibDate(now));
+}
+
+export function formatDayListIndonesian(days: number[]): string {
+  const ordered = normalizeWeeklyOffDays(days);
+  if (ordered.length === 0) return "";
+  if (ordered.length === 7) return "Senin–Minggu";
+
+  const ranks = ordered.map((d) => ({ day: d, rank: weekdayDisplayRank(d) }));
+  const segments: string[] = [];
+  let startIdx = 0;
+
+  while (startIdx < ranks.length) {
+    let endIdx = startIdx;
+    while (
+      endIdx + 1 < ranks.length &&
+      ranks[endIdx + 1]!.rank === ranks[endIdx]!.rank + 1
+    ) {
+      endIdx += 1;
+    }
+    const runLen = endIdx - startIdx + 1;
+    const firstName = INDONESIAN_DAYS[ranks[startIdx]!.day] ?? "";
+    const lastName = INDONESIAN_DAYS[ranks[endIdx]!.day] ?? "";
+    if (runLen >= 3) {
+      segments.push(`${firstName}–${lastName}`);
+    } else if (runLen === 2) {
+      segments.push(firstName, lastName);
+    } else {
+      segments.push(firstName);
+    }
+    startIdx = endIdx + 1;
+  }
+
+  return segments.join(", ");
+}
+
+export function formatWeeklyOffDaysSummary(weeklyOffDays: number[]): {
+  offDaysText: string;
+  activeDaysText: string;
+  isAllOff: boolean;
+  isNone: boolean;
+} {
+  const off = normalizeWeeklyOffDays(weeklyOffDays);
+  const offSet = new Set(off);
+  const active = WEEKDAY_OPTIONS.map((o) => o.day).filter((d) => !offSet.has(d));
+  return {
+    offDaysText: formatDayListIndonesian(off),
+    activeDaysText: formatDayListIndonesian(active),
+    isAllOff: off.length === 7,
+    isNone: off.length === 0,
+  };
+}
+
+export function resolveDateOffStatus(params: {
+  dateWib: string;
+  weeklyOffDays: number[];
+  offDayEntries: Array<{ date: string; note?: string }>;
+  activeOverrideDates?: string[];
+}): {
+  isOff: boolean;
+  source: "none" | "weekly" | "date" | "both";
+  note?: string;
+  reasonLabel?: string;
+  overriddenActive?: boolean;
+} {
+  const dow = getWibDayOfWeekFromYmd(params.dateWib);
+  const dayName = INDONESIAN_DAYS[dow] ?? "";
+  const isWeeklyOff = params.weeklyOffDays.includes(dow);
+  const dateEntry = params.offDayEntries.find((entry) => entry.date === params.dateWib);
+  const isDateOff = Boolean(dateEntry);
+  const isOverriddenActive = Boolean(params.activeOverrideDates?.includes(params.dateWib));
+
+  if (isOverriddenActive && !isDateOff) {
+    return {
+      isOff: false,
+      source: "none",
+      overriddenActive: true,
+    };
+  }
+
+  if (isWeeklyOff && isDateOff) {
+    const noteText = dateEntry?.note?.trim();
+    return {
+      isOff: true,
+      source: "both",
+      ...(noteText ? { note: noteText } : {}),
+      reasonLabel: noteText
+        ? `Libur rutin · ${dayName} & ${noteText}`
+        : `Libur rutin · ${dayName} & tanggal khusus`,
+    };
+  }
+
+  if (isWeeklyOff) {
+    return {
+      isOff: true,
+      source: "weekly",
+      reasonLabel: `Libur rutin · ${dayName}`,
+    };
+  }
+
+  if (isDateOff) {
+    const noteText = dateEntry?.note?.trim();
+    return {
+      isOff: true,
+      source: "date",
+      ...(noteText ? { note: noteText } : {}),
+      reasonLabel: noteText || "Libur tanggal khusus",
+    };
+  }
+
+  return { isOff: false, source: "none" };
+}
+
+export function findNextActiveDayWib(params: {
+  fromDateWib: string;
+  weeklyOffDays: number[];
+  offDayEntries: Array<{ date: string; note?: string }>;
+  activeOverrideDates?: string[];
+  firstActiveStageTime?: string | null;
+  maxLookaheadDays?: number;
+}): {
+  allDaysWeeklyOff: boolean;
+  nextActiveDateWib: string | null;
+  label: string;
+} {
+  const lookahead = params.maxLookaheadDays ?? 14;
+  const normalizedWeekly = normalizeWeeklyOffDays(params.weeklyOffDays);
+
+  for (let delta = 1; delta <= lookahead; delta += 1) {
+    const candidate = shiftYmdDate(params.fromDateWib, delta);
+    const status = resolveDateOffStatus({
+      dateWib: candidate,
+      weeklyOffDays: normalizedWeekly,
+      offDayEntries: params.offDayEntries,
+      activeOverrideDates: params.activeOverrideDates,
+    });
+    if (!status.isOff) {
+      const { year, month, day } = parseYmdDate(candidate);
+      const dayName = INDONESIAN_DAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] ?? "";
+      const shortMonth = INDONESIAN_SHORT_MONTHS[month - 1] ?? "";
+      const timeSuffix = params.firstActiveStageTime ? ` · ${params.firstActiveStageTime} WIB` : "";
+      return {
+        allDaysWeeklyOff: false,
+        nextActiveDateWib: candidate,
+        label: `Aktif kembali ${dayName}, ${day} ${shortMonth}${timeSuffix}`,
+      };
+    }
+  }
+
+  if (normalizedWeekly.length === 7) {
+    return {
+      allDaysWeeklyOff: true,
+      nextActiveDateWib: null,
+      label: "Semua hari diset libur rutin",
+    };
+  }
+
+  return {
+    allDaysWeeklyOff: false,
+    nextActiveDateWib: null,
+    label: "Tidak ada hari aktif dalam 14 hari ke depan",
+  };
+}
 
 const INDONESIAN_MONTHS = [
   "Januari",

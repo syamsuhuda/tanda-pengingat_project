@@ -12,7 +12,15 @@ import {
   verifyPurposeToken,
 } from "./security";
 import { sanitizeHealthErrorMessage } from "./bot-health";
-import { getNowWibIso, getNowWibTimeLabel, isValidHmTime, isValidYmdDate } from "./timezone";
+import {
+  formatWeeklyOffDaysSummary,
+  getNowWibIso,
+  getNowWibTimeLabel,
+  isValidHmTime,
+  isValidYmdDate,
+  normalizeWeeklyOffDays,
+  resolveDateOffStatus,
+} from "./timezone";
 import { isValidIndonesianPhone, normalizeIndonesianPhone } from "./whatsapp";
 import type {
   ActivePinConfig,
@@ -67,6 +75,8 @@ const REDIS_KEYS = {
   botSender: "bot:config:sender",
   botCustomMessage: "bot:config:custom_message",
   botOffDays: "bot:config:off_days",
+  botWeeklyOffDays: "bot:config:weekly_off_days",
+  botActiveOverrides: "bot:config:active_overrides",
   botSchedule: "bot:config:schedule",
   botIcs: "bot:config:ics",
   dashboardVersion: "bot:meta:version",
@@ -430,19 +440,125 @@ export async function setCustomMessage(input: {
   return config;
 }
 
-export async function isOffDay(dateWib: string): Promise<TodayOffDayStatus> {
-  const redis = getRedis();
-  const raw = await redis.hget(REDIS_KEYS.botOffDays, dateWib);
-  const parsed = parseStoredJson<OffDayEntry>(raw);
+function parseWeeklyOffDaysRaw(raw: unknown): number[] {
+  const parsed = parseStoredJson<{ days?: unknown } | unknown[]>(raw);
+  if (Array.isArray(parsed)) {
+    return normalizeWeeklyOffDays(parsed);
+  }
+  if (parsed && typeof parsed === "object" && "days" in parsed) {
+    return normalizeWeeklyOffDays(parsed.days);
+  }
+  return [];
+}
 
-  if (!parsed || parsed.date !== dateWib) {
-    return { isOff: false };
+export async function getWeeklyOffDays(): Promise<number[]> {
+  const redis = getRedis();
+  const raw = await redis.get(REDIS_KEYS.botWeeklyOffDays);
+  return parseWeeklyOffDaysRaw(raw);
+}
+
+export async function setWeeklyOffDays(days: number[]): Promise<number[]> {
+  const normalized = normalizeWeeklyOffDays(days);
+  const redis = getRedis();
+  await redis.set(
+    REDIS_KEYS.botWeeklyOffDays,
+    JSON.stringify({ days: normalized, updatedAt: getNowWibIso() }),
+  );
+
+  const summary = formatWeeklyOffDaysSummary(normalized);
+  const logSummary = summary.isNone
+    ? "Libur rutin mingguan dinonaktifkan (bot aktif setiap hari)."
+    : summary.isAllOff
+      ? "Libur rutin mingguan diperbarui: Semua hari (Senin–Minggu)."
+      : `Libur rutin mingguan diperbarui: ${summary.offDaysText} (bot aktif: ${summary.activeDaysText}).`;
+
+  await appendActivityLog({
+    type: "off_days_updated",
+    summary: logSummary,
+    result: "success",
+  });
+
+  return normalized;
+}
+
+export async function getActiveOverrideDates(todayWib: string): Promise<string[]> {
+  const redis = getRedis();
+  const rawHash = await redis.hgetall<Record<string, unknown>>(REDIS_KEYS.botActiveOverrides);
+  if (!rawHash) {
+    return [];
   }
 
-  return {
-    isOff: true,
-    ...(parsed.note ? { note: parsed.note } : {}),
-  };
+  const pastFields: string[] = [];
+  const activeDates: string[] = [];
+
+  for (const [field] of Object.entries(rawHash)) {
+    if (!isValidYmdDate(field) || field < todayWib) {
+      pastFields.push(field);
+      continue;
+    }
+    activeDates.push(field);
+  }
+
+  if (pastFields.length > 0) {
+    await redis.hdel(REDIS_KEYS.botActiveOverrides, ...pastFields);
+  }
+
+  return activeDates.sort();
+}
+
+export async function setActiveOverrideDate(
+  dateWib: string,
+  activeOverride: boolean,
+): Promise<boolean> {
+  const redis = getRedis();
+  if (activeOverride) {
+    // Jika tanggal tersebut juga ada di daftar libur khusus, hapus dulu agar override langsung aktif.
+    await Promise.all([
+      redis.hdel(REDIS_KEYS.botOffDays, dateWib),
+      redis.hset(REDIS_KEYS.botActiveOverrides, {
+        [dateWib]: JSON.stringify({ date: dateWib, createdAt: getNowWibIso() }),
+      }),
+    ]);
+
+    await appendActivityLog({
+      type: "off_days_updated",
+      summary: `Pengingat diaktifkan khusus untuk ${dateWib} (override libur rutin).`,
+      result: "success",
+    });
+    return true;
+  }
+
+  const removed = await redis.hdel(REDIS_KEYS.botActiveOverrides, dateWib);
+  if (removed > 0) {
+    await appendActivityLog({
+      type: "off_days_updated",
+      summary: `Override aktif khusus ${dateWib} dibatalkan (kembali mengikuti jadwal libur rutin).`,
+      result: "success",
+    });
+  }
+  return removed > 0;
+}
+
+export async function isOffDay(dateWib: string): Promise<TodayOffDayStatus> {
+  const redis = getRedis();
+  const [rawDateEntry, rawWeekly, rawOverride] = await Promise.all([
+    redis.hget(REDIS_KEYS.botOffDays, dateWib),
+    redis.get(REDIS_KEYS.botWeeklyOffDays),
+    redis.hget(REDIS_KEYS.botActiveOverrides, dateWib),
+  ]);
+
+  const parsedDate = parseStoredJson<OffDayEntry>(rawDateEntry);
+  const offDayEntries =
+    parsedDate && parsedDate.date === dateWib ? [parsedDate] : [];
+  const weeklyOffDays = parseWeeklyOffDaysRaw(rawWeekly);
+  const activeOverrideDates = rawOverride ? [dateWib] : [];
+
+  return resolveDateOffStatus({
+    dateWib,
+    weeklyOffDays,
+    offDayEntries,
+    activeOverrideDates,
+  });
 }
 
 export async function getUpcomingOffDays(todayWib: string): Promise<OffDayEntry[]> {
@@ -504,7 +620,10 @@ export async function addOffDays(
   }
 
   const redis = getRedis();
-  await redis.hset(REDIS_KEYS.botOffDays, payload);
+  await Promise.all([
+    redis.hset(REDIS_KEYS.botOffDays, payload),
+    redis.hdel(REDIS_KEYS.botActiveOverrides, ...entries.map((entry) => entry.date)),
+  ]);
 
   const dateSummary =
     entries.length === 1
@@ -877,6 +996,8 @@ export interface DashboardRawSnapshot {
   pinMigrationRecommended: boolean;
   customMessage: CustomMessageConfig | null;
   upcomingOffDays: OffDayEntry[];
+  weeklyOffDays: number[];
+  activeOverrideDates: string[];
   schedule: AttendanceScheduleConfig;
   icsConfig: AttendanceIcsConfig;
   healthLastError: BotHealthErrorRecord | null;
@@ -908,6 +1029,8 @@ export async function getDashboardSnapshotViaPipeline(
   pipeline.get(REDIS_KEYS.lastCronPing);
   pipeline.get(REDIS_KEYS.botIcs);
   pipeline.get(REDIS_KEYS.botHealthLastError);
+  pipeline.get(REDIS_KEYS.botWeeklyOffDays);
+  pipeline.hgetall(REDIS_KEYS.botActiveOverrides);
 
   const results = await pipeline.exec<unknown[]>();
 
@@ -1051,6 +1174,27 @@ export async function getDashboardSnapshotViaPipeline(
     parseStoredJson<Partial<AttendanceIcsConfig>>(results[14]),
   );
   const healthLastError = parseBotHealthError(results[15]);
+  const weeklyOffDays = parseWeeklyOffDaysRaw(results[16]);
+
+  const rawOverrides =
+    results[17] && typeof results[17] === "object"
+      ? (results[17] as Record<string, unknown>)
+      : null;
+  const pastOverrideFields: string[] = [];
+  const activeOverrideDates: string[] = [];
+  if (rawOverrides) {
+    for (const [field] of Object.entries(rawOverrides)) {
+      if (!isValidYmdDate(field) || field < todayWib) {
+        pastOverrideFields.push(field);
+        continue;
+      }
+      activeOverrideDates.push(field);
+    }
+    activeOverrideDates.sort();
+    if (pastOverrideFields.length > 0) {
+      await redis.hdel(REDIS_KEYS.botActiveOverrides, ...pastOverrideFields);
+    }
+  }
 
   return {
     attendance,
@@ -1062,6 +1206,8 @@ export async function getDashboardSnapshotViaPipeline(
     pinMigrationRecommended: !hasCustomPin,
     customMessage,
     upcomingOffDays,
+    weeklyOffDays,
+    activeOverrideDates,
     schedule,
     icsConfig,
     healthLastError,

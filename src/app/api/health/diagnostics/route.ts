@@ -8,7 +8,7 @@ import { evaluateBotHealth } from "@/lib/bot-health";
 import { verifySmtpConnection } from "@/lib/mailer";
 import { getRedis } from "@/lib/redis";
 import { getDashboardSnapshotViaPipeline } from "@/lib/store";
-import { getTodayWibDate } from "@/lib/timezone";
+import { getTodayWibDate, resolveDateOffStatus } from "@/lib/timezone";
 import { getWhatsAppGatewayHealth, type WhatsAppGatewayHealth } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
@@ -84,8 +84,12 @@ export async function GET() {
       );
     }
 
-    const isTodayOff = snapshot.upcomingOffDays.some((entry) => entry.date === todayWib);
-    const todayOffNote = snapshot.upcomingOffDays.find((entry) => entry.date === todayWib)?.note;
+    const todayOffStatus = resolveDateOffStatus({
+      dateWib: todayWib,
+      weeklyOffDays: snapshot.weeklyOffDays,
+      offDayEntries: snapshot.upcomingOffDays,
+      activeOverrideDates: snapshot.activeOverrideDates,
+    });
     const alarmText =
       snapshot.icsConfig.alarmBeforeMinutes === 0
         ? "alarm saat mulai"
@@ -97,8 +101,8 @@ export async function GET() {
       recipientEmail: snapshot.recipient.email,
       paused: snapshot.pauseConfig.paused,
       pauseNote: snapshot.pauseConfig.note,
-      isTodayOff,
-      offDayNote: todayOffNote,
+      isTodayOff: todayOffStatus.isOff,
+      offDayNote: todayOffStatus.reasonLabel ?? todayOffStatus.note,
       schedule: snapshot.schedule,
       cronHealth: snapshot.cronHealth,
       lastError: snapshot.healthLastError,

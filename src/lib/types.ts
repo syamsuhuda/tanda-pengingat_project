@@ -38,6 +38,8 @@ export interface CustomMessageConfig {
   updatedAt: string;
 }
 
+export type OffDaySource = "none" | "weekly" | "date" | "both";
+
 export interface OffDayEntry {
   date: string;
   note?: string;
@@ -46,7 +48,16 @@ export interface OffDayEntry {
 
 export interface TodayOffDayStatus {
   isOff: boolean;
+  source?: OffDaySource;
   note?: string;
+  reasonLabel?: string;
+  overriddenActive?: boolean;
+}
+
+export interface NextActiveScheduleInfo {
+  allDaysWeeklyOff: boolean;
+  nextActiveDateWib: string | null;
+  label: string;
 }
 
 export interface ScheduleStageConfig {
@@ -236,7 +247,11 @@ export interface DashboardStatusData {
   recipient: ActiveRecipientConfig;
   customMessage: CustomMessageConfig | null;
   todayOffDay: TodayOffDayStatus;
+  tomorrowOffDay: TodayOffDayStatus;
   upcomingOffDays: OffDayEntry[];
+  weeklyOffDays: number[];
+  activeOverrideDates: string[];
+  nextActiveInfo: NextActiveScheduleInfo;
   schedule: AttendanceScheduleConfig;
   icsConfig: AttendanceIcsConfig;
   attendance: AttendanceStatusRecord | null;

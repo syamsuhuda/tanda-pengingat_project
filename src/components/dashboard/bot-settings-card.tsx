@@ -10,7 +10,6 @@ import {
   Clock,
   Mail,
   MessageCircle,
-  RefreshCw,
   Send,
   UserRound,
 } from "lucide-react";
@@ -21,8 +20,6 @@ import type {
   AttendanceIcsConfig,
   AttendanceScheduleConfig,
   AttendanceStage,
-  BotHealthSummary,
-  CronHealthSummary,
   IcsAlarmBeforeMinutes,
   IcsDurationMinutes,
   IcsStartOffsetMinutes,
@@ -34,12 +31,6 @@ interface BotSettingsCardProps {
   senderName: string;
   schedule: AttendanceScheduleConfig;
   icsConfig: AttendanceIcsConfig;
-  botHealth?: BotHealthSummary;
-  cronHealth?: CronHealthSummary;
-  checkingNow?: boolean;
-  onCheckNow?: () => Promise<void>;
-  onOpenCronGuide?: () => void;
-  onOpenHealthDiagnostics?: () => void;
   onRecipientUpdated: (next: ActiveRecipientConfig) => Promise<void>;
   onConfigChanged: () => Promise<void>;
 }
@@ -102,12 +93,6 @@ export function BotSettingsCard({
   senderName,
   schedule,
   icsConfig,
-  botHealth,
-  cronHealth,
-  checkingNow = false,
-  onCheckNow,
-  onOpenCronGuide,
-  onOpenHealthDiagnostics,
   onRecipientUpdated,
   onConfigChanged,
 }: BotSettingsCardProps) {
@@ -673,7 +658,7 @@ export function BotSettingsCard({
             <p className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
               <Mail className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
               <span>
-                Sapaan email: <strong className="text-[var(--ink)]">Pagi, {name.trim() || "Nama"}!</strong> (sinkron ke Date Itinerary)
+                Sapaan pengingat: <strong className="text-[var(--ink)]">Pagi, {name.trim() || "Nama"}!</strong> (sinkron ke Date Itinerary)
               </span>
             </p>
 
@@ -705,23 +690,11 @@ export function BotSettingsCard({
           </form>
 
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/70 p-3.5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <MessageCircle className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
-                <span className="text-xs font-semibold text-[var(--ink)]">
-                  Uji Coba Bot WhatsApp
-                </span>
-              </div>
-
-              {onOpenHealthDiagnostics ? (
-                <button
-                  type="button"
-                  onClick={onOpenHealthDiagnostics}
-                  className="text-[11px] font-semibold text-[var(--accent)] hover:underline"
-                >
-                  Lihat di Diagnosa Kesehatan Bot
-                </button>
-              ) : null}
+            <div className="flex items-center gap-2">
+              <MessageCircle className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
+              <span className="text-xs font-semibold text-[var(--ink)]">
+                Uji Coba Bot WhatsApp
+              </span>
             </div>
 
             <div>
@@ -831,7 +804,7 @@ export function BotSettingsCard({
                     setSenderDirty(true);
                     if (senderFeedback) setSenderFeedback(null);
                   }}
-                  placeholder="Nama pengirim email pasangan"
+                  placeholder="Nama pengirim pengingat pasangan"
                   className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] sm:text-sm"
                 />
                 <button
@@ -1206,61 +1179,6 @@ export function BotSettingsCard({
             ) : null}
           </div>
         </form>
-      ) : null}
-
-      {cronHealth || botHealth ? (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3.5 text-[11px]">
-          <div className="flex min-w-0 items-center gap-1.5 text-[var(--ink-muted)]">
-            <span
-              className={`h-2 w-2 shrink-0 rounded-full ${
-                botHealth
-                  ? botHealth.checks.scheduler.status === "ok"
-                    ? "bg-emerald-500"
-                    : botHealth.checks.scheduler.status === "warning"
-                      ? "bg-amber-400"
-                      : "bg-rose-500"
-                  : cronHealth?.status === "healthy"
-                    ? "bg-emerald-500"
-                    : "bg-amber-400"
-              }`}
-              aria-hidden="true"
-            />
-            <span className="truncate">
-              {botHealth
-                ? `${botHealth.checks.scheduler.label}: ${botHealth.checks.scheduler.detail}`
-                : cronHealth?.status === "healthy"
-                  ? `Scheduler aktif · ${cronHealth.minutesSinceLastPing} mnt lalu`
-                  : "Scheduler belum terhubung"}
-            </span>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            {onCheckNow ? (
-              <button
-                type="button"
-                disabled={checkingNow}
-                onClick={() => void onCheckNow()}
-                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface-elevated)] px-2.5 text-[11px] font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`h-3 w-3 ${checkingNow ? "animate-spin" : ""}`}
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-                <span>{checkingNow ? "Mengecek..." : "Cek"}</span>
-              </button>
-            ) : null}
-            {onOpenCronGuide ? (
-              <button
-                type="button"
-                onClick={onOpenCronGuide}
-                className="inline-flex min-h-[34px] items-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]"
-              >
-                Panduan Cron
-              </button>
-            ) : null}
-          </div>
-        </div>
       ) : null}
     </section>
   );

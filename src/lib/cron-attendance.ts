@@ -90,22 +90,27 @@ export async function executeCronAttendance(params: {
     }
 
     if (todayOffDay.isOff) {
+      const offReason =
+        todayOffDay.reasonLabel ??
+        (todayOffDay.note ? `hari ini libur (${todayOffDay.note})` : "hari ini libur");
       await Promise.all([
         logSkip({
           type: "cron_skipped",
-          summary: `Jadwal pengingat (${todayWib}) dilewati karena hari ini libur${todayOffDay.note ? ` (${todayOffDay.note})` : ""}.`,
+          summary: `Jadwal pengingat (${todayWib}) dilewati karena ${offReason}.`,
           result: "skipped",
         }),
         pingSafe("skipped_off_day"),
       ]);
       return withNoStore(
-        jsonOk("Jadwal dilewati karena hari ini terdaftar sebagai hari libur.", {
+        jsonOk(`Jadwal dilewati karena ${offReason}.`, {
           status: "skipped_off_day",
           skipped: true,
           reason: "off_day",
+          offSource: todayOffDay.source ?? "date",
           dateWib: todayWib,
           stage: requestedStage,
           ...(todayOffDay.note ? { note: todayOffDay.note } : {}),
+          ...(todayOffDay.reasonLabel ? { reasonLabel: todayOffDay.reasonLabel } : {}),
         }),
       );
     }
