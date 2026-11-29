@@ -19,7 +19,7 @@ import {
   recordBotHealthError,
   touchDashboardVersion,
 } from "@/lib/store";
-import { getTodayWibDate } from "@/lib/timezone";
+import { getNowWibTimeLabel, getTodayWibDate } from "@/lib/timezone";
 import { triggerAttendanceSchema } from "@/lib/validators";
 import { sendWhatsAppMessage } from "@/lib/whatsapp";
 import { buildAttendanceReminderWhatsApp } from "@/lib/whatsapp-templates";
@@ -93,6 +93,7 @@ export async function POST(request: Request) {
     const confirmUrl = `${baseUrl}/confirm?date=${encodeURIComponent(todayWib)}&token=${encodeURIComponent(token)}`;
 
     const resolvedSenderName = overrideSenderName ?? defaultSenderName;
+    const manualTimeWib = getNowWibTimeLabel();
 
     const [emailSettled, waSettled] = await Promise.allSettled([
       shouldSendEmail
@@ -105,6 +106,7 @@ export async function POST(request: Request) {
             includeIcs: resolvedIncludeIcs,
             icsConfig,
             customMessage: resolvedMessage,
+            scheduledTimeWib: manualTimeWib,
           })
         : Promise.resolve(null),
       shouldSendWa && recipient.whatsapp
@@ -117,6 +119,7 @@ export async function POST(request: Request) {
               senderName: resolvedSenderName,
               confirmUrl,
               customMessage: resolvedMessage,
+              scheduledTimeWib: manualTimeWib,
             }),
           )
         : Promise.resolve(null),

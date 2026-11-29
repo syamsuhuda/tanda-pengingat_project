@@ -349,11 +349,11 @@ export function OffDaysCard({
             <h3 className="text-xs font-bold text-[var(--ink)]">
               Libur Tanggal Khusus (Shift / Insidental)
             </h3>
-            <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
-              {upcomingOffDays.length === 0
-                ? "Belum ada tanggal libur khusus mendatang."
-                : `${upcomingOffDays.length} tanggal libur khusus terjadwal.`}
-            </p>
+            {upcomingOffDays.length > 0 ? (
+              <p className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+                {upcomingOffDays.length} tanggal libur khusus terjadwal.
+              </p>
+            ) : null}
           </div>
 
           <button
@@ -449,7 +449,7 @@ export function OffDaysCard({
         <div className="mt-3">
           {upcomingOffDays.length === 0 ? (
             <p className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3.5 py-2.5 text-xs text-[var(--ink-muted)]">
-              Tambahkan tanggal cuti atau libur shift satu kali lewat tombol <strong>+ Tambah Tanggal</strong>.
+              Belum ada tanggal libur khusus. Klik <strong>+ Tambah Tanggal</strong> untuk cuti atau libur shift.
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">

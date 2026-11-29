@@ -1187,9 +1187,9 @@ export function AttendanceTab({
         ) : null}
       </section>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
-        <div className="flex flex-col gap-5 lg:col-span-6">
-          <div className="shrink-0">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start lg:gap-6">
+        <div className="contents lg:col-span-6 lg:flex lg:flex-col lg:gap-6">
+          <div className="order-1 shrink-0 lg:order-none">
             <CustomMessageCard
               customMessage={data.customMessage}
               recipientName={data.recipient.name}
@@ -1200,12 +1200,12 @@ export function AttendanceTab({
 
           <ActivityLogsCard
             logs={data.logs}
-            className="flex min-h-[320px] flex-1 flex-col"
+            className="order-4 flex flex-col lg:order-none lg:min-h-[420px]"
           />
         </div>
 
-        <div className="flex flex-col gap-5 lg:col-span-6">
-          <div className="shrink-0">
+        <div className="contents lg:col-span-6 lg:flex lg:flex-col lg:gap-6">
+          <div className="order-2 shrink-0 lg:order-none">
             <BotSettingsCard
               recipient={data.recipient}
               senderName={data.senderName}
@@ -1222,7 +1222,7 @@ export function AttendanceTab({
             upcomingOffDays={data.upcomingOffDays}
             weeklyOffDays={data.weeklyOffDays}
             onChanged={onRefresh}
-            className="flex flex-col lg:flex-1"
+            className="order-3 flex flex-col lg:order-none"
           />
         </div>
       </div>

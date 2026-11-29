@@ -1,3 +1,4 @@
+import { buildAttendanceSharedCopy } from "./attendance-copy";
 import { buildGoogleCalendarTemplateUrl } from "./ics";
 import {
   DEFAULT_CATEGORY_BY_MODE,
@@ -8,8 +9,6 @@ import {
   formatDurationIndonesian,
   formatWibDateIndonesian,
   formatWibDateShortIndonesian,
-  getNowWibTimeLabel,
-  getWibDayPeriod,
 } from "./timezone";
 import type {
   AttendanceStage,
@@ -126,29 +125,23 @@ export function buildAttendanceReminderEmail(params: {
     summary: string;
   };
 }): EmailContent {
-  const dateLong = formatWibDateIndonesian(params.dateWib);
-  const dateShort = formatWibDateShortIndonesian(params.dateWib);
-  const recipientName = params.recipientName.trim();
+  const sharedCopy = buildAttendanceSharedCopy({
+    stage: params.stage,
+    dateWib: params.dateWib,
+    recipientName: params.recipientName,
+    scheduledTimeWib: params.scheduledTimeWib,
+    includeDateInBody: true,
+  });
+  const dateLong = sharedCopy.dateLong;
+  const dateShort = sharedCopy.dateShort;
+  const recipientName = sharedCopy.recipientName;
   const cleanCustomMessage = params.customMessage?.trim() || null;
+  const timeLabel = sharedCopy.timeLabel;
 
-  const defaultTimeByStage: Record<AttendanceStage | "manual", string> = {
-    morning: "09:00 WIB",
-    afternoon: "15:00 WIB",
-    urgent: "20:30 WIB",
-    manual: getNowWibTimeLabel(),
-  };
-  const timeLabel = params.scheduledTimeWib?.trim() || defaultTimeByStage[params.stage];
-  const afternoonPeriod = getWibDayPeriod(timeLabel);
-  const afternoonPeriodCap =
-    afternoonPeriod.charAt(0).toUpperCase() + afternoonPeriod.slice(1);
-
-  const stageCopy: Record<
+  const stageTheme: Record<
     AttendanceStage | "manual",
     {
       badge: string;
-      subject: string;
-      heading: string;
-      intro: string;
       bannerFallback: string;
       bannerGradient: string;
       badgeBg: string;
@@ -158,9 +151,6 @@ export function buildAttendanceReminderEmail(params: {
   > = {
     morning: {
       badge: `Pengingat Pagi · ${timeLabel}`,
-      subject: `Pagi ${recipientName}, jangan lupa absen ya (${dateShort})`,
-      heading: `Pagi ${recipientName}, jangan lupa absen ya`,
-      intro: `Hari ini ${dateLong}. Kalau udah absen, langsung pencet tombol di bawah ya biar aku tahu dan nggak kirim pengingat lagi nanti.`,
       bannerFallback: "#0EA5E9",
       bannerGradient: "linear-gradient(135deg, #38BDF8 0%, #0284C7 100%)",
       badgeBg: "rgba(12, 74, 110, 0.28)",
@@ -168,10 +158,7 @@ export function buildAttendanceReminderEmail(params: {
       accent: "#0284C7",
     },
     afternoon: {
-      badge: `Cek ${afternoonPeriodCap} · ${timeLabel}`,
-      subject: `${afternoonPeriodCap} ${recipientName}, udah sempet absen belum? (${dateShort})`,
-      heading: `${afternoonPeriodCap} ${recipientName}, udah sempet absen belum?`,
-      intro: `Ngingetin lagi buat hari ini (${dateLong}), takutnya kelupaan pas lagi sibuk. Kalau udah absen, tinggal pencet tombol di bawah ya biar hari ini nggak dikirim pengingat lagi.`,
+      badge: `Cek ${sharedCopy.timeGreeting} · ${timeLabel}`,
       bannerFallback: "#0EA5E9",
       bannerGradient: "linear-gradient(135deg, #38BDF8 0%, #0284C7 100%)",
       badgeBg: "rgba(12, 74, 110, 0.28)",
@@ -180,9 +167,6 @@ export function buildAttendanceReminderEmail(params: {
     },
     urgent: {
       badge: `Pengingat Terakhir · ${timeLabel}`,
-      subject: `${recipientName}, cek absen dulu ya sebelum kelewat (${dateShort})`,
-      heading: `${recipientName}, cek absen dulu ya sebelum kelewat`,
-      intro: `Ini pengingat terakhir buat hari ini (${dateLong}). Kalau belum absen, yuk sempetin sebentar sekarang. Kalau ternyata udah, tinggal pencet tombol di bawah ya.`,
       bannerFallback: "#0284C7",
       bannerGradient: "linear-gradient(135deg, #0EA5E9 0%, #0369A1 100%)",
       badgeBg: "rgba(12, 74, 110, 0.28)",
@@ -191,9 +175,6 @@ export function buildAttendanceReminderEmail(params: {
     },
     manual: {
       badge: `Pengingat Absen · ${timeLabel}`,
-      subject: `Hai ${recipientName}, jangan lupa absen hari ini ya (${dateShort})`,
-      heading: `Hai ${recipientName}, jangan lupa absen hari ini ya`,
-      intro: `Ngingetin buat absen hari ini (${dateLong}). Kalau udah beres, pencet tombol di bawah ya.`,
       bannerFallback: "#0EA5E9",
       bannerGradient: "linear-gradient(135deg, #38BDF8 0%, #0284C7 100%)",
       badgeBg: "rgba(12, 74, 110, 0.28)",
@@ -202,7 +183,13 @@ export function buildAttendanceReminderEmail(params: {
     },
   };
 
-  const copy = stageCopy[params.stage];
+  const theme = stageTheme[params.stage];
+  const copy = {
+    ...theme,
+    subject: `${sharedCopy.emailHeading} (${dateShort})`,
+    heading: sharedCopy.emailHeading,
+    intro: sharedCopy.bodyText,
+  };
   const customMessageHtml = cleanCustomMessage
     ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#F0F9FF" style="margin:18px 0;background-color:#F0F9FF;border:1px solid #BAE6FD;border-left:3px solid #0EA5E9;border-radius:14px;">
         <tr>

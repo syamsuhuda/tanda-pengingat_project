@@ -1,3 +1,4 @@
+import { buildAttendanceSharedCopy } from "./attendance-copy";
 import {
   DEFAULT_CATEGORY_BY_MODE,
   generateItineraryIntroMessage,
@@ -11,11 +12,6 @@ import type {
   ItinerarySessionInput,
 } from "./types";
 
-interface AttendanceCopyVariant {
-  greeting: string;
-  body: string;
-}
-
 const SECTION_DIVIDER = "──────────────";
 
 const STAGE_CTA_LINE: Record<AttendanceStage | "manual", string> = {
@@ -24,135 +20,6 @@ const STAGE_CTA_LINE: Record<AttendanceStage | "manual", string> = {
   urgent: "Klik di sini ya kalau udah absen:",
   manual: "Kalau udah absen, klik di sini ya:",
 };
-
-const STAGE_OFFSET: Record<AttendanceStage, number> = {
-  morning: 0,
-  afternoon: 2,
-  urgent: 4,
-};
-
-function getDailyVariantIndex(dateWib: string, total: number, offset = 0): number {
-  if (total <= 0) return 0;
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateWib.trim());
-  if (!match) return 0;
-
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  const parsed = new Date(Date.UTC(year, month - 1, day));
-
-  if (
-    Number.isNaN(parsed.getTime()) ||
-    parsed.getUTCFullYear() !== year ||
-    parsed.getUTCMonth() !== month - 1 ||
-    parsed.getUTCDate() !== day
-  ) {
-    return 0;
-  }
-
-  const dayNumber = Math.floor(parsed.getTime() / 86_400_000);
-  return (((dayNumber + offset) % total) + total) % total;
-}
-
-function getAttendanceCopyVariant(
-  stage: AttendanceStage | "manual",
-  recipientName: string,
-  dateWib: string,
-): AttendanceCopyVariant {
-  const name = recipientName.trim() || "kamu";
-
-  if (stage === "manual") {
-    return {
-      greeting: `Hai *${name}*,`,
-      body: "Jangan lupa absen hari ini ya.",
-    };
-  }
-
-  const variantsByStage: Record<AttendanceStage, AttendanceCopyVariant[]> = {
-    morning: [
-      {
-        greeting: `Pagi *${name}*,`,
-        body: "Jangan lupa absen dulu ya hari ini.",
-      },
-      {
-        greeting: `Halo *${name}*,`,
-        body: "Selamat pagi, jangan lupa absen hari ini ya sebelum sibuk.",
-      },
-      {
-        greeting: `Pagi *${name}*,`,
-        body: "Sempetin absen dulu ya buat hari ini.",
-      },
-      {
-        greeting: `Selamat pagi *${name}*,`,
-        body: "Cuma mau ngingetin, jangan sampai lupa absen hari ini ya.",
-      },
-      {
-        greeting: `Hai *${name}*,`,
-        body: "Pagi! Sebelum mulai aktivitas, absen dulu ya hari ini.",
-      },
-      {
-        greeting: `Pagi *${name}*,`,
-        body: "Yuk absen dulu hari ini biar nanti nggak kelupaan.",
-      },
-    ],
-    afternoon: [
-      {
-        greeting: `Hai *${name}*,`,
-        body: "Ngingetin lagi ya, kayaknya absen hari ini belum masuk.",
-      },
-      {
-        greeting: `Halo *${name}*,`,
-        body: "Cuma mau ngecek nih, absen hari ini udah belum ya?",
-      },
-      {
-        greeting: `Hai *${name}*,`,
-        body: "Kalau lagi senggang bentar, jangan lupa absen hari ini ya.",
-      },
-      {
-        greeting: `Halo *${name}*,`,
-        body: "Takutnya tadi kelupaan, absen hari ini belum keisi nih.",
-      },
-      {
-        greeting: `Hai *${name}*,`,
-        body: "Mumpung masih sempet, yuk absen dulu buat hari ini ya.",
-      },
-      {
-        greeting: `Halo *${name}*,`,
-        body: "Ngingetin pelan-pelan ya, absen hari ini masih kosong nih.",
-      },
-    ],
-    urgent: [
-      {
-        greeting: `Hai *${name}*,`,
-        body: "Udah malam nih tapi absen hari ini masih belum masuk. Disempetin bentar ya.",
-      },
-      {
-        greeting: `Halo *${name}*,`,
-        body: "Sebelum istirahat, jangan lupa absen dulu ya buat hari ini.",
-      },
-      {
-        greeting: `Hai *${name}*,`,
-        body: "Ngingetin terakhir hari ini ya, absennya belum masuk nih.",
-      },
-      {
-        greeting: `Halo *${name}*,`,
-        body: "Mumpung belum ganti hari, yuk absen dulu bentar ya.",
-      },
-      {
-        greeting: `Hai *${name}*,`,
-        body: "Takutnya ketiduran nanti kelupaan, absen hari ini belum keisi nih.",
-      },
-      {
-        greeting: `Halo *${name}*,`,
-        body: "Bentar lagi ganti hari nih, jangan sampai kelewat absennya ya.",
-      },
-    ],
-  };
-
-  const variants = variantsByStage[stage];
-  const idx = getDailyVariantIndex(dateWib, variants.length, STAGE_OFFSET[stage]);
-  return variants[idx] ?? variants[0]!;
-}
 
 function normalizeCustomNote(raw?: string | null): string | null {
   if (!raw) return null;
@@ -169,19 +36,21 @@ export function buildAttendanceReminderWhatsApp(params: {
   customMessage?: string | null;
   scheduledTimeWib?: string;
 }): string {
-  const dateLabel = formatWibDateIndonesian(params.dateWib);
-  const { greeting, body } = getAttendanceCopyVariant(
-    params.stage,
-    params.recipientName,
-    params.dateWib,
-  );
+  const sharedCopy = buildAttendanceSharedCopy({
+    stage: params.stage,
+    dateWib: params.dateWib,
+    recipientName: params.recipientName,
+    scheduledTimeWib: params.scheduledTimeWib,
+    includeDateInBody: false,
+  });
   const cleanNote = normalizeCustomNote(params.customMessage);
   const cleanSenderName = params.senderName.trim() || "Pengirim";
   const ctaLine = STAGE_CTA_LINE[params.stage];
 
   const blocks: string[] = [
-    `${greeting}\n${body}`,
-    `Tanggal: *${dateLabel}*`,
+    sharedCopy.whatsappGreetingLine,
+    sharedCopy.bodyText,
+    `Tanggal: *${sharedCopy.dateLong}*`,
     SECTION_DIVIDER,
   ];
 

@@ -68,12 +68,12 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       aria-label={label}
       title={label}
-      className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3 text-sm font-medium text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] active:scale-[0.97]"
+      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface)] text-sm font-medium text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] active:scale-[0.97] sm:min-h-[44px] sm:min-w-[44px] sm:px-3"
     >
       {mounted && theme === "light" ? (
-        <Moon className="h-4 w-4 text-sky-700" strokeWidth={1.9} aria-hidden="true" />
+        <Moon className="h-3.5 w-3.5 text-sky-700 sm:h-4 sm:w-4" strokeWidth={1.9} aria-hidden="true" />
       ) : (
-        <Sun className="h-4 w-4 text-sky-300" strokeWidth={1.9} aria-hidden="true" />
+        <Sun className="h-3.5 w-3.5 text-sky-300 sm:h-4 sm:w-4" strokeWidth={1.9} aria-hidden="true" />
       )}
     </button>
   );

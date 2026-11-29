@@ -199,19 +199,30 @@ export function DashboardShell() {
         className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--surface)]"
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--accent-tint)] text-[var(--accent)]">
-              <CalendarClock className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6 sm:py-2.5">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--accent-tint)] text-[var(--accent)] sm:h-9 sm:w-9">
+              <CalendarClock className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2} aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-display truncate text-base font-bold leading-tight text-[var(--ink)] sm:text-lg">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span className="font-display whitespace-nowrap text-[15px] font-bold leading-tight text-[var(--ink)] sm:truncate sm:text-lg">
                   Pengingat Jadwal
                 </span>
                 <span
                   aria-live="polite"
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${connMeta.badgeClass}`}
+                  title={connMeta.label}
+                  className="inline-flex shrink-0 items-center sm:hidden"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full ${connMeta.dotClass}`}
+                  />
+                  <span className="sr-only">{connMeta.label}</span>
+                </span>
+                <span
+                  aria-live="polite"
+                  className={`hidden shrink-0 items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold sm:inline-flex ${connMeta.badgeClass}`}
                 >
                   <span
                     aria-hidden="true"
@@ -286,17 +297,17 @@ export function DashboardShell() {
             </button>
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => void Promise.all([triggerRefresh(true, true), loadContacts()])}
               disabled={isSyncing || isInitialLoading}
               aria-label="Muat ulang data dashboard"
               title={`Sinkron: ${syncLabel}`}
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] active:scale-[0.97] disabled:opacity-50"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] active:scale-[0.97] disabled:opacity-50 sm:min-h-[44px] sm:min-w-[44px]"
             >
               <RefreshCw
-                className={`h-4 w-4 ${isSyncing ? "animate-spin text-[var(--accent)]" : ""}`}
+                className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${isSyncing ? "animate-spin text-[var(--accent)]" : ""}`}
                 strokeWidth={1.9}
                 aria-hidden="true"
               />
@@ -307,9 +318,9 @@ export function DashboardShell() {
               onClick={() => setSecurityModalOpen(true)}
               aria-label="Keamanan dan Ubah PIN"
               title="Keamanan & Ubah PIN"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] active:scale-[0.97]"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface)] text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] active:scale-[0.97] sm:min-h-[44px] sm:min-w-[44px]"
             >
-              <KeyRound className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+              <KeyRound className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} aria-hidden="true" />
             </button>
 
             <ThemeToggle />
@@ -319,9 +330,9 @@ export function DashboardShell() {
               onClick={handleLogout}
               disabled={loggingOut}
               aria-label="Keluar dari dashboard"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-2.5 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] active:scale-[0.97] disabled:opacity-50 sm:px-3"
+              className="inline-flex h-8 w-8 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface)] text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] active:scale-[0.97] disabled:opacity-50 sm:min-h-[44px] sm:w-auto sm:min-w-[44px] sm:px-3"
             >
-              <LogOut className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+              <LogOut className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.9} aria-hidden="true" />
               <span className="hidden md:inline">{loggingOut ? "Keluar..." : "Keluar"}</span>
             </button>
           </div>
@@ -359,7 +370,7 @@ export function DashboardShell() {
         </div>
       ) : null}
 
-      <main className="pb-mobile-nav mx-auto max-w-6xl px-4 pt-5 sm:px-6 sm:pt-6">
+      <main className="mx-auto max-w-6xl overflow-x-hidden px-4 pt-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:pt-6 sm:pb-12">
         {isInitialLoading && !statusData ? (
           <section
             aria-busy="true"
