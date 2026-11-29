@@ -168,20 +168,21 @@ export function buildAttendanceReminderWhatsApp(params: {
     params.dateWib,
   );
   const cleanNote = normalizeCustomNote(params.customMessage);
+  const cleanSenderName = params.senderName.trim() || "Pengirim";
   const ctaLine = STAGE_CTA_LINE[params.stage];
 
   const blocks: string[] = [
     greeting,
     body,
-    `*${dateLabel}*`,
+    `Tanggal: *${dateLabel}*`,
   ];
 
   if (cleanNote) {
-    blocks.push(cleanNote);
+    blocks.push(`*Catatan dari ${cleanSenderName}:*`, cleanNote);
   }
 
   blocks.push(`${ctaLine}\n${params.confirmUrl}`);
-  blocks.push(`— ${params.senderName.trim() || "Pengirim"}`);
+  blocks.push(`— ${cleanSenderName}`);
 
   return blocks.join("\n\n");
 }
