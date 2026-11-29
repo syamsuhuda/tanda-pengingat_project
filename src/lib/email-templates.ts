@@ -58,7 +58,7 @@ function renderEmailShell(params: {
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#F0F9FF" style="background-color:#F0F9FF;border:1px solid #BAE6FD;border-radius:14px;">
             <tr>
               <td style="padding:14px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#075985;">
-                <strong>Tips Google Calendar:</strong> Kalau baru pertama kali terima undangan dari pengirim ini dan jadwalnya belum muncul otomatis di kalender, klik tombol <strong>"I know the sender"</strong> di bagian atas Gmail, atau pencet tombol <strong>Tambah Manual ke Google Calendar</strong> di atas ya.
+                <strong>Tips Google Calendar:</strong> Kalau baru pertama kali terima undangan dari pengirim ini dan jadwalnya belum muncul di kalender, klik tombol <strong>"I know the sender"</strong> di bagian atas Gmail, atau pencet tombol <strong>Tambah Manual ke Google Calendar</strong> di atas ya.
               </td>
             </tr>
           </table>
@@ -171,7 +171,7 @@ export function buildAttendanceReminderEmail(params: {
       badge: `Cek ${afternoonPeriodCap} · ${timeLabel}`,
       subject: `${afternoonPeriodCap} ${recipientName}, udah sempet absen belum? (${dateShort})`,
       heading: `${afternoonPeriodCap} ${recipientName}, udah sempet absen belum?`,
-      intro: `Ngingetin lagi buat hari ini (${dateLong}), takutnya kelupaan pas lagi sibuk. Kalau udah absen, tinggal pencet tombol di bawah ya biar nanti nggak ke-ping lagi.`,
+      intro: `Ngingetin lagi buat hari ini (${dateLong}), takutnya kelupaan pas lagi sibuk. Kalau udah absen, tinggal pencet tombol di bawah ya biar hari ini nggak dikirim pengingat lagi.`,
       bannerFallback: "#0EA5E9",
       bannerGradient: "linear-gradient(135deg, #38BDF8 0%, #0284C7 100%)",
       badgeBg: "rgba(12, 74, 110, 0.28)",
@@ -226,7 +226,7 @@ export function buildAttendanceReminderEmail(params: {
         description: [
           `Pengingat absen harian untuk ${recipientName} (${dateLong}).`,
           cleanCustomMessage ? `Catatan spesial: ${cleanCustomMessage}` : "",
-          `Tautan konfirmasi: ${params.confirmUrl}`,
+          `Link konfirmasi: ${params.confirmUrl}`,
         ]
           .filter(Boolean)
           .join("\n"),
@@ -412,8 +412,8 @@ export function buildItineraryEmail(params: {
 
   const attachmentNote =
     params.sessions.length > 1 && params.icsMode === "separate"
-      ? `Terlampir ${params.sessions.length} file kalender (.ics) terpisah untuk masing-masing sesi dengan pengingat ${params.alarmMinutes} menit sebelumnya.`
-      : `Terlampir file kalender (.ics) dengan pengingat otomatis ${params.alarmMinutes} menit sebelum acara dimulai.`;
+      ? `Terlampir ${params.sessions.length} jadwal kalender terpisah untuk masing-masing sesi dengan pengingat ${params.alarmMinutes} menit sebelumnya.`
+      : `Terlampir jadwal kalender dengan pengingat ${params.alarmMinutes} menit sebelum acara dimulai.`;
 
   const bannerFallback = isDate ? "#0EA5E9" : "#4F46E5";
   const bannerGradient = isDate
@@ -536,7 +536,7 @@ export function buildItineraryEmail(params: {
     attachmentNote,
     "",
     ...textSessions.flatMap((block) => [block, ""]),
-    'Tips Google Calendar: Jika undangan belum otomatis muncul di kalender, klik "I know the sender" di Gmail atau gunakan tautan Simpan ke Kalender di atas.',
+    'Tips Google Calendar: Kalau jadwalnya belum muncul di kalender, klik "I know the sender" di Gmail atau pencet link Simpan ke Kalender di atas ya.',
   ].join("\n");
 
   return {

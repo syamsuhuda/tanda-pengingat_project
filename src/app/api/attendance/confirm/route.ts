@@ -72,7 +72,7 @@ export async function POST(request: Request) {
 
     if (!isWithinAttendanceConfirmWindow(date)) {
       return jsonError(
-        "Tautan konfirmasi sudah kedaluwarsa atau berada di luar jendela tanggal WIB (hari ini / kemarin).",
+        "Link konfirmasi ini udah nggak berlaku (hanya berlaku untuk hari ini atau kemarin).",
         "DATE_OUT_OF_WINDOW",
         400,
       );
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
 
     if (!verifyAttendanceToken(date, token)) {
       return jsonError(
-        "Token konfirmasi tidak valid. Gunakan tautan asli dari email pengingat.",
+        "Link konfirmasi ini udah nggak berlaku. Coba buka link dari pesan pengingat terbaru ya.",
         "INVALID_TOKEN",
         403,
       );
