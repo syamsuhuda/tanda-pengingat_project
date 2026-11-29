@@ -39,7 +39,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const defaultMessage = `Halo! Ini pesan tes dari Pengingat Jadwal untuk memastikan bot WhatsApp aktif. (${getNowWibTimeLabel()})`;
+    const defaultMessage = `Tes koneksi berhasil, WhatsApp sudah aktif dan siap kirim (${getNowWibTimeLabel()}).`;
     const result = await sendWhatsAppMessage(targetPhone, message ?? defaultMessage);
 
     if (!result.ok) {

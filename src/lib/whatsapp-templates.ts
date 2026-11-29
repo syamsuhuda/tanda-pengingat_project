@@ -5,24 +5,152 @@ import type {
   ItinerarySessionInput,
 } from "./types";
 
-const STAGE_HEADING: Record<AttendanceStage | "manual", { title: string; lead: string }> = {
-  morning: {
-    title: "Pengingat Absen Pagi",
-    lead: "Jangan lupa lakukan absen hari ini sebelum beraktivitas ya.",
-  },
-  afternoon: {
-    title: "Pengecekan Absen Siang/Sore",
-    lead: "Sekadar mengingatkan kembali, absen hari ini belum tercatat selesai.",
-  },
-  urgent: {
-    title: "Peringatan Urgent Absen",
-    lead: "Absen hari ini masih belum terkonfirmasi. Segera selesaikan sekarang ya.",
-  },
-  manual: {
-    title: "Pengingat Absen",
-    lead: "Pengingat langsung untuk segera menyelesaikan absen hari ini.",
-  },
+interface AttendanceCopyVariant {
+  greeting: string;
+  body: string;
+}
+
+const STAGE_CTA_LINE: Record<AttendanceStage | "manual", string> = {
+  morning: "Kalau udah absen, klik di sini ya:",
+  afternoon: "Kalau lagi senggang, klik di sini ya buat konfirmasi:",
+  urgent: "Klik di sini ya kalau udah absen:",
+  manual: "Kalau udah absen, klik di sini ya:",
 };
+
+const STAGE_OFFSET: Record<AttendanceStage, number> = {
+  morning: 0,
+  afternoon: 2,
+  urgent: 4,
+};
+
+function getDailyVariantIndex(dateWib: string, total: number, offset = 0): number {
+  if (total <= 0) return 0;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateWib.trim());
+  if (!match) return 0;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    return 0;
+  }
+
+  const dayNumber = Math.floor(parsed.getTime() / 86_400_000);
+  return (((dayNumber + offset) % total) + total) % total;
+}
+
+function getAttendanceCopyVariant(
+  stage: AttendanceStage | "manual",
+  recipientName: string,
+  dateWib: string,
+): AttendanceCopyVariant {
+  const name = recipientName.trim() || "kamu";
+
+  if (stage === "manual") {
+    return {
+      greeting: `Hai *${name}*,`,
+      body: "Jangan lupa absen hari ini ya.",
+    };
+  }
+
+  const variantsByStage: Record<AttendanceStage, AttendanceCopyVariant[]> = {
+    morning: [
+      {
+        greeting: `Pagi *${name}*,`,
+        body: "Jangan lupa absen dulu ya hari ini.",
+      },
+      {
+        greeting: `Halo *${name}*,`,
+        body: "Selamat pagi, jangan lupa absen hari ini ya sebelum sibuk.",
+      },
+      {
+        greeting: `Pagi *${name}*,`,
+        body: "Sempetin absen dulu ya buat hari ini.",
+      },
+      {
+        greeting: `Selamat pagi *${name}*,`,
+        body: "Cuma mau ngingetin, jangan sampai lupa absen hari ini ya.",
+      },
+      {
+        greeting: `Hai *${name}*,`,
+        body: "Pagi! Sebelum mulai aktivitas, absen dulu ya hari ini.",
+      },
+      {
+        greeting: `Pagi *${name}*,`,
+        body: "Yuk absen dulu hari ini biar nanti nggak kelupaan.",
+      },
+    ],
+    afternoon: [
+      {
+        greeting: `Hai *${name}*,`,
+        body: "Ngingetin lagi ya, kayaknya absen hari ini belum masuk.",
+      },
+      {
+        greeting: `Halo *${name}*,`,
+        body: "Cuma mau ngecek nih, absen hari ini udah belum ya?",
+      },
+      {
+        greeting: `Hai *${name}*,`,
+        body: "Kalau lagi senggang bentar, jangan lupa absen hari ini ya.",
+      },
+      {
+        greeting: `Halo *${name}*,`,
+        body: "Takutnya tadi kelupaan, absen hari ini belum keisi nih.",
+      },
+      {
+        greeting: `Hai *${name}*,`,
+        body: "Mumpung masih sempet, yuk absen dulu buat hari ini ya.",
+      },
+      {
+        greeting: `Halo *${name}*,`,
+        body: "Ngingetin pelan-pelan ya, absen hari ini masih kosong nih.",
+      },
+    ],
+    urgent: [
+      {
+        greeting: `Hai *${name}*,`,
+        body: "Udah malam nih tapi absen hari ini masih belum masuk. Disempetin bentar ya.",
+      },
+      {
+        greeting: `Halo *${name}*,`,
+        body: "Sebelum istirahat, jangan lupa absen dulu ya buat hari ini.",
+      },
+      {
+        greeting: `Hai *${name}*,`,
+        body: "Ngingetin terakhir hari ini ya, absennya belum masuk nih.",
+      },
+      {
+        greeting: `Halo *${name}*,`,
+        body: "Mumpung belum ganti hari, yuk absen dulu bentar ya.",
+      },
+      {
+        greeting: `Hai *${name}*,`,
+        body: "Takutnya ketiduran nanti kelupaan, absen hari ini belum keisi nih.",
+      },
+      {
+        greeting: `Halo *${name}*,`,
+        body: "Bentar lagi ganti hari nih, jangan sampai kelewat absennya ya.",
+      },
+    ],
+  };
+
+  const variants = variantsByStage[stage];
+  const idx = getDailyVariantIndex(dateWib, variants.length, STAGE_OFFSET[stage]);
+  return variants[idx] ?? variants[0]!;
+}
+
+function normalizeCustomNote(raw?: string | null): string | null {
+  if (!raw) return null;
+  const normalized = raw.replace(/\r\n/g, "\n").trim().replace(/\n{3,}/g, "\n\n");
+  return normalized.length > 0 ? normalized : null;
+}
 
 export function buildAttendanceReminderWhatsApp(params: {
   stage: AttendanceStage | "manual";
@@ -33,36 +161,29 @@ export function buildAttendanceReminderWhatsApp(params: {
   customMessage?: string | null;
   scheduledTimeWib?: string;
 }): string {
-  const stageMeta = STAGE_HEADING[params.stage];
   const dateLabel = formatWibDateIndonesian(params.dateWib);
-  const cleanNote = params.customMessage?.trim();
+  const { greeting, body } = getAttendanceCopyVariant(
+    params.stage,
+    params.recipientName,
+    params.dateWib,
+  );
+  const cleanNote = normalizeCustomNote(params.customMessage);
+  const ctaLine = STAGE_CTA_LINE[params.stage];
 
-  const lines: string[] = [
-    `*${stageMeta.title}*`,
-    `Halo *${params.recipientName}*,`,
-    "",
-    stageMeta.lead,
-    "",
-    `Tanggal: *${dateLabel}*`,
+  const blocks: string[] = [
+    greeting,
+    body,
+    `*${dateLabel}*`,
   ];
 
-  if (params.scheduledTimeWib) {
-    lines.push(`Jadwal: ${params.scheduledTimeWib}`);
-  }
-
   if (cleanNote) {
-    lines.push("", `*Catatan dari ${params.senderName}:*`, cleanNote);
+    blocks.push(cleanNote);
   }
 
-  lines.push(
-    "",
-    "Konfirmasi absen di sini:",
-    params.confirmUrl,
-    "",
-    `_Dikirim oleh ${params.senderName}_`,
-  );
+  blocks.push(`${ctaLine}\n${params.confirmUrl}`);
+  blocks.push(`— ${params.senderName.trim() || "Pengirim"}`);
 
-  return lines.join("\n");
+  return blocks.join("\n\n");
 }
 
 export function buildItineraryWhatsApp(params: {
@@ -75,35 +196,48 @@ export function buildItineraryWhatsApp(params: {
   sessions: ItinerarySessionInput[];
 }): string {
   const greetingName = params.recipientName?.trim() || "teman-teman";
-  const categoryPrefix = params.categoryLabel?.trim() ? `[${params.categoryLabel.trim()}] ` : "";
-  const cleanIntro = params.customIntroMessage?.trim();
+  const sender = params.senderName.trim() || "Pengirim";
+  const cleanIntro = normalizeCustomNote(params.customIntroMessage);
+  const introMentionsSender =
+    Boolean(cleanIntro) &&
+    sender.length > 0 &&
+    cleanIntro!.toLowerCase().includes(sender.toLowerCase());
 
-  const lines: string[] = [
-    `*${categoryPrefix}${params.subject.trim()}*`,
-    `Halo *${greetingName}*, berikut detail jadwal dari *${params.senderName}*:`,
+  const headerLines: string[] = [
+    `*${params.subject.trim()}*`,
+    introMentionsSender
+      ? `Halo *${greetingName}*, berikut detail jadwalnya:`
+      : `Halo *${greetingName}*, berikut detail jadwal dari *${sender}*:`,
   ];
 
+  const blocks: string[] = [headerLines.join("\n")];
+
   if (cleanIntro) {
-    lines.push("", cleanIntro);
+    blocks.push(cleanIntro);
   }
 
   params.sessions.forEach((session, idx) => {
     const num = params.sessions.length > 1 ? `${idx + 1}. ` : "";
     const dateLabel = formatWibDateIndonesian(session.date);
-    lines.push("", `*${num}${session.title}*`);
-    lines.push(`Tanggal: ${dateLabel}`);
-    lines.push(`Waktu: ${session.startTime} - ${session.endTime} WIB`);
+    const sessionLines: string[] = [
+      `*${num}${session.title}*`,
+      `Tanggal: ${dateLabel}`,
+      `Waktu: ${session.startTime} - ${session.endTime} WIB`,
+    ];
+
     if (session.locationName?.trim()) {
-      lines.push(`Lokasi: ${session.locationName.trim()}`);
+      sessionLines.push(`Lokasi: ${session.locationName.trim()}`);
     }
     if (session.mapsUrl?.trim()) {
-      lines.push(`Maps: ${session.mapsUrl.trim()}`);
+      sessionLines.push(`Maps: ${session.mapsUrl.trim()}`);
     }
     if (session.description?.trim()) {
-      lines.push(`Catatan: ${session.description.trim()}`);
+      sessionLines.push(`Catatan: ${session.description.trim()}`);
     }
+
+    blocks.push(sessionLines.join("\n"));
   });
 
-  lines.push("", `_Dikirim oleh ${params.senderName}_`);
-  return lines.join("\n");
+  blocks.push(`— ${sender}`);
+  return blocks.join("\n\n");
 }

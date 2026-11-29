@@ -36,7 +36,7 @@ interface BotSettingsCardProps {
 }
 
 const DEFAULT_WA_TEST_MESSAGE =
-  "Halo! Ini pesan tes dari Pengingat Jadwal untuk memastikan bot WhatsApp aktif.";
+  "Tes koneksi berhasil, WhatsApp sudah aktif dan siap kirim.";
 
 function normalizeWaPreview(raw: string): string {
   const digits = raw.replace(/\D/g, "");
