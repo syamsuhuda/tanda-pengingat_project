@@ -451,6 +451,7 @@ export function DashboardShell() {
                 todayWib={statusData.todayWib}
                 partnerName={statusData.recipient.name}
                 partnerEmail={statusData.recipient.email}
+                partnerWhatsapp={statusData.recipient.whatsapp}
                 defaultSenderName={statusData.senderName}
                 contacts={contacts}
                 contactGroups={contactGroups}

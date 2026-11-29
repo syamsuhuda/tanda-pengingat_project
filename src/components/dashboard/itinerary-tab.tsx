@@ -11,6 +11,8 @@ import {
   ChevronUp,
   Heart,
   Lock,
+  Mail,
+  MessageCircle,
   Plus,
   RotateCcw,
   Send,
@@ -23,6 +25,10 @@ import {
 } from "lucide-react";
 import { ContactsModal } from "@/components/dashboard/contacts-modal";
 import { ItineraryPreview } from "@/components/dashboard/itinerary-preview";
+import {
+  WhatsAppGroupPicker,
+  type SelectedWhatsAppGroupDraft,
+} from "@/components/dashboard/whatsapp-group-picker";
 import { TimePicker24h } from "@/components/ui/time-picker-24h";
 import {
   DATE_CATEGORY_PRESETS,
@@ -44,6 +50,7 @@ import type {
   ItineraryMessageTone,
   ItinerarySessionInput,
   NormalizedItineraryMode,
+  NotificationChannel,
 } from "@/lib/types";
 
 interface ItineraryTabProps {
@@ -51,6 +58,7 @@ interface ItineraryTabProps {
   defaultSenderName: string;
   partnerName: string;
   partnerEmail: string;
+  partnerWhatsapp?: string;
   contacts: FriendContact[];
   contactGroups: string[];
   onContactsChanged: () => Promise<void>;
@@ -65,6 +73,7 @@ interface SessionDraft extends ItinerarySessionInput {
 }
 
 interface ModeDraft {
+  channel: NotificationChannel;
   subject: string;
   senderName: string;
   senderDirty: boolean;
@@ -81,6 +90,7 @@ interface ModeDraft {
   manualEmails: string[];
   manualEmailInput: string;
   manualEmailError: string | null;
+  whatsappGroups: SelectedWhatsAppGroupDraft[];
 }
 
 type FeedbackState = {
@@ -117,6 +127,7 @@ function createInitialDraft(
   const defaultCategory = DEFAULT_CATEGORY_BY_MODE[mode];
   const initialSender = mode === "date" ? defaultSenderName : "";
   return {
+    channel: "email",
     subject: "",
     senderName: initialSender,
     senderDirty: false,
@@ -140,6 +151,7 @@ function createInitialDraft(
     manualEmails: [],
     manualEmailInput: "",
     manualEmailError: null,
+    whatsappGroups: [],
   };
 }
 
@@ -148,6 +160,7 @@ export function ItineraryTab({
   defaultSenderName,
   partnerName,
   partnerEmail,
+  partnerWhatsapp,
   contacts,
   contactGroups,
   onContactsChanged,
@@ -286,17 +299,110 @@ export function ItineraryTab({
     return emailSet.size;
   }, [contactById, drafts.event.selectedContactIds, drafts.event.manualEmails]);
 
-  const effectiveRecipientCount = mode === "date" ? 1 : uniqueEventCount;
-  const exceedsRecipientLimit = mode === "event" && uniqueEventCount > MAX_RECIPIENTS;
+  const uniqueEventWaContactCount = useMemo(() => {
+    const waSet = new Set<string>();
+    for (const id of drafts.event.selectedContactIds) {
+      const contact = contactById.get(id);
+      if (contact?.whatsapp) waSet.add(contact.whatsapp);
+    }
+    return waSet.size;
+  }, [contactById, drafts.event.selectedContactIds]);
+
+  const eventChannel = drafts.event.channel;
+  const eventWaTargetCount =
+    eventChannel === "whatsapp" || eventChannel === "both"
+      ? uniqueEventWaContactCount + drafts.event.whatsappGroups.length
+      : 0;
+  const eventTotalTargetCount =
+    eventChannel === "email"
+      ? uniqueEventCount
+      : eventChannel === "whatsapp"
+        ? eventWaTargetCount
+        : uniqueEventCount + drafts.event.whatsappGroups.length;
+
+  const currentWaTargetCount =
+    mode === "date"
+      ? drafts.date.channel === "whatsapp" || drafts.date.channel === "both"
+        ? partnerWhatsapp
+          ? 1
+          : 0
+        : 0
+      : eventWaTargetCount;
+
+  const effectiveRecipientCount = mode === "date" ? 1 : eventTotalTargetCount;
+  const exceedsRecipientLimit =
+    mode === "event" &&
+    (uniqueEventCount > MAX_RECIPIENTS || drafts.event.whatsappGroups.length > 5);
   const activeCategoryPresets =
     mode === "date" ? DATE_CATEGORY_PRESETS : EVENT_CATEGORY_PRESETS;
 
-  const recipientSummary =
-    mode === "date"
-      ? `${partnerName} (${partnerEmail})`
-      : uniqueEventCount > 0
-        ? `${uniqueEventCount} penerima terpilih`
-        : "Belum ada penerima";
+  const mentionBadges = useMemo(() => {
+    if (mode !== "event" || (eventChannel !== "whatsapp" && eventChannel !== "both")) {
+      return [];
+    }
+    const badges: string[] = [];
+    for (const g of drafts.event.whatsappGroups) {
+      if (g.mentionMode === "all") {
+        badges.push(
+          drafts.event.whatsappGroups.length > 1 ? `${g.name}: Tag semua` : "Tag semua aktif",
+        );
+      } else if (g.mentionMode === "selected" && g.mentionJids.length > 0) {
+        badges.push(
+          drafts.event.whatsappGroups.length > 1
+            ? `${g.name}: Hidetag ${g.mentionJids.length}`
+            : `Hidetag: ${g.mentionJids.length} anggota`,
+        );
+      }
+    }
+    return badges;
+  }, [mode, eventChannel, drafts.event.whatsappGroups]);
+
+  const recipientSummary = useMemo(() => {
+    if (mode === "date") {
+      return drafts.date.channel === "whatsapp" && partnerWhatsapp
+        ? `${partnerName} (WA: ${partnerWhatsapp})`
+        : drafts.date.channel === "both" && partnerWhatsapp
+          ? `${partnerName} (${partnerEmail} + WA)`
+          : `${partnerName} (${partnerEmail})`;
+    }
+
+    const parts: string[] = [];
+    if (
+      (eventChannel === "whatsapp" || eventChannel === "both") &&
+      drafts.event.whatsappGroups.length > 0
+    ) {
+      if (drafts.event.whatsappGroups.length === 1) {
+        const g = drafts.event.whatsappGroups[0]!;
+        const tagText =
+          g.mentionMode === "all"
+            ? "Tag semua"
+            : g.mentionMode === "selected" && g.mentionJids.length > 0
+              ? `Tag ${g.mentionJids.length} anggota`
+              : "Tanpa tag";
+        parts.push(`Grup: ${g.name} (${tagText})`);
+      } else {
+        parts.push(`${drafts.event.whatsappGroups.length} grup WA`);
+      }
+    }
+
+    if ((eventChannel === "email" || eventChannel === "both") && uniqueEventCount > 0) {
+      parts.push(`${uniqueEventCount} email`);
+    } else if (eventChannel === "whatsapp" && uniqueEventWaContactCount > 0) {
+      parts.push(`${uniqueEventWaContactCount} kontak WA`);
+    }
+
+    return parts.length > 0 ? parts.join(" · ") : "Belum ada penerima";
+  }, [
+    mode,
+    drafts.date.channel,
+    partnerName,
+    partnerEmail,
+    partnerWhatsapp,
+    eventChannel,
+    drafts.event.whatsappGroups,
+    uniqueEventCount,
+    uniqueEventWaContactCount,
+  ]);
 
   const activeSessionRange = useMemo(() => {
     if (
@@ -576,7 +682,10 @@ export function ItineraryTab({
     setModeFeedback(submittedMode, null);
 
     let finalManualEmails = [...draft.manualEmails];
-    if (submittedMode === "event" && draft.manualEmailInput.trim()) {
+    const needsEmail = draft.channel === "email" || draft.channel === "both";
+    const needsWa = draft.channel === "whatsapp" || draft.channel === "both";
+
+    if (submittedMode === "event" && needsEmail && draft.manualEmailInput.trim()) {
       const pendingEmail = draft.manualEmailInput.trim().toLowerCase();
       if (!EMAIL_REGEX.test(pendingEmail)) {
         updateDraft("event", (prev) => ({
@@ -610,22 +719,55 @@ export function ItineraryTab({
       return;
     }
 
-    if (
-      submittedMode === "event" &&
-      draft.selectedContactIds.length === 0 &&
-      finalManualEmails.length === 0
-    ) {
+    if (submittedMode === "date" && needsWa && !partnerWhatsapp) {
       setModeFeedback(submittedMode, {
         type: "error",
-        text: "Pilih minimal satu kontak atau ketik alamat email penerima.",
+        text: "Nomor WhatsApp pasangan belum diisi di Pengaturan Bot.",
       });
       return;
+    }
+
+    if (submittedMode === "event") {
+      const hasEmailTargets = draft.selectedContactIds.length > 0 || finalManualEmails.length > 0;
+      const hasWaContacts = draft.selectedContactIds.some((id) => Boolean(contactById.get(id)?.whatsapp));
+      const hasWaGroups = draft.whatsappGroups.length > 0;
+      const hasWaTargets = hasWaContacts || hasWaGroups;
+
+      if (draft.channel === "email" && !hasEmailTargets) {
+        setModeFeedback(submittedMode, {
+          type: "error",
+          text: "Pilih minimal satu kontak atau ketik alamat email penerima.",
+        });
+        return;
+      }
+      if (draft.channel === "whatsapp" && !hasWaTargets) {
+        setModeFeedback(submittedMode, {
+          type: "error",
+          text: "Pilih minimal satu grup WhatsApp atau kontak yang memiliki nomor WhatsApp.",
+        });
+        return;
+      }
+      if (draft.channel === "both" && !hasEmailTargets && !hasWaTargets) {
+        setModeFeedback(submittedMode, {
+          type: "error",
+          text: "Pilih minimal satu penerima Email atau Grup WhatsApp.",
+        });
+        return;
+      }
     }
 
     if (submittedMode === "event" && uniqueEventCount > MAX_RECIPIENTS) {
       setModeFeedback(submittedMode, {
         type: "error",
         text: `Maksimal ${MAX_RECIPIENTS} penerima unik dalam satu kiriman.`,
+      });
+      return;
+    }
+
+    if (submittedMode === "event" && draft.whatsappGroups.length > 5) {
+      setModeFeedback(submittedMode, {
+        type: "error",
+        text: "Maksimal 5 grup WhatsApp per sekali kirim demi keamanan akun.",
       });
       return;
     }
@@ -666,12 +808,22 @@ export function ItineraryTab({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           mode: submittedMode,
+          channel: draft.channel,
           senderName: resolvedSenderName,
           categoryLabel: resolvedCategoryLabel,
           messageTone: draft.messageTone,
           customIntroMessage: draft.introMessage.trim() || undefined,
           contactIds: submittedMode === "event" ? draft.selectedContactIds : [],
-          manualEmails: submittedMode === "event" ? finalManualEmails : [],
+          manualEmails: submittedMode === "event" && needsEmail ? finalManualEmails : [],
+          whatsappGroups:
+            submittedMode === "event" && needsWa
+              ? draft.whatsappGroups.map((g) => ({
+                  id: g.id,
+                  name: g.name,
+                  mentionMode: g.mentionMode,
+                  mentionJids: g.mentionMode === "selected" ? g.mentionJids : [],
+                }))
+              : [],
           subject: cleanSubject,
           alarmMinutes: draft.alarmMinutes,
           icsMode: draft.sessions.length > 1 ? draft.icsMode : "combined",
@@ -693,6 +845,21 @@ export function ItineraryTab({
         data?: {
           accepted?: string[];
           attachmentFilenames?: string[];
+          channels?: {
+            whatsapp?: {
+              skipped?: boolean;
+              sent?: number;
+              total?: number;
+              groups?: Array<{
+                id: string;
+                name: string;
+                ok: boolean;
+                error?: string;
+                mentionMode: "none" | "all" | "selected";
+                mentionedCount: number;
+              }>;
+            };
+          };
         };
       };
 
@@ -706,6 +873,22 @@ export function ItineraryTab({
 
       const acceptedList = body.data?.accepted?.join(", ");
       const files = body.data?.attachmentFilenames?.join(", ");
+      const waGroupsRes = body.data?.channels?.whatsapp?.groups ?? [];
+      const groupSuccessSummary =
+        waGroupsRes.length > 0
+          ? waGroupsRes
+              .map((g) => {
+                if (!g.ok) return `${g.name} (gagal${g.error ? `: ${g.error}` : ""})`;
+                const tagInfo =
+                  g.mentionMode === "all"
+                    ? "Tag semua"
+                    : g.mentionMode === "selected"
+                      ? `Tag ${g.mentionedCount} anggota`
+                      : "Tanpa tag";
+                return `${g.name} (${tagInfo})`;
+              })
+              .join(", ")
+          : "";
 
       // Auto-reset bersih untuk draft mode yang baru saja terkirim.
       updateDraft(submittedMode, () =>
@@ -714,7 +897,7 @@ export function ItineraryTab({
 
       setModeFeedback(submittedMode, {
         type: "success",
-        text: `${body.message ?? "Undangan terkirim!"}${acceptedList ? ` Diterima SMTP: ${acceptedList}.` : ""}${files ? ` Lampiran: ${files}.` : ""}`,
+        text: `${body.message ?? "Undangan terkirim!"}${acceptedList ? ` Email: ${acceptedList}.` : ""}${files ? ` Lampiran: ${files}.` : ""}${groupSuccessSummary ? ` Grup WA: ${groupSuccessSummary}.` : ""}`,
       });
       await onSentSuccess();
     } catch {
@@ -753,6 +936,11 @@ export function ItineraryTab({
   const actionControls = (
     <div className="space-y-2.5">
       {feedbackBanner}
+      {submitting && currentWaTargetCount > 1 ? (
+        <p className="text-center text-[11px] font-medium text-[var(--ink-muted)]">
+          Mengirim bertahap dengan jeda aman...
+        </p>
+      ) : null}
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -763,7 +951,9 @@ export function ItineraryTab({
           <Send className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           <span>
             {submitting
-              ? "Mengirim..."
+              ? currentWaTargetCount > 1
+                ? "Mengirim bertahap..."
+                : "Mengirim..."
               : `Kirim Undangan (${effectiveRecipientCount})`}
           </span>
         </button>
@@ -808,7 +998,13 @@ export function ItineraryTab({
                 Mode &amp; Penerima
               </h2>
               <span className="font-mono-num text-xs font-semibold text-[var(--ink-muted)]">
-                {mode === "date" ? "Pasangan aktif" : `${uniqueEventCount} / ${MAX_RECIPIENTS} penerima`}
+                {mode === "date"
+                  ? "Pasangan aktif"
+                  : eventChannel === "whatsapp"
+                    ? `${drafts.event.whatsappGroups.length} / 5 grup${uniqueEventWaContactCount > 0 ? ` · ${uniqueEventWaContactCount} kontak` : ""}`
+                    : eventChannel === "both"
+                      ? `${uniqueEventCount} email · ${drafts.event.whatsappGroups.length} grup`
+                      : `${uniqueEventCount} / ${MAX_RECIPIENTS} penerima`}
               </span>
             </div>
 
@@ -854,6 +1050,62 @@ export function ItineraryTab({
                 />
                 <span>Acara &amp; Kegiatan</span>
               </button>
+            </div>
+
+            <div className="mt-3">
+              <span className="block text-xs font-semibold text-[var(--ink)]">
+                Kanal Pengiriman
+              </span>
+              <div
+                role="radiogroup"
+                aria-label="Kanal pengiriman undangan"
+                className="mt-1 grid min-h-[42px] grid-cols-3 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] p-1"
+              >
+                {(
+                  [
+                    { value: "email", label: "Email", icon: Mail },
+                    { value: "whatsapp", label: "WhatsApp", icon: MessageCircle },
+                    { value: "both", label: "Keduanya", icon: Send },
+                  ] as const
+                ).map((opt) => {
+                  const Icon = opt.icon;
+                  const isDisabled =
+                    mode === "date" && opt.value !== "email" && !partnerWhatsapp;
+                  const isSelected = activeDraft.channel === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      disabled={isDisabled}
+                      onClick={() =>
+                        updateDraft(mode, (prev) => ({
+                          ...prev,
+                          channel: opt.value,
+                        }))
+                      }
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                        isSelected
+                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--border-subtle)]"
+                          : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      <Icon
+                        className={`h-3.5 w-3.5 shrink-0 ${isSelected ? "text-[var(--accent)]" : ""}`}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                      <span>{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {mode === "date" && !partnerWhatsapp ? (
+                <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+                  Isi nomor WhatsApp pasangan di Kontrol Absen &gt; Pengaturan Bot untuk mengirim via WhatsApp.
+                </p>
+              ) : null}
             </div>
 
             {mode === "date" ? (
@@ -974,45 +1226,47 @@ export function ItineraryTab({
                     <span>Kelola</span>
                   </button>
 
-                  <div className="flex min-w-[210px] flex-1 gap-1.5">
-                    <input
-                      id="manual-email-input"
-                      type="email"
-                      value={drafts.event.manualEmailInput}
-                      onChange={(event) =>
-                        updateDraft("event", (prev) => ({
-                          ...prev,
-                          manualEmailInput: event.target.value,
-                          manualEmailError: null,
-                        }))
-                      }
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === ",") {
-                          event.preventDefault();
-                          addManualEmailChip(drafts.event.manualEmailInput);
+                  {eventChannel !== "whatsapp" ? (
+                    <div className="flex min-w-[210px] flex-1 gap-1.5">
+                      <input
+                        id="manual-email-input"
+                        type="email"
+                        value={drafts.event.manualEmailInput}
+                        onChange={(event) =>
+                          updateDraft("event", (prev) => ({
+                            ...prev,
+                            manualEmailInput: event.target.value,
+                            manualEmailError: null,
+                          }))
                         }
-                      }}
-                      placeholder="Ketik email + Enter"
-                      className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => addManualEmailChip(drafts.event.manualEmailInput)}
-                      className="min-h-[44px] shrink-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
-                    >
-                      Tambah
-                    </button>
-                  </div>
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === ",") {
+                            event.preventDefault();
+                            addManualEmailChip(drafts.event.manualEmailInput);
+                          }
+                        }}
+                        placeholder="Ketik email + Enter"
+                        className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => addManualEmailChip(drafts.event.manualEmailInput)}
+                        className="min-h-[44px] shrink-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                      >
+                        Tambah
+                      </button>
+                    </div>
+                  ) : null}
                 </div>
 
-                {drafts.event.manualEmailError ? (
+                {drafts.event.manualEmailError && eventChannel !== "whatsapp" ? (
                   <p role="alert" className="text-xs font-medium text-[var(--danger-fg)]">
                     {drafts.event.manualEmailError}
                   </p>
                 ) : null}
 
                 {drafts.event.selectedContactIds.length > 0 ||
-                drafts.event.manualEmails.length > 0 ? (
+                (eventChannel !== "whatsapp" && drafts.event.manualEmails.length > 0) ? (
                   <div className="flex flex-wrap gap-1.5">
                     {drafts.event.selectedContactIds.map((id) => {
                       const c = contactById.get(id);
@@ -1034,24 +1288,37 @@ export function ItineraryTab({
                         </span>
                       );
                     })}
-                    {drafts.event.manualEmails.map((email) => (
-                      <span
-                        key={email}
-                        className="inline-flex max-w-full items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface-elevated)] py-1 pr-1 pl-2.5 text-xs font-medium text-[var(--ink)]"
-                      >
-                        <span className="max-w-[180px] truncate sm:max-w-none">{email}</span>
-                        <button
-                          type="button"
-                          onClick={() => removeManualEmail(email)}
-                          aria-label={`Hapus ${email}`}
-                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded hover:bg-[var(--surface)] sm:h-6 sm:w-6"
-                        >
-                          <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                        </button>
-                      </span>
-                    ))}
+                    {eventChannel !== "whatsapp"
+                      ? drafts.event.manualEmails.map((email) => (
+                          <span
+                            key={email}
+                            className="inline-flex max-w-full items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface-elevated)] py-1 pr-1 pl-2.5 text-xs font-medium text-[var(--ink)]"
+                          >
+                            <span className="max-w-[180px] truncate sm:max-w-none">{email}</span>
+                            <button
+                              type="button"
+                              onClick={() => removeManualEmail(email)}
+                              aria-label={`Hapus ${email}`}
+                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded hover:bg-[var(--surface)] sm:h-6 sm:w-6"
+                            >
+                              <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                            </button>
+                          </span>
+                        ))
+                      : null}
                   </div>
                 ) : null}
+
+                <WhatsAppGroupPicker
+                  active={eventChannel === "whatsapp" || eventChannel === "both"}
+                  selectedGroups={drafts.event.whatsappGroups}
+                  onChange={(nextGroups) =>
+                    updateDraft("event", (prev) => ({
+                      ...prev,
+                      whatsappGroups: nextGroups,
+                    }))
+                  }
+                />
               </div>
             )}
           </section>
@@ -1580,6 +1847,7 @@ export function ItineraryTab({
             introMessage={activeDraft.introMessage}
             recipientCount={effectiveRecipientCount}
             recipientSummary={recipientSummary}
+            mentionBadges={mentionBadges}
             partnerName={partnerName}
             subject={activeDraft.subject || activeDraft.sessions[0]?.title || ""}
             alarmMinutes={activeDraft.alarmMinutes}
@@ -1785,6 +2053,7 @@ export function ItineraryTab({
               introMessage={activeDraft.introMessage}
               recipientCount={effectiveRecipientCount}
               recipientSummary={recipientSummary}
+              mentionBadges={mentionBadges}
               partnerName={partnerName}
               subject={activeDraft.subject || activeDraft.sessions[0]?.title || ""}
               alarmMinutes={activeDraft.alarmMinutes}

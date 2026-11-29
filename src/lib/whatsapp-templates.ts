@@ -196,8 +196,9 @@ export function buildItineraryWhatsApp(params: {
   categoryLabel?: string;
   customIntroMessage?: string;
   sessions: ItinerarySessionInput[];
+  isGroup?: boolean;
 }): string {
-  const greetingName = params.recipientName?.trim() || "teman-teman";
+  const isGroup = params.isGroup === true;
   const sender = params.senderName.trim() || "Pengirim";
   const cleanIntro = normalizeCustomNote(params.customIntroMessage);
   const introMentionsSender =
@@ -205,17 +206,27 @@ export function buildItineraryWhatsApp(params: {
     sender.length > 0 &&
     cleanIntro!.toLowerCase().includes(sender.toLowerCase());
 
+  const greetingLine = isGroup
+    ? params.recipientName?.trim()
+      ? `Halo *${params.recipientName.trim()}*,`
+      : "Halo semuanya,"
+    : `Halo *${params.recipientName?.trim() || "teman-teman"}*,`;
+
   const headerLines: string[] = [
     `*${params.subject.trim()}*`,
     introMentionsSender
-      ? `Halo *${greetingName}*, berikut detail jadwalnya:`
-      : `Halo *${greetingName}*, berikut detail jadwal dari *${sender}*:`,
+      ? `${greetingLine} berikut detail jadwalnya:`
+      : `${greetingLine} berikut detail jadwal dari *${sender}*:`,
   ];
 
   const blocks: string[] = [headerLines.join("\n")];
 
   if (cleanIntro) {
     blocks.push(cleanIntro);
+  }
+
+  if (isGroup) {
+    blocks.push(SECTION_DIVIDER);
   }
 
   params.sessions.forEach((session, idx) => {
@@ -239,6 +250,10 @@ export function buildItineraryWhatsApp(params: {
 
     blocks.push(sessionLines.join("\n"));
   });
+
+  if (isGroup) {
+    blocks.push(SECTION_DIVIDER);
+  }
 
   blocks.push(`— ${sender}`);
   return blocks.join("\n\n");

@@ -387,6 +387,27 @@ export const itinerarySessionSchema = z
     path: ["endTime"],
   });
 
+export const whatsappGroupTargetSchema = z.object({
+  id: z
+    .string()
+    .trim()
+    .min(1, "ID grup WhatsApp tidak boleh kosong")
+    .max(120, "ID grup WhatsApp terlalu panjang")
+    .refine((val) => val.endsWith("@g.us"), "ID grup WhatsApp harus berakhiran @g.us"),
+  name: z
+    .string()
+    .trim()
+    .max(160)
+    .optional()
+    .transform((val) => (val ? val : undefined)),
+  mentionMode: z.enum(["none", "all", "selected"]).optional().default("none"),
+  mentionJids: z
+    .array(z.string().trim().min(1).max(120))
+    .max(500)
+    .optional()
+    .default([]),
+});
+
 export const sendItinerarySchema = z
   .object({
     mode: z.enum(["date", "event", "friends"]),
@@ -436,6 +457,11 @@ export const sendItinerarySchema = z
           ),
       )
       .max(30)
+      .optional()
+      .default([]),
+    whatsappGroups: z
+      .array(whatsappGroupTargetSchema)
+      .max(5, "Maksimal 5 grup WhatsApp per sekali kirim demi keamanan akun.")
       .optional()
       .default([]),
     sessions: z

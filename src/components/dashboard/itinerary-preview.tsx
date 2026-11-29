@@ -23,6 +23,7 @@ interface ItineraryPreviewProps {
   introMessage: string;
   recipientCount: number;
   recipientSummary?: string;
+  mentionBadges?: string[];
   partnerName: string;
   subject: string;
   alarmMinutes: AlarmMinutes;
@@ -41,6 +42,7 @@ export function ItineraryPreview({
   introMessage,
   recipientCount,
   recipientSummary,
+  mentionBadges = [],
   partnerName,
   subject,
   alarmMinutes,
@@ -142,6 +144,14 @@ export function ItineraryPreview({
             <Paperclip className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
             {icsLabel}
           </span>
+          {mentionBadges.map((badge) => (
+            <span
+              key={badge}
+              className="rounded-md border border-[var(--accent)]/35 bg-[var(--accent-tint)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]"
+            >
+              {badge}
+            </span>
+          ))}
         </div>
       </div>
 

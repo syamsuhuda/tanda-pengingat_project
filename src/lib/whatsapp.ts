@@ -17,6 +17,60 @@ export interface WhatsAppSendResult {
   error?: string;
 }
 
+export interface WhatsAppSendOptions {
+  mentionAll?: boolean;
+  mentions?: string[];
+}
+
+export interface WhatsAppSendParams extends WhatsAppSendOptions {
+  to: string;
+  message: string;
+}
+
+export interface WhatsAppGroup {
+  id: string;
+  subject: string;
+  participantsCount: number;
+  announce: boolean;
+  isBotAdmin: boolean;
+}
+
+export interface WhatsAppGroupParticipant {
+  id: string;
+  phone: string | null;
+  lid: string | null;
+  name: string | null;
+  admin: string | null;
+  isBot: boolean;
+}
+
+export type FetchWhatsAppGroupsResult =
+  | {
+      ok: true;
+      cached: boolean;
+      retryAfterSec: number;
+      groups: WhatsAppGroup[];
+    }
+  | {
+      ok: false;
+      status: number;
+      error: string;
+      retryAfterSec?: number;
+    };
+
+export type FetchWhatsAppGroupParticipantsResult =
+  | {
+      ok: true;
+      groupId: string;
+      subject?: string;
+      participants: WhatsAppGroupParticipant[];
+    }
+  | {
+      ok: false;
+      status: number;
+      error: string;
+    };
+
 function assertServerOnly(): void {
   if (typeof window !== "undefined") {
     throw new Error("Modul WhatsApp hanya boleh diakses dari sisi server.");
@@ -88,6 +142,10 @@ export function normalizeIndonesianPhone(raw: string): string {
  */
 export function isValidIndonesianPhone(normalized: string): boolean {
   return /^628\d{7,12}$/.test(normalized);
+}
+
+export function isWhatsAppGroupJid(target: string): boolean {
+  return target.trim().endsWith("@g.us");
 }
 
 export function isWhatsAppConfigured(): boolean {
@@ -224,15 +282,233 @@ export async function getWhatsAppGatewayHealth(): Promise<WhatsAppGatewayHealth>
   }
 }
 
+export async function fetchWhatsAppGroups(options?: {
+  refresh?: boolean;
+}): Promise<FetchWhatsAppGroupsResult> {
+  const config = getWhatsAppConfig();
+  if (!config) {
+    return {
+      ok: false,
+      status: 503,
+      error: "WhatsApp Gateway belum dikonfigurasi di server (WA_GATEWAY_URL / WA_API_KEY).",
+    };
+  }
+
+  const refreshQuery = options?.refresh ? "?refresh=1" : "";
+
+  try {
+    const response = await fetch(`${config.baseUrl}/groups${refreshQuery}`, {
+      method: "GET",
+      headers: {
+        "x-api-key": config.apiKey,
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(15000),
+    });
+
+    let payload: {
+      ok?: unknown;
+      cached?: unknown;
+      retryAfterSec?: unknown;
+      groups?: unknown;
+      error?: unknown;
+      message?: unknown;
+    } | null = null;
+
+    try {
+      payload = (await response.json()) as {
+        ok?: unknown;
+        cached?: unknown;
+        retryAfterSec?: unknown;
+        groups?: unknown;
+        error?: unknown;
+        message?: unknown;
+      };
+    } catch {
+      payload = null;
+    }
+
+    const retryAfterSec =
+      typeof payload?.retryAfterSec === "number" && Number.isFinite(payload.retryAfterSec)
+        ? Math.max(0, Math.ceil(payload.retryAfterSec))
+        : 0;
+
+    if (!response.ok || payload?.ok === false) {
+      const serverErr =
+        (typeof payload?.error === "string" && payload.error) ||
+        (typeof payload?.message === "string" && payload.message) ||
+        `Gateway mengembalikan status HTTP ${response.status}.`;
+      return {
+        ok: false,
+        status: response.status || 502,
+        error: sanitizeGatewayErrorMessage(serverErr, "Gagal memuat daftar grup WhatsApp."),
+        ...(retryAfterSec > 0 ? { retryAfterSec } : {}),
+      };
+    }
+
+    const rawGroups = Array.isArray(payload?.groups) ? payload.groups : [];
+    const groups: WhatsAppGroup[] = rawGroups
+      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+      .map((item) => ({
+        id: typeof item.id === "string" ? item.id.trim() : "",
+        subject:
+          typeof item.subject === "string" && item.subject.trim()
+            ? item.subject.trim()
+            : "Grup Tanpa Nama",
+        participantsCount:
+          typeof item.participantsCount === "number" && Number.isFinite(item.participantsCount)
+            ? Math.max(0, Math.floor(item.participantsCount))
+            : 0,
+        announce: item.announce === true,
+        isBotAdmin: item.isBotAdmin === true,
+      }))
+      .filter((group) => isWhatsAppGroupJid(group.id));
+
+    return {
+      ok: true,
+      cached: payload?.cached === true,
+      retryAfterSec,
+      groups,
+    };
+  } catch (error) {
+    const isTimeout =
+      error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    return {
+      ok: false,
+      status: isTimeout ? 504 : 502,
+      error: isTimeout
+        ? "Pengambilan daftar grup WhatsApp timeout (> 15 detik)."
+        : sanitizeGatewayErrorMessage(error, "Koneksi ke WhatsApp Gateway gagal."),
+    };
+  }
+}
+
+export async function fetchWhatsAppGroupParticipants(
+  groupId: string,
+): Promise<FetchWhatsAppGroupParticipantsResult> {
+  const cleanGroupId = groupId.trim();
+  if (!isWhatsAppGroupJid(cleanGroupId)) {
+    return {
+      ok: false,
+      status: 400,
+      error: "ID grup WhatsApp tidak valid (harus berakhiran @g.us).",
+    };
+  }
+
+  const config = getWhatsAppConfig();
+  if (!config) {
+    return {
+      ok: false,
+      status: 503,
+      error: "WhatsApp Gateway belum dikonfigurasi di server (WA_GATEWAY_URL / WA_API_KEY).",
+    };
+  }
+
+  try {
+    const response = await fetch(
+      `${config.baseUrl}/groups/${encodeURIComponent(cleanGroupId)}/participants`,
+      {
+        method: "GET",
+        headers: {
+          "x-api-key": config.apiKey,
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
+      },
+    );
+
+    let payload: {
+      ok?: unknown;
+      groupId?: unknown;
+      subject?: unknown;
+      participants?: unknown;
+      error?: unknown;
+      message?: unknown;
+    } | null = null;
+
+    try {
+      payload = (await response.json()) as {
+        ok?: unknown;
+        groupId?: unknown;
+        subject?: unknown;
+        participants?: unknown;
+        error?: unknown;
+        message?: unknown;
+      };
+    } catch {
+      payload = null;
+    }
+
+    if (!response.ok || payload?.ok === false) {
+      const serverErr =
+        (typeof payload?.error === "string" && payload.error) ||
+        (typeof payload?.message === "string" && payload.message) ||
+        `Gateway mengembalikan status HTTP ${response.status}.`;
+      return {
+        ok: false,
+        status: response.status || 502,
+        error: sanitizeGatewayErrorMessage(serverErr, "Gagal memuat daftar anggota grup WhatsApp."),
+      };
+    }
+
+    const rawParticipants = Array.isArray(payload?.participants) ? payload.participants : [];
+    const participants: WhatsAppGroupParticipant[] = rawParticipants
+      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+      .map((item) => ({
+        id: typeof item.id === "string" ? item.id.trim() : "",
+        phone: typeof item.phone === "string" && item.phone.trim() ? item.phone.trim() : null,
+        lid: typeof item.lid === "string" && item.lid.trim() ? item.lid.trim() : null,
+        name: typeof item.name === "string" && item.name.trim() ? item.name.trim() : null,
+        admin: typeof item.admin === "string" && item.admin.trim() ? item.admin.trim() : null,
+        isBot: item.isBot === true,
+      }))
+      .filter((participant) => participant.id.length > 0);
+
+    return {
+      ok: true,
+      groupId: typeof payload?.groupId === "string" ? payload.groupId : cleanGroupId,
+      ...(typeof payload?.subject === "string" && payload.subject.trim()
+        ? { subject: payload.subject.trim() }
+        : {}),
+      participants,
+    };
+  } catch (error) {
+    const isTimeout =
+      error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    return {
+      ok: false,
+      status: isTimeout ? 504 : 502,
+      error: isTimeout
+        ? "Pengambilan daftar anggota grup timeout (> 15 detik)."
+        : sanitizeGatewayErrorMessage(error, "Koneksi ke WhatsApp Gateway gagal."),
+    };
+  }
+}
+
+export async function sendWhatsAppMessage(params: WhatsAppSendParams): Promise<WhatsAppSendResult>;
 export async function sendWhatsAppMessage(
   to: string,
   message: string,
+  options?: WhatsAppSendOptions,
+): Promise<WhatsAppSendResult>;
+export async function sendWhatsAppMessage(
+  toOrParams: string | WhatsAppSendParams,
+  messageArg?: string,
+  optionsArg?: WhatsAppSendOptions,
 ): Promise<WhatsAppSendResult> {
-  const normalized = normalizeIndonesianPhone(to);
-  if (!isValidIndonesianPhone(normalized)) {
+  const to = typeof toOrParams === "string" ? toOrParams : toOrParams.to;
+  const message = typeof toOrParams === "string" ? (messageArg ?? "") : toOrParams.message;
+  const options: WhatsAppSendOptions =
+    typeof toOrParams === "string" ? (optionsArg ?? {}) : toOrParams;
+
+  const trimmedTarget = to.trim();
+  const isGroup = isWhatsAppGroupJid(trimmedTarget);
+  const targetRecipient = isGroup ? trimmedTarget : normalizeIndonesianPhone(trimmedTarget);
+
+  if (!isGroup && !isValidIndonesianPhone(targetRecipient)) {
     return {
       ok: false,
-      to: normalized || to,
+      to: targetRecipient || to,
       error: "Format nomor WhatsApp tidak valid. Gunakan awalan 08xxx atau 628xxx (10-15 digit).",
     };
   }
@@ -241,7 +517,7 @@ export async function sendWhatsAppMessage(
   if (!trimmedMessage) {
     return {
       ok: false,
-      to: normalized,
+      to: targetRecipient,
       error: "Isi pesan WhatsApp tidak boleh kosong.",
     };
   }
@@ -250,9 +526,36 @@ export async function sendWhatsAppMessage(
   if (!config) {
     return {
       ok: false,
-      to: normalized,
+      to: targetRecipient,
       error: "WhatsApp Gateway belum dikonfigurasi di server (WA_GATEWAY_URL / WA_API_KEY).",
     };
+  }
+
+  const cleanMentions =
+    isGroup && Array.isArray(options.mentions)
+      ? Array.from(
+          new Set(
+            options.mentions
+              .map((jid) => jid.trim())
+              .filter((jid) => jid.length > 0),
+          ),
+        )
+      : undefined;
+
+  const requestBody: {
+    to: string;
+    message: string;
+    mentionAll?: boolean;
+    mentions?: string[];
+  } = {
+    to: targetRecipient,
+    message: trimmedMessage,
+  };
+
+  if (isGroup && options.mentionAll === true) {
+    requestBody.mentionAll = true;
+  } else if (isGroup && cleanMentions && cleanMentions.length > 0) {
+    requestBody.mentions = cleanMentions;
   }
 
   try {
@@ -262,10 +565,7 @@ export async function sendWhatsAppMessage(
         "Content-Type": "application/json",
         "x-api-key": config.apiKey,
       },
-      body: JSON.stringify({
-        to: normalized,
-        message: trimmedMessage,
-      }),
+      body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(12000),
     });
 
@@ -290,7 +590,7 @@ export async function sendWhatsAppMessage(
         `Gateway mengembalikan status HTTP ${response.status}.`;
       return {
         ok: false,
-        to: normalized,
+        to: targetRecipient,
         error: sanitizeGatewayErrorMessage(serverErr, "Gagal mengirim pesan melalui WhatsApp Gateway."),
       };
     }
@@ -304,7 +604,7 @@ export async function sendWhatsAppMessage(
 
     return {
       ok: true,
-      to: normalized,
+      to: targetRecipient,
       ...(messageId ? { messageId } : {}),
     };
   } catch (error) {
@@ -312,7 +612,7 @@ export async function sendWhatsAppMessage(
       error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
     return {
       ok: false,
-      to: normalized,
+      to: targetRecipient,
       error: isTimeout
         ? "Pengiriman WhatsApp timeout (> 12 detik)."
         : sanitizeGatewayErrorMessage(error, "Koneksi ke WhatsApp Gateway gagal."),

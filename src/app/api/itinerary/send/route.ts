@@ -23,8 +23,18 @@ import { sendWhatsAppMessage } from "@/lib/whatsapp";
 import { buildItineraryWhatsApp } from "@/lib/whatsapp-templates";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const MAX_RECIPIENTS = 30;
+const MAX_WA_GROUPS = 5;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function getAntiBanDelayMs(): number {
+  return 2500 + Math.floor(Math.random() * 1501);
+}
 
 export async function POST(request: Request) {
   try {
@@ -43,6 +53,7 @@ export async function POST(request: Request) {
       contactIds,
       manualEmails,
       manualWhatsApps,
+      whatsappGroups: rawWhatsappGroups,
       channel: requestedChannel,
       senderName: customSenderName,
       categoryLabel: customCategoryLabel,
@@ -73,6 +84,12 @@ export async function POST(request: Request) {
 
     let recipients: RecipientAddress[] = [];
     const whatsappTargets: Array<{ name?: string; phone: string }> = [];
+    const whatsappGroupTargets: Array<{
+      id: string;
+      name: string;
+      mentionMode: "none" | "all" | "selected";
+      mentionJids: string[];
+    }> = [];
     let dateRecipientName: string | undefined;
 
     if (mode === "date") {
@@ -115,11 +132,58 @@ export async function POST(request: Request) {
         }
       }
 
+      const dedupedGroups = new Map<
+        string,
+        {
+          id: string;
+          name: string;
+          mentionMode: "none" | "all" | "selected";
+          mentionJids: string[];
+        }
+      >();
+
+      for (const grp of rawWhatsappGroups) {
+        const cleanId = grp.id.trim();
+        if (!cleanId.endsWith("@g.us")) {
+          return jsonError(
+            "Salah satu ID grup WhatsApp tidak valid (harus berakhiran @g.us).",
+            "INVALID_GROUP_ID",
+            400,
+          );
+        }
+        if (dedupedGroups.has(cleanId)) continue;
+
+        const cleanJids = Array.from(
+          new Set(grp.mentionJids.map((jid) => jid.trim()).filter((jid) => jid.length > 0)),
+        );
+        const resolvedMentionMode =
+          grp.mentionMode === "selected" && cleanJids.length === 0
+            ? "none"
+            : grp.mentionMode;
+
+        dedupedGroups.set(cleanId, {
+          id: cleanId,
+          name: grp.name?.trim() || cleanId,
+          mentionMode: resolvedMentionMode,
+          mentionJids: resolvedMentionMode === "selected" ? cleanJids : [],
+        });
+      }
+
+      if (dedupedGroups.size > MAX_WA_GROUPS) {
+        return jsonError(
+          `Maksimal ${MAX_WA_GROUPS} grup WhatsApp per sekali kirim demi keamanan akun.`,
+          "MAX_GROUPS_EXCEEDED",
+          400,
+        );
+      }
+
       recipients = Array.from(deduped.values());
       whatsappTargets.push(...dedupedWa.values());
+      whatsappGroupTargets.push(...dedupedGroups.values());
 
       const needsEmail = requestedChannel === "email" || requestedChannel === "both";
       const needsWa = requestedChannel === "whatsapp" || requestedChannel === "both";
+      const totalWaTargets = whatsappTargets.length + whatsappGroupTargets.length;
 
       if (needsEmail && recipients.length === 0 && !needsWa) {
         return jsonError(
@@ -129,17 +193,17 @@ export async function POST(request: Request) {
         );
       }
 
-      if (needsWa && whatsappTargets.length === 0 && !needsEmail) {
+      if (needsWa && totalWaTargets === 0 && !needsEmail) {
         return jsonError(
-          "Pilih minimal satu kontak yang memiliki nomor WhatsApp atau masukkan nomor WhatsApp manual.",
+          "Pilih minimal satu grup WhatsApp, kontak ber-WA, atau masukkan nomor WhatsApp manual.",
           "NO_WHATSAPP_RECIPIENTS",
           400,
         );
       }
 
-      if (recipients.length === 0 && whatsappTargets.length === 0) {
+      if (recipients.length === 0 && totalWaTargets === 0) {
         return jsonError(
-          "Pilih minimal satu kontak tersimpan atau masukkan penerima Email/WhatsApp.",
+          "Pilih minimal satu penerima Email atau Grup/Nomor WhatsApp.",
           "NO_RECIPIENTS",
           400,
         );
@@ -154,16 +218,17 @@ export async function POST(request: Request) {
       }
     }
 
+    const totalWaTargets = whatsappTargets.length + whatsappGroupTargets.length;
     const sendEmail =
       (requestedChannel === "email" || requestedChannel === "both") && recipients.length > 0;
     const sendWa =
-      (requestedChannel === "whatsapp" || requestedChannel === "both") && whatsappTargets.length > 0;
+      (requestedChannel === "whatsapp" || requestedChannel === "both") && totalWaTargets > 0;
 
-    if (requestedChannel === "whatsapp" && whatsappTargets.length === 0) {
+    if (requestedChannel === "whatsapp" && totalWaTargets === 0) {
       return jsonError(
         mode === "date"
           ? "Nomor WhatsApp pasangan belum diisi di Pengaturan Bot."
-          : "Tidak ada nomor WhatsApp tujuan yang valid.",
+          : "Tidak ada grup atau nomor WhatsApp tujuan yang valid.",
         "NO_WHATSAPP_RECIPIENTS",
         400,
       );
@@ -185,24 +250,82 @@ export async function POST(request: Request) {
         })
       : Promise.resolve(null);
 
-    const waPromise = sendWa
-      ? Promise.allSettled(
-          whatsappTargets.map((target) =>
-            sendWhatsAppMessage(
-              target.phone,
-              buildItineraryWhatsApp({
-                mode,
-                subject,
-                senderName: resolvedSenderName,
-                recipientName: target.name ?? dateRecipientName,
-                categoryLabel: resolvedCategoryLabel,
-                customIntroMessage,
-                sessions,
-              }),
-            ),
-          ),
-        )
-      : Promise.resolve(null);
+    type WaGroupDispatchResult = {
+      id: string;
+      name: string;
+      ok: boolean;
+      messageId?: string;
+      error?: string;
+      mentionMode: "none" | "all" | "selected";
+      mentionedCount: number;
+    };
+
+    const runSequentialWa = async () => {
+      const personalResults = [];
+      const groupResults: WaGroupDispatchResult[] = [];
+      let sentStep = 0;
+
+      for (const target of whatsappTargets) {
+        if (sentStep > 0) {
+          await sleep(getAntiBanDelayMs());
+        }
+        sentStep += 1;
+
+        const res = await sendWhatsAppMessage(
+          target.phone,
+          buildItineraryWhatsApp({
+            mode,
+            subject,
+            senderName: resolvedSenderName,
+            recipientName: target.name ?? dateRecipientName,
+            categoryLabel: resolvedCategoryLabel,
+            customIntroMessage,
+            sessions,
+          }),
+        );
+        personalResults.push(res);
+      }
+
+      for (const group of whatsappGroupTargets) {
+        if (sentStep > 0) {
+          await sleep(getAntiBanDelayMs());
+        }
+        sentStep += 1;
+
+        const mentionAll = group.mentionMode === "all";
+        const mentions = group.mentionMode === "selected" ? group.mentionJids : undefined;
+
+        const res = await sendWhatsAppMessage({
+          to: group.id,
+          message: buildItineraryWhatsApp({
+            mode,
+            subject,
+            senderName: resolvedSenderName,
+            categoryLabel: resolvedCategoryLabel,
+            customIntroMessage,
+            sessions,
+            isGroup: true,
+          }),
+          mentionAll,
+          mentions,
+        });
+
+        groupResults.push({
+          id: group.id,
+          name: group.name,
+          ok: res.ok,
+          ...(res.messageId ? { messageId: res.messageId } : {}),
+          ...(res.error ? { error: res.error } : {}),
+          mentionMode: group.mentionMode,
+          mentionedCount:
+            group.mentionMode === "selected" ? group.mentionJids.length : 0,
+        });
+      }
+
+      return { personalResults, groupResults };
+    };
+
+    const waPromise = sendWa ? runSequentialWa() : Promise.resolve(null);
 
     const [emailSettled, waSettled] = await Promise.allSettled([emailPromise, waPromise]);
 
@@ -215,16 +338,16 @@ export async function POST(request: Request) {
           : "Gagal mengirim email itinerary."
         : undefined;
 
-    const waResults =
-      waSettled.status === "fulfilled" && Array.isArray(waSettled.value)
-        ? waSettled.value.map((item) =>
-            item.status === "fulfilled"
-              ? item.value
-              : { ok: false, to: "", error: "Gagal mengirim WhatsApp." },
-          )
-        : [];
-    const waSentCount = waResults.filter((r) => r.ok).length;
-    const waFailedCount = waResults.length - waSentCount;
+    const waData =
+      waSettled.status === "fulfilled" && waSettled.value
+        ? waSettled.value
+        : { personalResults: [], groupResults: [] };
+
+    const waResults = waData.personalResults;
+    const waGroupResults = waData.groupResults;
+    const waCombinedResults = [...waResults, ...waGroupResults];
+    const waSentCount = waCombinedResults.filter((r) => r.ok).length;
+    const waFailedCount = waCombinedResults.length - waSentCount;
 
     if (sendEmail) {
       console.info(
@@ -232,7 +355,9 @@ export async function POST(request: Request) {
       );
     }
     if (sendWa) {
-      console.info(`[WhatsApp] itinerary sent=${waSentCount}/${waResults.length}`);
+      console.info(
+        `[WhatsApp] itinerary sent=${waSentCount}/${waCombinedResults.length} (groups=${waGroupResults.length})`,
+      );
     }
 
     const emailOk = sendEmail && Boolean(emailResult);
@@ -243,7 +368,7 @@ export async function POST(request: Request) {
         throw emailSettled.reason;
       }
       return jsonError(
-        emailError ?? waResults[0]?.error ?? "Gagal mengirim undangan itinerary.",
+        emailError ?? waCombinedResults[0]?.error ?? "Gagal mengirim undangan itinerary.",
         "DELIVERY_FAILED",
         502,
       );
@@ -257,13 +382,30 @@ export async function POST(request: Request) {
       );
     }
     if (sendWa) {
-      channelSummary.push(`WA: ${waSentCount}/${waResults.length} terkirim`);
+      channelSummary.push(`WA: ${waSentCount}/${waCombinedResults.length} terkirim`);
     }
 
     const modeSummary = mode === "date" ? "Date Itinerary" : "Acara & Kegiatan";
+    const groupLogParts = waGroupResults
+      .filter((g) => g.ok)
+      .map((g) => {
+        const tagLabel =
+          g.mentionMode === "all"
+            ? "Tag semua"
+            : g.mentionMode === "selected"
+              ? `Tag ${g.mentionedCount} anggota`
+              : "Tanpa tag";
+        return `'${g.name}' (${tagLabel})`;
+      });
+
+    const logSummaryText =
+      groupLogParts.length > 0 && !sendEmail && waResults.length === 0
+        ? `Itinerary '${subject}' terkirim ke grup WA ${groupLogParts.join(", ")} oleh ${resolvedSenderName}.`
+        : `${modeSummary} [${resolvedCategoryLabel}] "${subject}" (${sessions.length} sesi) oleh ${resolvedSenderName} (${channelSummary.join(" | ")}${groupLogParts.length > 0 ? ` | Grup: ${groupLogParts.join(", ")}` : ""}).`;
+
     await appendActivityLog({
       type: "itinerary_sent",
-      summary: `${modeSummary} [${resolvedCategoryLabel}] "${subject}" (${sessions.length} sesi) oleh ${resolvedSenderName} (${channelSummary.join(" | ")}).`,
+      summary: logSummaryText,
       result: allActiveOk ? "success" : "partial",
     });
     await touchDashboardVersion();
@@ -281,7 +423,13 @@ export async function POST(request: Request) {
               : { ok: false, error: emailError }
             : { skipped: true },
           whatsapp: sendWa
-            ? { ok: waFailedCount === 0, sent: waSentCount, total: waResults.length, results: waResults }
+            ? {
+                ok: waFailedCount === 0,
+                sent: waSentCount,
+                total: waCombinedResults.length,
+                results: waResults,
+                groups: waGroupResults,
+              }
             : { skipped: true },
         },
       },
