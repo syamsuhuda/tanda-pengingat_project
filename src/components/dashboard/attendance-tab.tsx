@@ -796,17 +796,11 @@ export function AttendanceTab({
               <span className="text-[11px] font-semibold text-[var(--ink-muted)]">
                 Rangkaian Pengingat Hari Ini
               </span>
-              {!isConfirmed && !isTodayOff && !pauseDraft ? (
-                nextWaitingStage ? (
-                  <span className="font-mono-num inline-flex items-center gap-1.5 rounded-md border border-[var(--off-border)] bg-[var(--accent-tint)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent)]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-                    <span>Berikutnya: {nextWaitingStage.scheduledTimeWib}</span>
-                  </span>
-                ) : (
-                  <span className="rounded-md bg-[var(--surface-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
-                    Semua jadwal hari ini selesai
-                  </span>
-                )
+              {!isConfirmed && !isTodayOff && !pauseDraft && nextWaitingStage ? (
+                <span className="font-mono-num inline-flex items-center gap-1.5 rounded-md border border-[var(--off-border)] bg-[var(--accent-tint)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent)]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+                  <span>Berikutnya: {nextWaitingStage.scheduledTimeWib}</span>
+                </span>
               ) : null}
             </div>
 
@@ -1129,6 +1123,7 @@ export function AttendanceTab({
                 disabled={savingPause}
                 onClick={() => {
                   setPauseDraft(false);
+                  setPauseNoteExpanded(false);
                   void savePauseConfig(false, pauseNote);
                 }}
                 className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white transition-colors hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 sm:flex-none"
@@ -1142,6 +1137,7 @@ export function AttendanceTab({
                 disabled={savingPause}
                 onClick={() => {
                   setPauseDraft(true);
+                  setPauseNoteExpanded(true);
                   void savePauseConfig(true, pauseNote);
                 }}
                 className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 text-xs font-bold text-[var(--warning-fg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-50 sm:flex-none"
@@ -1153,15 +1149,16 @@ export function AttendanceTab({
 
             <button
               type="button"
+              aria-expanded={pauseNoteExpanded}
               onClick={() => setPauseNoteExpanded((prev) => !prev)}
               className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
             >
-              {pauseNoteExpanded || pauseDraft ? "Tutup Catatan" : "Catatan Jeda"}
+              {pauseNoteExpanded ? "Tutup Catatan" : "Catatan Jeda"}
             </button>
           </div>
         </div>
 
-        {pauseNoteExpanded || pauseDraft ? (
+        {pauseNoteExpanded ? (
           <div className="mt-3 flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 sm:flex-row sm:items-center">
             <label htmlFor="quick-pause-note" className="sr-only">
               Catatan jeda bot

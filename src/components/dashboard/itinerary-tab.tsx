@@ -374,7 +374,10 @@ export function ItineraryTab({
       introMessage: generateItineraryIntroMessage({
         mode,
         tone,
-        senderName: prev.senderName.trim() || defaultSenderName,
+        senderName:
+          mode === "date"
+            ? prev.senderName.trim() || defaultSenderName
+            : prev.senderName.trim(),
         recipientName: mode === "date" ? partnerName : undefined,
         categoryLabel: prev.categoryLabel,
         sessionCount: prev.sessions.length,
@@ -393,7 +396,10 @@ export function ItineraryTab({
         introMessage: generateItineraryIntroMessage({
           mode,
           tone: targetTone,
-          senderName: prev.senderName.trim() || defaultSenderName,
+          senderName:
+            mode === "date"
+              ? prev.senderName.trim() || defaultSenderName
+              : prev.senderName.trim(),
           recipientName: mode === "date" ? partnerName : undefined,
           categoryLabel: prev.categoryLabel,
           sessionCount: prev.sessions.length,
@@ -499,7 +505,10 @@ export function ItineraryTab({
           ? generateItineraryIntroMessage({
               mode,
               tone: prev.messageTone,
-              senderName: prev.senderName.trim() || defaultSenderName,
+              senderName:
+                mode === "date"
+                  ? prev.senderName.trim() || defaultSenderName
+                  : prev.senderName.trim(),
               recipientName: mode === "date" ? partnerName : undefined,
               categoryLabel: prev.categoryLabel,
               sessionCount: nextSessions.length,
@@ -543,7 +552,10 @@ export function ItineraryTab({
           ? generateItineraryIntroMessage({
               mode,
               tone: prev.messageTone,
-              senderName: prev.senderName.trim() || defaultSenderName,
+              senderName:
+                mode === "date"
+                  ? prev.senderName.trim() || defaultSenderName
+                  : prev.senderName.trim(),
               recipientName: mode === "date" ? partnerName : undefined,
               categoryLabel: prev.categoryLabel,
               sessionCount: nextSessions.length,
@@ -772,24 +784,13 @@ export function ItineraryTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl">
-            Undangan &amp; Itinerary
-          </h1>
-          <p className="mt-0.5 text-sm text-[var(--ink-muted)]">
-            Susun jadwal ringkas per sesi dan kirim undangan kalender siap klik.
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setMobilePreviewOpen(true)}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)] lg:hidden"
-        >
-          <Ticket className="h-4 w-4 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
-          <span>Lihat Pratinjau ({activeDraft.sessions.length})</span>
-        </button>
+      <div>
+        <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl">
+          Undangan &amp; Itinerary
+        </h1>
+        <p className="mt-0.5 text-sm text-[var(--ink-muted)]">
+          Susun jadwal ringkas per sesi dan kirim undangan kalender siap klik.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
@@ -856,17 +857,61 @@ export function ItineraryTab({
             </div>
 
             {mode === "date" ? (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3.5 py-2.5">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Lock className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
-                  <p className="truncate text-xs font-semibold text-[var(--ink)] sm:text-sm">
-                    {partnerName}{" "}
-                    <span className="font-normal text-[var(--ink-muted)]">({partnerEmail})</span>
+              <div className="mt-3 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3.5 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Lock className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
+                    <p className="truncate text-xs font-semibold text-[var(--ink)] sm:text-sm">
+                      {partnerName}{" "}
+                      <span className="font-normal text-[var(--ink-muted)]">({partnerEmail})</span>
+                    </p>
+                  </div>
+                  <span className="rounded-md bg-[var(--surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
+                    Sinkron Kontrol Absen
+                  </span>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="date-sender-name-primary"
+                      className="block text-xs font-semibold text-[var(--ink)]"
+                    >
+                      Nama Pengirim
+                    </label>
+                    {drafts.date.senderName.trim() !== defaultSenderName ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          patchActiveDraftAutoIntro("date", {
+                            senderName: defaultSenderName,
+                            senderDirty: false,
+                          })
+                        }
+                        className="text-xs font-semibold text-[var(--accent)] hover:underline"
+                      >
+                        Default ({defaultSenderName})
+                      </button>
+                    ) : null}
+                  </div>
+                  <input
+                    id="date-sender-name-primary"
+                    type="text"
+                    maxLength={60}
+                    value={drafts.date.senderName}
+                    onChange={(event) =>
+                      patchActiveDraftAutoIntro("date", {
+                        senderName: event.target.value,
+                        senderDirty: true,
+                      })
+                    }
+                    placeholder={defaultSenderName}
+                    className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+                  />
+                  <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+                    Otomatis memakai nama pengirim pasangan; bisa diubah khusus untuk undangan ini.
                   </p>
                 </div>
-                <span className="rounded-md bg-[var(--surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
-                  Sinkron Kontrol Absen
-                </span>
               </div>
             ) : (
               <div className="mt-3 space-y-3">
@@ -1306,19 +1351,9 @@ export function ItineraryTab({
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3.5 py-2.5">
               <p className="text-xs text-[var(--ink-muted)]">
-                <strong
-                  className={`font-semibold ${
-                    mode === "event" && !activeDraft.senderName.trim()
-                      ? "text-[var(--warning-fg)]"
-                      : "text-[var(--ink)]"
-                  }`}
-                >
-                  {mode === "date"
-                    ? activeDraft.senderName.trim() || defaultSenderName
-                    : activeDraft.senderName.trim() || "Nama pengirim belum diisi"}
+                <strong className="font-semibold text-[var(--ink)]">
+                  {activeDraft.categoryLabel.trim() || DEFAULT_CATEGORY_BY_MODE[mode]}
                 </strong>
-                {" · "}
-                {activeDraft.categoryLabel.trim() || DEFAULT_CATEGORY_BY_MODE[mode]}
                 {" · "}
                 Gaya {TONE_LABELS[activeDraft.messageTone]}
                 {" · "}
@@ -1344,53 +1379,11 @@ export function ItineraryTab({
 
             {personalizationOpen ? (
               <div className="mt-3 space-y-4 border-t border-[var(--border-subtle)] pt-3.5">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <div className="sm:col-span-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <label
-                        htmlFor="itinerary-sender-name"
-                        className="block text-xs font-semibold text-[var(--ink)]"
-                      >
-                        Nama Pengirim Email{mode === "event" ? " *" : ""}
-                      </label>
-                      {mode === "date" && activeDraft.senderName.trim() !== defaultSenderName ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            patchActiveDraftAutoIntro("date", {
-                              senderName: defaultSenderName,
-                              senderDirty: false,
-                            })
-                          }
-                          className="text-xs font-semibold text-[var(--accent)] hover:underline"
-                        >
-                          Default ({defaultSenderName})
-                        </button>
-                      ) : null}
-                    </div>
-                    <input
-                      id="itinerary-sender-name"
-                      type="text"
-                      maxLength={60}
-                      value={activeDraft.senderName}
-                      onChange={(event) => {
-                        if (mode === "event" && eventSenderError) {
-                          setEventSenderError(null);
-                        }
-                        patchActiveDraftAutoIntro(mode, {
-                          senderName: event.target.value,
-                          senderDirty: true,
-                        });
-                      }}
-                      placeholder={
-                        mode === "date"
-                          ? defaultSenderName
-                          : "Tulis namamu / nama penyelenggara"
-                      }
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-base text-[var(--ink)] sm:text-sm"
-                    />
-                  </div>
-
+                <div
+                  className={`grid grid-cols-1 gap-3 ${
+                    activeDraft.sessions.length > 1 ? "sm:grid-cols-2" : ""
+                  }`}
+                >
                   <div>
                     <label
                       htmlFor="itinerary-alarm-select"
@@ -1414,32 +1407,32 @@ export function ItineraryTab({
                       <option value={60}>1 jam sebelum</option>
                     </select>
                   </div>
-                </div>
 
-                {activeDraft.sessions.length > 1 ? (
-                  <div>
-                    <label
-                      htmlFor="ics-mode-select"
-                      className="block text-xs font-semibold text-[var(--ink)]"
-                    >
-                      Mode Lampiran Kalender ({activeDraft.sessions.length} sesi)
-                    </label>
-                    <select
-                      id="ics-mode-select"
-                      value={activeDraft.icsMode}
-                      onChange={(event) =>
-                        updateDraft(mode, (prev) => ({
-                          ...prev,
-                          icsMode: event.target.value as IcsBundleMode,
-                        }))
-                      }
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-base text-[var(--ink)] sm:text-sm"
-                    >
-                      <option value="combined">Semua sesi dalam 1 file .ics</option>
-                      <option value="separate">Terpisah 1 file .ics per sesi</option>
-                    </select>
-                  </div>
-                ) : null}
+                  {activeDraft.sessions.length > 1 ? (
+                    <div>
+                      <label
+                        htmlFor="ics-mode-select"
+                        className="block text-xs font-semibold text-[var(--ink)]"
+                      >
+                        Mode Lampiran Kalender ({activeDraft.sessions.length} sesi)
+                      </label>
+                      <select
+                        id="ics-mode-select"
+                        value={activeDraft.icsMode}
+                        onChange={(event) =>
+                          updateDraft(mode, (prev) => ({
+                            ...prev,
+                            icsMode: event.target.value as IcsBundleMode,
+                          }))
+                        }
+                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-base text-[var(--ink)] sm:text-sm"
+                      >
+                        <option value="combined">Semua sesi dalam 1 file .ics</option>
+                        <option value="separate">Terpisah 1 file .ics per sesi</option>
+                      </select>
+                    </div>
+                  ) : null}
+                </div>
 
                 <div>
                   <span className="block text-xs font-semibold text-[var(--ink)]">

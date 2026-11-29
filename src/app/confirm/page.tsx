@@ -5,7 +5,6 @@ import {
   type ConfirmInitialState,
 } from "@/components/confirm-attendance-card";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { EnvConfigurationError } from "@/lib/env";
 import { verifyAttendanceToken } from "@/lib/security";
 import { getActiveRecipient, getAttendanceStatus } from "@/lib/store";
 import {
@@ -43,7 +42,8 @@ export default async function ConfirmPage({ searchParams }: ConfirmPageProps) {
     initialState = "missing_params";
   } else if (!isValidYmdDate(dateParam)) {
     initialState = "invalid_window";
-    errorDetail = "Format tanggal pada tautan tidak valid.";
+    errorDetail =
+      "Link konfirmasi ini nggak bisa dibuka. Coba buka link dari pesan pengingat terbaru ya.";
   } else {
     dateFormatted = formatWibDateIndonesian(dateParam);
 
@@ -67,12 +67,10 @@ export default async function ConfirmPage({ searchParams }: ConfirmPageProps) {
             initialState = "ready";
           }
         }
-      } catch (err) {
+      } catch {
         initialState = "config_error";
         errorDetail =
-          err instanceof EnvConfigurationError
-            ? err.message
-            : "Gagal memeriksa status konfirmasi dari server. Coba muat ulang halaman.";
+          "Lagi ada gangguan sebentar waktu ngecek status absenmu. Coba muat ulang halamannya bentar lagi ya.";
       }
     }
   }
@@ -105,7 +103,7 @@ export default async function ConfirmPage({ searchParams }: ConfirmPageProps) {
       </main>
 
       <footer className="mx-auto w-full max-w-3xl px-4 py-5 text-center text-xs text-[var(--ink-muted)] sm:px-6">
-        Pengingat Absen Harian (Zona Waktu WIB / Asia/Jakarta)
+        Pengingat Absen Harian · Waktu WIB
       </footer>
     </div>
   );

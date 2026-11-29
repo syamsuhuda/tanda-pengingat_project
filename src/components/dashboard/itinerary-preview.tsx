@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, Clock, ExternalLink, MapPin, Paperclip, Ticket, Users } from "lucide-react";
+import { Calendar, Clock, ExternalLink, MapPin, Paperclip, Ticket } from "lucide-react";
 import {
   formatDurationIndonesian,
   formatWibDateIndonesian,
@@ -134,10 +134,6 @@ export function ItineraryPreview({
         ) : null}
 
         <div className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs font-medium text-[var(--ink-muted)]">
-          <span className="inline-flex items-center gap-1">
-            <Users className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
-            {mode === "date" ? `${partnerName} (1)` : `${recipientCount} penerima`}
-          </span>
           <span className="inline-flex items-center gap-1">
             <Clock className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
             Pengingat {alarmMinutes} mnt

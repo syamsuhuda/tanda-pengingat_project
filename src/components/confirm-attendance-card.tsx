@@ -56,6 +56,7 @@ export function ConfirmAttendanceCard({
 
       const body = (await response.json()) as {
         ok: boolean;
+        error?: string;
         message?: string;
         data?: {
           record?: {
@@ -66,7 +67,19 @@ export function ConfirmAttendanceCard({
       };
 
       if (!response.ok || !body.ok) {
-        setSubmitError(body.message ?? "Konfirmasi gagal disimpan. Coba tekan tombol lagi ya.");
+        if (body.error === "DATE_OUT_OF_WINDOW") {
+          setSubmitError(
+            "Link konfirmasi ini udah lewat batas waktunya. Kalau masih perlu dicatat, minta pengirim tandai langsung aja ya.",
+          );
+        } else if (body.error === "INVALID_TOKEN" || body.error === "VALIDATION_ERROR") {
+          setSubmitError(
+            "Link konfirmasi ini udah nggak berlaku. Coba buka link dari pesan pengingat terbaru ya.",
+          );
+        } else {
+          setSubmitError(
+            "Absenmu belum sempat tersimpan nih. Coba pencet tombolnya lagi sebentar lagi ya.",
+          );
+        }
         setSubmitting(false);
         return;
       }
@@ -80,7 +93,9 @@ export function ConfirmAttendanceCard({
       setStatus("already_confirmed");
       setSubmitting(false);
     } catch {
-      setSubmitError("Koneksi terputus saat menghubungi server. Periksa jaringan lalu coba lagi.");
+      setSubmitError(
+        "Koneksimu lagi terputus nih. Cek jaringan internetnya sebentar, lalu pencet tombolnya lagi ya.",
+      );
       setSubmitting(false);
     }
   }
@@ -99,11 +114,11 @@ export function ConfirmAttendanceCard({
 
           <div className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-xs font-bold text-sky-700 dark:text-sky-300">
             <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-            <span>Absen Kecatat</span>
+            <span>Absen Tercatat</span>
           </div>
 
           <h1 className="font-display mt-3 text-2xl font-bold text-[var(--ink)] sm:text-3xl">
-            {partnerName ? `Oke beres, ${partnerName}!` : "Oke beres, absen udah kecatat!"}
+            {partnerName ? `Oke beres, ${partnerName}!` : "Oke beres, absen udah tercatat!"}
           </h1>
           <p className="mt-1.5 text-sm font-semibold text-[var(--ink-muted)]">{dateFormatted}</p>
 
@@ -112,15 +127,15 @@ export function ConfirmAttendanceCard({
               <p className="flex items-center gap-2 text-[var(--ink)]">
                 <Clock className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" strokeWidth={2} aria-hidden="true" />
                 <span>
-                  Kecatat jam <strong className="font-mono-num">{confirmedTime}</strong>
+                  Tercatat jam <strong className="font-mono-num">{confirmedTime}</strong>
                   {confirmedBy === "dashboard_manual"
-                    ? " (lewat dashboard)"
-                    : " (lewat link email)"}
+                    ? " (ditandai manual)"
+                    : " (lewat link pengingat)"}
                 </span>
               </p>
             ) : null}
             <p className="mt-2 leading-relaxed">
-              Oke beres! Absen hari ini udah kecatat, jadi nggak bakal ada pengingat lagi sampai besok. Halaman ini boleh langsung ditutup ya.
+              Absen hari ini udah tercatat, jadi nggak bakal ada pengingat lagi sampai besok. Halaman ini boleh langsung ditutup ya.
             </p>
           </div>
         </div>
@@ -131,10 +146,10 @@ export function ConfirmAttendanceCard({
   if (status !== "ready") {
     const titleByState: Record<Exclude<ConfirmInitialState, "ready" | "already_confirmed">, string> =
       {
-        missing_params: "Tautan Konfirmasi Kurang Lengkap",
-        invalid_window: "Tautan Sudah Lewat Masa Berlaku",
-        invalid_token: "Tautan Tidak Valid",
-        config_error: "Layanan Belum Siap",
+        missing_params: "Link Konfirmasi Kurang Lengkap",
+        invalid_window: "Link Udah Nggak Berlaku",
+        invalid_token: "Link Konfirmasi Nggak Cocok",
+        config_error: "Halaman Lagi Bermasalah",
       };
 
     const defaultMessageByState: Record<
@@ -142,13 +157,13 @@ export function ConfirmAttendanceCard({
       string
     > = {
       missing_params:
-        "Parameter tanggal atau token tidak ditemukan. Buka kembali tautan langsung dari email pengingat terbaru ya.",
+        "Link yang kamu buka kayaknya kurang lengkap atau terpotong. Coba buka langsung link dari pesan pengingat terbaru ya.",
       invalid_window:
-        "Konfirmasi hanya berlaku untuk jadwal hari ini atau kemarin (WIB). Kalau masih perlu dicatat, minta pengirim menandainya dari dashboard.",
+        "Link konfirmasi ini cuma berlaku untuk absen hari ini atau kemarin (WIB). Kalau masih perlu dicatat, minta pengirim tandai langsung aja ya.",
       invalid_token:
-        "Token keamanan tidak cocok dengan tanggal yang diminta. Pastikan tautan dari email tidak terpotong.",
+        "Link konfirmasi ini udah nggak berlaku. Coba buka link dari pesan pengingat terbaru ya.",
       config_error:
-        "Konfigurasi server belum lengkap. Hubungi pengelola untuk memeriksa environment variables.",
+        "Lagi ada gangguan sebentar di halaman ini. Coba muat ulang sebentar lagi, atau kabari pengirimnya ya.",
     };
 
     return (
@@ -186,7 +201,7 @@ export function ConfirmAttendanceCard({
       </p>
 
       <p className="mt-3 text-sm leading-relaxed text-[var(--ink-muted)]">
-        Kalau udah beres absen, tinggal pencet tombol di bawah ya biar pengingat berikutnya hari ini nggak ke-ping lagi.
+        Kalau udah beres absen, tinggal pencet tombol di bawah ya biar hari ini nggak dikirim pengingat lagi.
       </p>
 
       {submitError ? (
@@ -206,11 +221,11 @@ export function ConfirmAttendanceCard({
         className="mt-6 inline-flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-xl bg-sky-600 px-6 text-base font-bold text-white transition-colors hover:bg-sky-700 active:scale-[0.98] disabled:opacity-60"
       >
         <CheckCircle2 className="h-5 w-5" strokeWidth={2.2} aria-hidden="true" />
-        <span>{submitting ? "Menyimpan..." : "Aku Udah Absen"}</span>
+        <span>{submitting ? "Menyimpan absen..." : "Aku Udah Absen"}</span>
       </button>
 
       <p className="mt-4 text-center text-xs leading-relaxed text-[var(--ink-muted)]">
-        Data baru kecatat pas tombol di atas dipencet.
+        Absenmu baru tercatat setelah tombol di atas dipencet ya.
       </p>
     </section>
   );
