@@ -57,14 +57,11 @@ const RESULT_BADGE: Record<
 
 export function ActivityLogsCard({ logs, className = "" }: ActivityLogsCardProps) {
   const [filter, setFilter] = useState<LogFilter>("all");
-  const [showAllMobile, setShowAllMobile] = useState(false);
 
   const filteredLogs = useMemo(() => {
     if (filter === "all") return logs;
     return logs.filter((entry) => getLogCategory(entry.type) === filter);
   }, [logs, filter]);
-
-  const hasMoreMobile = filteredLogs.length > 5;
 
   return (
     <section
@@ -109,24 +106,21 @@ export function ActivityLogsCard({ logs, className = "" }: ActivityLogsCardProps
       </div>
 
       {filteredLogs.length === 0 ? (
-        <div className="mt-3 flex min-h-[140px] flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5 text-center text-xs text-[var(--ink-muted)] lg:min-h-[200px]">
+        <div className="mt-4 flex min-h-[180px] flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5 text-center text-xs text-[var(--ink-muted)] lg:min-h-[260px]">
           {logs.length === 0
             ? "Belum ada aktivitas tercatat. Riwayat cron, konfirmasi, dan undangan akan muncul di sini."
             : "Belum ada aktivitas pada filter ini."}
         </div>
       ) : (
-        <div className="mt-3 lg:relative lg:min-h-[300px] lg:flex-1">
-          <ul className="space-y-2 lg:custom-scrollbar lg:absolute lg:inset-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
-            {filteredLogs.map((entry, idx) => {
+        <div className="relative mt-4 lg:flex-1 lg:min-h-[260px]">
+          <ul className="custom-scrollbar max-h-[380px] space-y-2 overflow-y-auto overscroll-y-contain pr-1.5 lg:max-h-none lg:absolute lg:inset-0">
+            {filteredLogs.map((entry) => {
               const category = getLogCategory(entry.type);
               const badge = RESULT_BADGE[entry.result];
-              const hiddenOnMobile = idx >= 5 && !showAllMobile;
               return (
                 <li
                   key={entry.id}
-                  className={`relative rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 pl-7 ${
-                    hiddenOnMobile ? "hidden lg:block" : ""
-                  }`}
+                  className="relative rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 pl-7"
                 >
                   <span
                     aria-hidden="true"
@@ -149,16 +143,6 @@ export function ActivityLogsCard({ logs, className = "" }: ActivityLogsCardProps
               );
             })}
           </ul>
-
-          {hasMoreMobile ? (
-            <button
-              type="button"
-              onClick={() => setShowAllMobile((prev) => !prev)}
-              className="mt-2.5 inline-flex min-h-[40px] w-full items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] lg:hidden"
-            >
-              {showAllMobile ? "Ringkas" : `Lihat semua aktivitas (${filteredLogs.length})`}
-            </button>
-          ) : null}
         </div>
       )}
     </section>

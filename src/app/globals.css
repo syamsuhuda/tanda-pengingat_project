@@ -150,6 +150,10 @@
   border-radius: 9999px;
 }
 
+.custom-scrollbar::-webkit-scrollbar-button {
+  display: none;
+}
+
 .pb-mobile-nav {
   padding-bottom: calc(6.25rem + env(safe-area-inset-bottom, 0px));
 }
