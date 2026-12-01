@@ -13,9 +13,12 @@ import {
 } from "./security";
 import { sanitizeHealthErrorMessage } from "./bot-health";
 import {
+  formatIsoToWibTime,
   formatWeeklyOffDaysSummary,
   getNowWibIso,
   getNowWibTimeLabel,
+  getTodayWibDate,
+  getWibDayOfWeekFromYmd,
   isValidHmTime,
   isValidYmdDate,
   normalizeWeeklyOffDays,
@@ -44,6 +47,9 @@ import type {
   IcsAlarmBeforeMinutes,
   IcsDurationMinutes,
   IcsStartOffsetMinutes,
+  MonthlyAttendanceDayItem,
+  MonthlyAttendanceHistoryData,
+  MonthlyAttendanceHistoryEntry,
   NotificationChannel,
   OffDayEntry,
   OtpPurpose,
@@ -54,6 +60,7 @@ import type {
 } from "./types";
 
 export const ATTENDANCE_STATUS_TTL_SECONDS = 172_800; // 48 jam
+export const ATTENDANCE_HISTORY_TTL_SECONDS = 400 * 86_400; // 400 hari
 export const ATTENDANCE_SENT_TTL_SECONDS = 86_400; // 24 jam
 export const AUTH_RATELIMIT_TTL_SECONDS = 900; // 15 menit
 export const AUTH_RATELIMIT_MAX_ATTEMPTS = 5;
@@ -67,6 +74,8 @@ export const ACTIVITY_LOG_MAX_ENTRIES = 30;
 
 const REDIS_KEYS = {
   attendanceStatus: (dateWib: string) => `absen:status:${dateWib}`,
+  attendanceHistoryMonth: (monthYyyyMm: string) => `attendance:history:${monthYyyyMm}`,
+  attendanceTrackingStart: "attendance:meta:tracking_start_date",
   attendanceSent: (dateWib: string, stage: AttendanceStage) => `absen:sent:${dateWib}:${stage}`,
   attendanceProcessing: (dateWib: string, stage: AttendanceStage) =>
     `absen:processing:${dateWib}:${stage}`,
@@ -152,6 +161,11 @@ export async function setAttendanceConfirmed(
 ): Promise<{ record: AttendanceStatusRecord; alreadyConfirmed: boolean }> {
   const existing = await getAttendanceStatus(dateWib);
   if (existing) {
+    await recordMonthlyHistoryEntry(dateWib, {
+      status: "attended",
+      confirmedAt: existing.confirmedAt,
+      source: existing.confirmedBy === "dashboard_manual" ? "manual" : "link",
+    });
     return { record: existing, alreadyConfirmed: true };
   }
 
@@ -164,6 +178,11 @@ export async function setAttendanceConfirmed(
   const redis = getRedis();
   await redis.set(REDIS_KEYS.attendanceStatus(dateWib), JSON.stringify(record), {
     ex: ATTENDANCE_STATUS_TTL_SECONDS,
+  });
+  await recordMonthlyHistoryEntry(dateWib, {
+    status: "attended",
+    confirmedAt: record.confirmedAt,
+    source: confirmedBy === "dashboard_manual" ? "manual" : "link",
   });
   await touchDashboardVersion();
 
@@ -185,8 +204,254 @@ export async function resetAttendanceStatus(
     );
   }
 
-  await redis.del(...keysToDelete);
+  await Promise.all([
+    redis.del(...keysToDelete),
+    redis.hdel(REDIS_KEYS.attendanceHistoryMonth(dateWib.slice(0, 7)), dateWib),
+  ]);
   await touchDashboardVersion();
+}
+
+async function recordMonthlyHistoryEntry(
+  dateWib: string,
+  entry: MonthlyAttendanceHistoryEntry,
+): Promise<void> {
+  if (!isValidYmdDate(dateWib)) return;
+  const monthKey = REDIS_KEYS.attendanceHistoryMonth(dateWib.slice(0, 7));
+  const redis = getRedis();
+
+  const existingStartRaw = await redis.get<string>(REDIS_KEYS.attendanceTrackingStart);
+  const existingStart =
+    typeof existingStartRaw === "string" && isValidYmdDate(existingStartRaw)
+      ? existingStartRaw
+      : null;
+
+  const pipeline = redis.pipeline();
+  pipeline.hset(monthKey, { [dateWib]: JSON.stringify(entry) });
+  pipeline.expire(monthKey, ATTENDANCE_HISTORY_TTL_SECONDS);
+  if (!existingStart || dateWib < existingStart) {
+    pipeline.set(REDIS_KEYS.attendanceTrackingStart, dateWib);
+  }
+  await pipeline.exec();
+}
+
+export async function setManualHistoryAttendance(
+  dateWib: string,
+  action: "mark_attended" | "mark_missed",
+): Promise<void> {
+  const todayWib = getTodayWibDate();
+
+  if (action === "mark_attended") {
+    const confirmedAt = getNowWibIso();
+    if (dateWib === todayWib) {
+      const redis = getRedis();
+      const record: AttendanceStatusRecord = {
+        status: "confirmed",
+        confirmedAt,
+        confirmedBy: "dashboard_manual",
+      };
+      await redis.set(REDIS_KEYS.attendanceStatus(todayWib), JSON.stringify(record), {
+        ex: ATTENDANCE_STATUS_TTL_SECONDS,
+      });
+    }
+    await recordMonthlyHistoryEntry(dateWib, {
+      status: "attended",
+      confirmedAt,
+      source: "manual",
+    });
+    await touchDashboardVersion();
+    return;
+  }
+
+  if (dateWib === todayWib) {
+    await resetAttendanceStatus(todayWib, false);
+    return;
+  }
+
+  await recordMonthlyHistoryEntry(dateWib, { status: "missed" });
+  await touchDashboardVersion();
+}
+
+export async function getMonthlyAttendanceHistory(
+  monthYyyyMm: string,
+): Promise<MonthlyAttendanceHistoryData> {
+  const todayWib = getTodayWibDate();
+  const [yearStr, monthStr] = monthYyyyMm.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+
+  const redis = getRedis();
+  const monthKey = REDIS_KEYS.attendanceHistoryMonth(monthYyyyMm);
+
+  const [
+    rawHistoryMap,
+    rawTrackingStart,
+    weeklyOffDays,
+    offDayEntries,
+    activeOverrideDates,
+    todayStatus,
+    recentLogs,
+  ] = await Promise.all([
+    redis.hgetall<Record<string, unknown>>(monthKey),
+    redis.get<string>(REDIS_KEYS.attendanceTrackingStart),
+    getWeeklyOffDays(),
+    getUpcomingOffDays(todayWib),
+    getActiveOverrideDates(todayWib),
+    getAttendanceStatus(todayWib),
+    getRecentActivityLogs(ACTIVITY_LOG_MAX_ENTRIES),
+  ]);
+
+  const historyMap = new Map<string, MonthlyAttendanceHistoryEntry>();
+
+  if (rawHistoryMap && typeof rawHistoryMap === "object") {
+    for (const [field, rawVal] of Object.entries(rawHistoryMap)) {
+      if (!isValidYmdDate(field)) continue;
+      const parsed = parseStoredJson<MonthlyAttendanceHistoryEntry>(rawVal);
+      if (parsed && (parsed.status === "attended" || parsed.status === "missed")) {
+        historyMap.set(field, parsed);
+      }
+    }
+  }
+
+  // Backward compatibility: gabungkan key harian absen:status:{todayWib} bila belum ada di hash bulanan.
+  if (todayWib.startsWith(`${monthYyyyMm}-`) && todayStatus && !historyMap.has(todayWib)) {
+    historyMap.set(todayWib, {
+      status: "attended",
+      confirmedAt: todayStatus.confirmedAt,
+      source: todayStatus.confirmedBy === "dashboard_manual" ? "manual" : "link",
+    });
+  }
+
+  // Backward compatibility: pulihkan jejak konfirmasi dari Log Aktivitas yang masih tersimpan di Redis.
+  const logStateByDate = new Map<string, MonthlyAttendanceHistoryEntry | "reset">();
+  for (const log of [...recentLogs].reverse()) {
+    const dateMatch = /\b(\d{4}-\d{2}-\d{2})\b/.exec(log.summary);
+    const logDate = dateMatch?.[1];
+    if (!logDate || !isValidYmdDate(logDate)) continue;
+
+    if (log.type === "attendance_confirmed") {
+      const isManual = log.summary.toLowerCase().includes("manual");
+      logStateByDate.set(logDate, {
+        status: "attended",
+        confirmedAt: log.timestamp,
+        source: isManual ? "manual" : "link",
+      });
+    } else if (log.type === "attendance_reset") {
+      logStateByDate.set(logDate, "reset");
+    }
+  }
+
+  for (const [dateKey, state] of logStateByDate.entries()) {
+    if (dateKey.startsWith(`${monthYyyyMm}-`) && !historyMap.has(dateKey) && state !== "reset") {
+      historyMap.set(dateKey, state);
+    }
+  }
+
+  // Tentukan trackingStartDate deterministik agar masa lalu sebelum bot dipakai tidak menjadi merah palsu.
+  const candidateStartDates: string[] = [];
+  if (typeof rawTrackingStart === "string" && isValidYmdDate(rawTrackingStart)) {
+    candidateStartDates.push(rawTrackingStart);
+  }
+  for (const key of historyMap.keys()) {
+    candidateStartDates.push(key);
+  }
+  for (const log of recentLogs) {
+    const m = /\b(\d{4}-\d{2}-\d{2})\b/.exec(log.summary);
+    if (m?.[1] && isValidYmdDate(m[1])) {
+      candidateStartDates.push(m[1]);
+    }
+    if (log.timestamp && log.timestamp.length >= 10 && isValidYmdDate(log.timestamp.slice(0, 10))) {
+      candidateStartDates.push(log.timestamp.slice(0, 10));
+    }
+  }
+
+  const trackingStartDate =
+    candidateStartDates.length > 0
+      ? candidateStartDates.sort((a, b) => a.localeCompare(b))[0]!
+      : todayWib;
+
+  if (!rawTrackingStart || !isValidYmdDate(rawTrackingStart)) {
+    await redis.set(REDIS_KEYS.attendanceTrackingStart, trackingStartDate);
+  }
+
+  const days: MonthlyAttendanceDayItem[] = [];
+  let attended = 0;
+  let missed = 0;
+  let holiday = 0;
+  let pending = 0;
+
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const dateWib = `${monthYyyyMm}-${pad2(day)}`;
+    const jsDow = getWibDayOfWeekFromYmd(dateWib); // 0 (Min) .. 6 (Sab)
+    const dayOfWeek = jsDow === 0 ? 7 : jsDow; // 1 (Sen) .. 7 (Min)
+
+    const offStatus = resolveDateOffStatus({
+      dateWib,
+      weeklyOffDays,
+      offDayEntries,
+      activeOverrideDates,
+    });
+    const historyEntry = historyMap.get(dateWib);
+    const holidayLabel = offStatus.isOff
+      ? offStatus.reasonLabel ?? (offStatus.note ? `Libur (${offStatus.note})` : "Hari libur")
+      : null;
+
+    let status: MonthlyAttendanceDayItem["status"];
+    let confirmedAtWib: string | null = null;
+    let source: MonthlyAttendanceDayItem["source"] = null;
+
+    if (historyEntry?.status === "attended") {
+      status = "attended";
+      confirmedAtWib = historyEntry.confirmedAt ? formatIsoToWibTime(historyEntry.confirmedAt) : null;
+      source = historyEntry.source ?? null;
+      attended += 1;
+    } else if (historyEntry?.status === "missed") {
+      status = "missed";
+      missed += 1;
+    } else if (dateWib > todayWib) {
+      status = "future";
+    } else if (offStatus.isOff) {
+      status = "holiday";
+      holiday += 1;
+    } else if (dateWib === todayWib) {
+      status = "today_pending";
+      pending = 1;
+    } else if (dateWib < trackingStartDate) {
+      status = "before_tracking";
+    } else {
+      status = "missed";
+      missed += 1;
+    }
+
+    days.push({
+      dateWib,
+      day,
+      dayOfWeek,
+      status,
+      confirmedAtWib,
+      source,
+      holidayLabel,
+    });
+  }
+
+  const activeDays = attended + missed;
+  const ratePercent = activeDays > 0 ? Math.round((attended / activeDays) * 100) : null;
+
+  return {
+    month: monthYyyyMm,
+    todayWib,
+    trackingStartDate,
+    summary: {
+      attended,
+      missed,
+      holiday,
+      pending,
+      activeDays,
+      ratePercent,
+    },
+    days,
+  };
 }
 
 export async function getStageSentAt(

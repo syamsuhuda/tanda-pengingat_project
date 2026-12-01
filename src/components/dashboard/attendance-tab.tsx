@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ActivityLogsCard } from "@/components/dashboard/activity-logs-card";
+import { AttendanceCalendarCard } from "@/components/dashboard/attendance-calendar-card";
 import { BotSettingsCard } from "@/components/dashboard/bot-settings-card";
 import { CustomMessageCard } from "@/components/dashboard/custom-message-card";
 import { ManualTriggerModal } from "@/components/dashboard/manual-trigger-modal";
@@ -1186,6 +1187,13 @@ export function AttendanceTab({
           </div>
         ) : null}
       </section>
+
+      <AttendanceCalendarCard
+        todayWib={data.todayWib}
+        recipientName={data.recipient.name}
+        syncVersion={data.version}
+        onHistoryChanged={onRefresh}
+      />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch lg:gap-6">
         <div className="contents lg:col-span-6 lg:flex lg:flex-col lg:gap-6">

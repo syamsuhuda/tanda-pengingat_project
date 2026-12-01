@@ -478,3 +478,11 @@ export const sendItinerarySchema = z
       });
     }
   });
+
+export const monthlyAttendanceActionSchema = z.object({
+  dateWib: z
+    .string()
+    .trim()
+    .refine((val) => isValidYmdDate(val), "Format tanggal harus YYYY-MM-DD."),
+  action: z.enum(["mark_attended", "mark_missed"]),
+});

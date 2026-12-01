@@ -304,6 +304,47 @@ export interface RecipientAddress {
   email: string;
 }
 
+export type AttendanceCalendarDayStatus =
+  | "attended"
+  | "missed"
+  | "holiday"
+  | "today_pending"
+  | "future"
+  | "before_tracking";
+
+export interface MonthlyAttendanceHistoryEntry {
+  status: "attended" | "missed";
+  confirmedAt?: string;
+  source?: "link" | "manual";
+}
+
+export interface MonthlyAttendanceDayItem {
+  dateWib: string;
+  day: number;
+  dayOfWeek: number; // 1 (Senin) .. 7 (Minggu)
+  status: AttendanceCalendarDayStatus;
+  confirmedAtWib: string | null;
+  source: "link" | "manual" | null;
+  holidayLabel: string | null;
+}
+
+export interface MonthlyAttendanceSummary {
+  attended: number;
+  missed: number;
+  holiday: number;
+  pending: number;
+  activeDays: number;
+  ratePercent: number | null;
+}
+
+export interface MonthlyAttendanceHistoryData {
+  month: string;
+  todayWib: string;
+  trackingStartDate: string;
+  summary: MonthlyAttendanceSummary;
+  days: MonthlyAttendanceDayItem[];
+}
+
 export interface ApiResponse<T = undefined> {
   ok: boolean;
   message: string;
