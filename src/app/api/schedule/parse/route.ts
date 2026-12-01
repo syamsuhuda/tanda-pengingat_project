@@ -1,6 +1,7 @@
 import { handleRouteError, jsonError, jsonOk, withNoStore } from "@/lib/api-helpers";
 import {
   crossValidateAndBuildDraft,
+  GeminiParseError,
   parseExcelScheduleBuffer,
   parseScheduleImagesWithGemini,
 } from "@/lib/schedule-parser";
@@ -141,6 +142,9 @@ export async function POST(request: Request) {
       }),
     );
   } catch (error) {
+    if (error instanceof GeminiParseError) {
+      return jsonError(error.message, error.errorCode, error.statusCode);
+    }
     if (error instanceof Error) {
       return jsonError(error.message, "PARSE_FAILED", 400);
     }

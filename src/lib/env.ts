@@ -51,7 +51,12 @@ const envSchema = z.object({
     .transform((value) => value.replace(/^models\//i, ""))
     .pipe(z.string().min(1))
     .optional()
-    .default("gemini-3.8-flash"),
+    .default("gemini-4-hydrogen"),
+  GEMINI_FALLBACK_MODELS: z
+    .string()
+    .trim()
+    .optional()
+    .default("gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite"),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
@@ -94,7 +99,10 @@ export function getEnv(): ServerEnv {
     APP_URL: process.env.APP_URL,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
     GEMINI_MODEL:
-      process.env.GEMINI_MODEL?.trim().replace(/^models\//i, "") || "gemini-3.8-flash",
+      process.env.GEMINI_MODEL?.trim().replace(/^models\//i, "") || "gemini-4-hydrogen",
+    GEMINI_FALLBACK_MODELS:
+      process.env.GEMINI_FALLBACK_MODELS?.trim() ||
+      "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite",
   });
 
   if (!parsed.success) {
@@ -134,12 +142,38 @@ export function getAppBaseUrl(requestOrigin?: string): string {
   return "http://localhost:3000";
 }
 
-export function getGeminiConfig(): { apiKey: string | null; model: string } {
+const DEFAULT_GEMINI_PRIMARY_MODEL = "gemini-4-hydrogen";
+const DEFAULT_GEMINI_FALLBACK_MODELS = "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite";
+
+function normalizeGeminiModelName(raw: string): string {
+  return raw.trim().replace(/^models\//i, "").trim();
+}
+
+export function getGeminiConfig(): {
+  apiKey: string | null;
+  model: string;
+  fallbackModels: string[];
+  candidateModels: string[];
+} {
   if (typeof window !== "undefined") {
     throw new Error("Konfigurasi Gemini tidak boleh diakses dari sisi client.");
   }
   const apiKey = process.env.GEMINI_API_KEY?.trim() || null;
-  const cleanedModel = process.env.GEMINI_MODEL?.trim().replace(/^models\//i, "") || "";
-  const model = cleanedModel || "gemini-3.8-flash";
-  return { apiKey, model };
+  const primaryModel =
+    normalizeGeminiModelName(process.env.GEMINI_MODEL ?? "") || DEFAULT_GEMINI_PRIMARY_MODEL;
+
+  const rawFallbackList = (process.env.GEMINI_FALLBACK_MODELS ?? DEFAULT_GEMINI_FALLBACK_MODELS)
+    .split(",")
+    .map(normalizeGeminiModelName)
+    .filter((name) => name.length > 0 && name !== primaryModel);
+
+  const fallbackModels = Array.from(new Set(rawFallbackList));
+  const candidateModels = [primaryModel, ...fallbackModels];
+
+  return {
+    apiKey,
+    model: primaryModel,
+    fallbackModels,
+    candidateModels,
+  };
 }

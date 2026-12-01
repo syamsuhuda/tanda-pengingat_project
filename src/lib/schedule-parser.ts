@@ -338,76 +338,202 @@ function buildGeminiSchedulePrompt(profile: ScheduleProfile, targetMonth?: strin
     .join("\n");
 }
 
-async function callGeminiSingleImage(params: {
+export class GeminiParseError extends Error {
+  public readonly statusCode: number;
+  public readonly errorCode: string;
+
+  constructor(message: string, errorCode: string, statusCode: number) {
+    super(message);
+    this.name = "GeminiParseError";
+    this.errorCode = errorCode;
+    this.statusCode = statusCode;
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function callGeminiWithDeadline(params: {
   apiKey: string;
-  model: string;
+  candidateModels: string[];
   mimeType: string;
   base64Data: string;
   prompt: string;
+  deadlineMs: number;
 }): Promise<GeminiScheduleParseResult> {
-  const cleanModel = params.model.trim().replace(/^models\//i, "") || "gemini-3.8-flash";
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent`;
+  const { apiKey, candidateModels, mimeType, base64Data, prompt, deadlineMs } = params;
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": params.apiKey,
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          role: "user",
-          parts: [
-            { text: params.prompt },
-            {
-              inline_data: {
-                mime_type: params.mimeType,
-                data: params.base64Data,
+  let sawRateLimit = false;
+  let sawBusyOrTimeout = false;
+
+  modelLoop: for (let index = 0; index < candidateModels.length; index += 1) {
+    const rawModel = candidateModels[index] ?? "";
+    const cleanModel = rawModel.trim().replace(/^models\//i, "");
+    if (!cleanModel) continue;
+
+    const isPrimary = index === 0;
+    const maxAttempts = isPrimary ? 2 : 1;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const remainingMs = deadlineMs - Date.now();
+      if (remainingMs < 4_000) {
+        console.warn("[Gemini Vision] Sisa waktu kurang dari 4000ms, menghentikan fallback loop.");
+        sawBusyOrTimeout = true;
+        break modelLoop;
+      }
+
+      const timeoutMs = Math.min(18_000, remainingMs);
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent`;
+      const controller = new AbortController();
+      const timeoutHandle = setTimeout(() => controller.abort(), timeoutMs);
+
+      let response: Response;
+      try {
+        response = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  { text: prompt },
+                  {
+                    inline_data: {
+                      mime_type: mimeType,
+                      data: base64Data,
+                    },
+                  },
+                ],
               },
+            ],
+            generationConfig: {
+              temperature: 0.1,
+              maxOutputTokens: 8192,
+              responseMimeType: "application/json",
+              responseSchema: GEMINI_RESPONSE_SCHEMA,
             },
-          ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.1,
-        maxOutputTokens: 8192,
-        responseMimeType: "application/json",
-        responseSchema: GEMINI_RESPONSE_SCHEMA,
-      },
-    }),
-  });
+          }),
+        });
+      } catch (err) {
+        clearTimeout(timeoutHandle);
+        const isTimeout = err instanceof Error && err.name === "AbortError";
+        console.warn(
+          `[Gemini Vision] Model ${cleanModel} percobaan ${attempt} gagal (${isTimeout ? "timeout" : "network_error"}).`,
+        );
+        sawBusyOrTimeout = true;
+        if (isPrimary && attempt < maxAttempts && deadlineMs - Date.now() > 5_500) {
+          await sleep(1_500);
+          continue;
+        }
+        break;
+      } finally {
+        clearTimeout(timeoutHandle);
+      }
 
-  if (!response.ok) {
-    const errText = await response.text().catch(() => "");
-    console.error("[Gemini Vision] HTTP error:", response.status, errText.slice(0, 300));
-    throw new Error("Gagal membaca foto jadwal saat ini. Coba ulangi atau pastikan foto cukup jelas.");
+      if (!response.ok) {
+        const status = response.status;
+        if (status === 400 || status === 401 || status === 403) {
+          const errDetail = await response.text().catch(() => "");
+          console.error(
+            `[Gemini Vision] Error fatal pada model ${cleanModel} (HTTP ${status}):`,
+            errDetail.slice(0, 300),
+          );
+          throw new GeminiParseError(
+            "Layanan pembaca jadwal belum dapat memproses permintaan ini. Silakan hubungi admin.",
+            "GEMINI_FATAL_ERROR",
+            status === 400 ? 400 : 500,
+          );
+        }
+
+        console.warn(
+          `[Gemini Vision] Model ${cleanModel} percobaan ${attempt} gagal dengan HTTP ${status}.`,
+        );
+
+        if (status === 429) {
+          sawRateLimit = true;
+          // Jika 429 atau 404, langsung pindah ke fallback tanpa retry.
+          break;
+        }
+
+        if (status === 404) {
+          sawBusyOrTimeout = true;
+          break;
+        }
+
+        if (status === 503 || status === 500 || status === 502 || status === 504) {
+          sawBusyOrTimeout = true;
+          if (isPrimary && attempt < maxAttempts && deadlineMs - Date.now() > 5_500) {
+            await sleep(1_500);
+            continue;
+          }
+          break;
+        }
+
+        sawBusyOrTimeout = true;
+        break;
+      }
+
+      const json = (await response.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+      };
+
+      const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) {
+        throw new GeminiParseError(
+          "Hasil pembacaan foto kosong. Coba ambil foto ulang yang lebih terang dan fokus.",
+          "EMPTY_GEMINI_RESPONSE",
+          400,
+        );
+      }
+
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(rawText);
+      } catch {
+        throw new GeminiParseError(
+          "Format hasil pembacaan foto tidak sesuai. Silakan coba foto ulang.",
+          "INVALID_GEMINI_JSON",
+          400,
+        );
+      }
+
+      const validated = GeminiScheduleParseSchema.safeParse(parsedJson);
+      if (!validated.success) {
+        throw new GeminiParseError(
+          "Data jadwal dari foto belum lengkap. Coba foto lebih dekat agar tabel terbaca jelas.",
+          "INCOMPLETE_GEMINI_DATA",
+          400,
+        );
+      }
+
+      console.info(
+        `[Gemini Vision] Berhasil memakai model ${cleanModel} (percobaan ${attempt}, HTTP ${response.status}).`,
+      );
+      return validated.data;
+    }
   }
 
-  const json = (await response.json()) as {
-    candidates?: Array<{
-      content?: { parts?: Array<{ text?: string }> };
-    }>;
-  };
-
-  const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) {
-    throw new Error("Hasil pembacaan foto kosong. Coba ambil foto ulang yang lebih terang dan fokus.");
+  if (sawRateLimit && !sawBusyOrTimeout) {
+    throw new GeminiParseError(
+      "Permintaan sedang terlalu banyak. Tunggu sebentar lalu coba lagi ya.",
+      "RATE_LIMITED",
+      429,
+    );
   }
 
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(rawText);
-  } catch {
-    throw new Error("Format hasil pembacaan foto tidak sesuai. Silakan coba foto ulang.");
-  }
-
-  const validated = GeminiScheduleParseSchema.safeParse(parsedJson);
-  if (!validated.success) {
-    throw new Error("Data jadwal dari foto belum lengkap. Coba foto lebih dekat agar tabel terbaca jelas.");
-  }
-
-  return validated.data;
+  throw new GeminiParseError(
+    "Layanan pembaca jadwal sedang sibuk. Tunggu 15-30 detik lalu coba lagi ya.",
+    "SERVICE_BUSY",
+    503,
+  );
 }
 
 export async function parseScheduleImagesWithGemini(params: {
@@ -415,23 +541,27 @@ export async function parseScheduleImagesWithGemini(params: {
   profile: ScheduleProfile;
   targetMonth?: string;
 }): Promise<GeminiScheduleParseResult[]> {
-  const { apiKey, model } = getGeminiConfig();
+  const { apiKey, candidateModels } = getGeminiConfig();
   if (!apiKey) {
-    throw new Error(
+    throw new GeminiParseError(
       "Fitur baca foto otomatis belum aktif, silakan isi jadwal manual atau hubungi admin.",
+      "GEMINI_NOT_CONFIGURED",
+      400,
     );
   }
 
+  const deadlineMs = Date.now() + 52_000;
   const prompt = buildGeminiSchedulePrompt(params.profile, params.targetMonth);
 
   return Promise.all(
     params.images.map((img) =>
-      callGeminiSingleImage({
+      callGeminiWithDeadline({
         apiKey,
-        model,
+        candidateModels,
         mimeType: img.mimeType,
         base64Data: img.base64Data,
         prompt,
+        deadlineMs,
       }),
     ),
   );
@@ -557,8 +687,14 @@ export function crossValidateAndBuildDraft(params: {
   const days = normalizeDaysForMonth(resolvedMonth, rawDays);
 
   if (!matchedRowFound) {
+    const targetDesc = [
+      params.profile.fullName ? `nama "${params.profile.fullName}"` : null,
+      params.profile.nip ? `NIP ${params.profile.nip}` : null,
+    ]
+      .filter(Boolean)
+      .join(" / ");
     warnings.push(
-      `Baris nama "${params.profile.fullName || "(belum diatur)"}" tidak ditemukan secara pasti di foto. Periksa kembali hasil isian atau lengkapi NIP di Pengaturan Profil.`,
+      `Baris ${targetDesc || "pemilik jadwal"} belum terbaca di foto. Pastikan nama atau NIP terlihat jelas dan sesuai dengan profil jadwal.`,
     );
   }
 

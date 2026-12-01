@@ -142,6 +142,7 @@ export function JadwalClientShell({
   const [selectedDayNum, setSelectedDayNum] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [lastPreparedFiles, setLastPreparedFiles] = useState<File[]>([]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const exportNodeRef = useRef<HTMLDivElement | null>(null);
@@ -199,6 +200,70 @@ export function JadwalClientShell({
     }
   }
 
+  async function submitPreparedFiles(preparedFiles: File[]) {
+    if (preparedFiles.length === 0) return;
+    setParsing(true);
+    setFeedback(null);
+    setSelectedDayNum(null);
+
+    try {
+      const formData = new FormData();
+      for (const file of preparedFiles) {
+        formData.append("files", file);
+      }
+      formData.append("targetMonth", month);
+
+      const response = await fetch("/api/schedule/parse", {
+        method: "POST",
+        body: formData,
+      });
+
+      const body = (await response.json()) as {
+        ok: boolean;
+        message?: string;
+        data?: {
+          draft: {
+            month: string;
+            days: ScheduleDayEntry[];
+            legend: ScheduleLegendItem[];
+            reportedOffTotal: number | null;
+            warnings: string[];
+          };
+        };
+      };
+
+      if (!response.ok || !body.ok || !body.data) {
+        setFeedback({
+          kind: "err",
+          text: body.message ?? "Jadwal belum berhasil dibaca. Coba ulangi sebentar lagi ya.",
+        });
+        return;
+      }
+
+      const draft = body.data.draft;
+      setMonth(draft.month);
+      setDays(draft.days);
+      setLegend(draft.legend);
+      setReportedOffTotal(draft.reportedOffTotal);
+      setWarnings(draft.warnings);
+      setHasUnsavedChanges(true);
+      setFeedback({
+        kind: "ok",
+        text: "Jadwal berhasil dibaca! Cek sebentar kotaknya, lalu ketuk Simpan Jadwal.",
+      });
+    } catch (error) {
+      setFeedback({
+        kind: "err",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Gagal membaca file jadwal. Silakan coba lagi.",
+      });
+    } finally {
+      setParsing(false);
+    }
+  }
+
   async function handleFilesSelected(event: React.ChangeEvent<HTMLInputElement>) {
     const selectedList = Array.from(event.target.files ?? []);
     event.target.value = "";
@@ -229,60 +294,16 @@ export function JadwalClientShell({
       const preparedFiles = await Promise.all(
         selectedList.map((file) => compressScheduleFileForUpload(file)),
       );
-
-      const formData = new FormData();
-      for (const file of preparedFiles) {
-        formData.append("files", file);
-      }
-      formData.append("targetMonth", month);
-
-      const response = await fetch("/api/schedule/parse", {
-        method: "POST",
-        body: formData,
-      });
-
-      const body = (await response.json()) as {
-        ok: boolean;
-        message?: string;
-        data?: {
-          draft: {
-            month: string;
-            days: ScheduleDayEntry[];
-            legend: ScheduleLegendItem[];
-            reportedOffTotal: number | null;
-            warnings: string[];
-          };
-        };
-      };
-
-      if (!response.ok || !body.ok || !body.data) {
-        setFeedback({
-          kind: "err",
-          text: body.message ?? "Jadwal belum berhasil dibaca. Coba foto ulang yang lebih jelas ya.",
-        });
-        return;
-      }
-
-      const draft = body.data.draft;
-      setMonth(draft.month);
-      setDays(draft.days);
-      setLegend(draft.legend);
-      setReportedOffTotal(draft.reportedOffTotal);
-      setWarnings(draft.warnings);
-      setHasUnsavedChanges(true);
-      setFeedback({
-        kind: "ok",
-        text: "Jadwal berhasil dibaca! Cek sebentar kotaknya, lalu ketuk Simpan Jadwal.",
-      });
+      setLastPreparedFiles(preparedFiles);
+      await submitPreparedFiles(preparedFiles);
     } catch (error) {
       setFeedback({
         kind: "err",
         text:
           error instanceof Error
             ? error.message
-            : "Gagal membaca file jadwal. Silakan coba lagi.",
+            : "Gagal menyiapkan file jadwal. Silakan coba lagi.",
       });
-    } finally {
       setParsing(false);
     }
   }
@@ -473,14 +494,30 @@ export function JadwalClientShell({
         {feedback ? (
           <div
             role="status"
-            className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium sm:text-sm ${
+            className={`flex flex-col gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium sm:flex-row sm:items-center sm:justify-between sm:text-sm ${
               feedback.kind === "ok"
                 ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-100"
                 : "border-rose-400/35 bg-rose-500/15 text-rose-100"
             }`}
           >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-            <span className="flex-1">{feedback.text}</span>
+            <div className="flex items-start gap-2.5">
+              {feedback.kind === "ok" ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              ) : (
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              )}
+              <span className="flex-1">{feedback.text}</span>
+            </div>
+            {feedback.kind === "err" && lastPreparedFiles.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => void submitPreparedFiles(lastPreparedFiles)}
+                disabled={parsing}
+                className="inline-flex min-h-[36px] shrink-0 items-center justify-center rounded-lg border border-rose-300/45 bg-rose-500/25 px-3 text-xs font-bold text-white hover:bg-rose-500/35 disabled:opacity-60"
+              >
+                {parsing ? "Membaca..." : "Coba Baca Lagi"}
+              </button>
+            ) : null}
           </div>
         ) : null}
 
