@@ -5,6 +5,7 @@ import {
   generateVerificationToken,
   hashPinScrypt,
   hashPurposeToken,
+  resolveConfirmationSource,
   sanitizeSenderDisplayName,
   SESSION_VERSION_REDIS_KEY,
   verifyPin,
@@ -161,18 +162,24 @@ export async function setAttendanceConfirmed(
 ): Promise<{ record: AttendanceStatusRecord; alreadyConfirmed: boolean }> {
   const existing = await getAttendanceStatus(dateWib);
   if (existing) {
+    const existingSource = resolveConfirmationSource(existing.confirmedBy, existing.source);
     await recordMonthlyHistoryEntry(dateWib, {
       status: "attended",
       confirmedAt: existing.confirmedAt,
-      source: existing.confirmedBy === "dashboard_manual" ? "manual" : "link",
+      source: existingSource,
     });
-    return { record: existing, alreadyConfirmed: true };
+    return {
+      record: existing.source ? existing : { ...existing, source: existingSource },
+      alreadyConfirmed: true,
+    };
   }
 
+  const resolvedSource = resolveConfirmationSource(confirmedBy);
   const record: AttendanceStatusRecord = {
     status: "confirmed",
     confirmedAt: getNowWibIso(),
     confirmedBy,
+    source: resolvedSource,
   };
 
   const redis = getRedis();
@@ -182,7 +189,7 @@ export async function setAttendanceConfirmed(
   await recordMonthlyHistoryEntry(dateWib, {
     status: "attended",
     confirmedAt: record.confirmedAt,
-    source: confirmedBy === "dashboard_manual" ? "manual" : "link",
+    source: resolvedSource,
   });
   await touchDashboardVersion();
 
@@ -319,7 +326,7 @@ export async function getMonthlyAttendanceHistory(
     historyMap.set(todayWib, {
       status: "attended",
       confirmedAt: todayStatus.confirmedAt,
-      source: todayStatus.confirmedBy === "dashboard_manual" ? "manual" : "link",
+      source: resolveConfirmationSource(todayStatus.confirmedBy, todayStatus.source),
     });
   }
 
@@ -331,11 +338,18 @@ export async function getMonthlyAttendanceHistory(
     if (!logDate || !isValidYmdDate(logDate)) continue;
 
     if (log.type === "attendance_confirmed") {
-      const isManual = log.summary.toLowerCase().includes("manual");
+      const lowerSummary = log.summary.toLowerCase();
+      const source = lowerSummary.includes("whatsapp")
+        ? "whatsapp"
+        : lowerSummary.includes("melalui email")
+          ? "email"
+          : lowerSummary.includes("manual")
+            ? "manual"
+            : "link";
       logStateByDate.set(logDate, {
         status: "attended",
         confirmedAt: log.timestamp,
-        source: isManual ? "manual" : "link",
+        source,
       });
     } else if (log.type === "attendance_reset") {
       logStateByDate.set(logDate, "reset");
@@ -404,7 +418,7 @@ export async function getMonthlyAttendanceHistory(
     if (historyEntry?.status === "attended") {
       status = "attended";
       confirmedAtWib = historyEntry.confirmedAt ? formatIsoToWibTime(historyEntry.confirmedAt) : null;
-      source = historyEntry.source ?? null;
+      source = historyEntry.source ?? "link";
       attended += 1;
     } else if (historyEntry?.status === "missed") {
       status = "missed";

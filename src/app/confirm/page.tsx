@@ -22,7 +22,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 interface ConfirmPageProps {
-  searchParams: Promise<{ date?: string; token?: string }>;
+  searchParams: Promise<{ date?: string; token?: string; via?: string }>;
 }
 
 // Permintaan GET ini hanya membaca status (read-only) dan tidak pernah memodifikasi Redis.
@@ -30,6 +30,7 @@ export default async function ConfirmPage({ searchParams }: ConfirmPageProps) {
   const params = await searchParams;
   const dateParam = typeof params.date === "string" ? params.date.trim() : "";
   const tokenParam = typeof params.token === "string" ? params.token.trim() : "";
+  const viaParam = typeof params.via === "string" ? params.via.trim() : undefined;
 
   let initialState: ConfirmInitialState = "ready";
   let dateFormatted = "";
@@ -95,6 +96,7 @@ export default async function ConfirmPage({ searchParams }: ConfirmPageProps) {
           dateWib={dateParam}
           dateFormatted={dateFormatted}
           token={tokenParam}
+          via={viaParam}
           initialConfirmedTimeLabel={initialConfirmedTimeLabel}
           initialConfirmedBy={initialConfirmedBy}
           partnerName={partnerName}

@@ -141,6 +141,7 @@ export const confirmAttendanceSchema = z.union([
       .string()
       .trim()
       .regex(/^[a-fA-F0-9]{64}$/, "Token konfirmasi tidak valid"),
+    via: z.string().trim().max(32).optional(),
   }),
   z.object({
     manual: z.literal(true),

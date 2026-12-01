@@ -6,7 +6,7 @@ import {
   requireAuthenticatedSession,
   withNoStore,
 } from "@/lib/api-helpers";
-import { verifyAttendanceToken } from "@/lib/security";
+import { parseConfirmationChannel, verifyAttendanceToken } from "@/lib/security";
 import { appendActivityLog, setAttendanceConfirmed } from "@/lib/store";
 import {
   formatWibDateIndonesian,
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const { date, token } = payload;
+    const { date, token, via } = payload;
 
     if (!isWithinAttendanceConfirmWindow(date)) {
       return jsonError(
@@ -86,12 +86,19 @@ export async function POST(request: Request) {
       );
     }
 
-    const { record, alreadyConfirmed } = await setAttendanceConfirmed(date, "email_link");
+    const sourceChannel = parseConfirmationChannel(via);
+    const { record, alreadyConfirmed } = await setAttendanceConfirmed(date, sourceChannel);
 
     if (!alreadyConfirmed) {
+      const sourceText =
+        sourceChannel === "whatsapp"
+          ? "melalui WhatsApp."
+          : sourceChannel === "email"
+            ? "melalui Email."
+            : "lewat link.";
       await appendActivityLog({
         type: "attendance_confirmed",
-        summary: `Absen ${date} dikonfirmasi melalui tautan email.`,
+        summary: `Absen ${date} dikonfirmasi ${sourceText}`,
         result: "success",
       });
     }

@@ -7,7 +7,7 @@ import {
 } from "@/lib/api-helpers";
 import { getAppBaseUrl } from "@/lib/env";
 import { sendAttendanceReminder } from "@/lib/mailer";
-import { createAttendanceToken } from "@/lib/security";
+import { buildAttendanceConfirmUrl, createAttendanceToken } from "@/lib/security";
 import {
   appendActivityLog,
   clearBotHealthError,
@@ -90,7 +90,18 @@ export async function POST(request: Request) {
     const requestOrigin = new URL(request.url).origin;
     const baseUrl = getAppBaseUrl(requestOrigin);
     const token = createAttendanceToken(todayWib);
-    const confirmUrl = `${baseUrl}/confirm?date=${encodeURIComponent(todayWib)}&token=${encodeURIComponent(token)}`;
+    const confirmUrlEmail = buildAttendanceConfirmUrl({
+      baseUrl,
+      dateWib: todayWib,
+      token,
+      channel: "email",
+    });
+    const confirmUrlWhatsApp = buildAttendanceConfirmUrl({
+      baseUrl,
+      dateWib: todayWib,
+      token,
+      channel: "whatsapp",
+    });
 
     const resolvedSenderName = overrideSenderName ?? defaultSenderName;
     const manualTimeWib = getNowWibTimeLabel();
@@ -102,7 +113,7 @@ export async function POST(request: Request) {
             dateWib: todayWib,
             recipient,
             senderName: resolvedSenderName,
-            confirmUrl,
+            confirmUrl: confirmUrlEmail,
             includeIcs: resolvedIncludeIcs,
             icsConfig,
             customMessage: resolvedMessage,
@@ -117,7 +128,7 @@ export async function POST(request: Request) {
               dateWib: todayWib,
               recipientName: recipient.name,
               senderName: resolvedSenderName,
-              confirmUrl,
+              confirmUrl: confirmUrlWhatsApp,
               customMessage: resolvedMessage,
               scheduledTimeWib: manualTimeWib,
             }),

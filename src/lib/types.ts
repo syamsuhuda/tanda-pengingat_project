@@ -1,11 +1,14 @@
 export type AttendanceStage = "morning" | "afternoon" | "urgent";
 
-export type ConfirmedBy = "email_link" | "dashboard_manual";
+export type ConfirmationSource = "whatsapp" | "email" | "link" | "manual";
+
+export type ConfirmedBy = "whatsapp" | "email" | "link" | "email_link" | "dashboard_manual";
 
 export interface AttendanceStatusRecord {
   status: "confirmed";
   confirmedAt: string;
   confirmedBy: ConfirmedBy;
+  source?: ConfirmationSource;
 }
 
 export interface BotPauseConfig {
@@ -315,7 +318,7 @@ export type AttendanceCalendarDayStatus =
 export interface MonthlyAttendanceHistoryEntry {
   status: "attended" | "missed";
   confirmedAt?: string;
-  source?: "link" | "manual";
+  source?: ConfirmationSource;
 }
 
 export interface MonthlyAttendanceDayItem {
@@ -324,7 +327,7 @@ export interface MonthlyAttendanceDayItem {
   dayOfWeek: number; // 1 (Senin) .. 7 (Minggu)
   status: AttendanceCalendarDayStatus;
   confirmedAtWib: string | null;
-  source: "link" | "manual" | null;
+  source: ConfirmationSource | null;
   holidayLabel: string | null;
 }
 

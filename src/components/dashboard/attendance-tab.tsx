@@ -702,7 +702,23 @@ export function AttendanceTab({
                       <strong className="font-mono-num text-[var(--ink)]">
                         {formatIsoToWibTime(data.attendance.confirmedAt)}
                       </strong>{" "}
-                      ({data.attendance.confirmedBy === "email_link" ? "lewat tautan email" : "manual dashboard"}).
+                      (
+                      {(() => {
+                        const source =
+                          data.attendance.source ??
+                          (data.attendance.confirmedBy === "dashboard_manual"
+                            ? "manual"
+                            : data.attendance.confirmedBy === "whatsapp"
+                              ? "whatsapp"
+                              : data.attendance.confirmedBy === "email"
+                                ? "email"
+                                : "link");
+                        if (source === "whatsapp") return "melalui WhatsApp";
+                        if (source === "email") return "melalui Email";
+                        if (source === "manual") return "manual dashboard";
+                        return "lewat link konfirmasi";
+                      })()}
+                      ).
                     </>
                   ) : isTodayOff ? (
                     <>

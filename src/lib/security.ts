@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import { getEnv } from "./env";
 import { getRedis } from "./redis";
-import type { OtpPurpose } from "./types";
+import type { ConfirmationSource, ConfirmedBy, OtpPurpose } from "./types";
 
 export const SESSION_COOKIE_NAME = "pj_session";
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 hari
@@ -157,6 +157,64 @@ export function verifyAttendanceToken(dateWib: string, token: string): boolean {
   }
   const expected = createAttendanceToken(dateWib);
   return timingSafeStringEqual(token.toLowerCase(), expected);
+}
+
+export function buildAttendanceConfirmUrl(params: {
+  baseUrl: string;
+  dateWib: string;
+  token: string;
+  channel?: "whatsapp" | "email";
+}): string {
+  const cleanBaseUrl = params.baseUrl.replace(/\/+$/, "");
+  const query = new URLSearchParams({
+    date: params.dateWib,
+    token: params.token,
+  });
+
+  if (params.channel === "whatsapp") {
+    query.set("via", "wa");
+  } else if (params.channel === "email") {
+    query.set("via", "email");
+  }
+
+  return `${cleanBaseUrl}/confirm?${query.toString()}`;
+}
+
+export function parseConfirmationChannel(
+  value?: string | null,
+): "whatsapp" | "email" | "link" {
+  const normalized = value?.trim().toLowerCase() ?? "";
+  if (normalized === "wa" || normalized === "whatsapp") {
+    return "whatsapp";
+  }
+  if (normalized === "email" || normalized === "mail") {
+    return "email";
+  }
+  return "link";
+}
+
+export function resolveConfirmationSource(
+  confirmedBy?: ConfirmedBy | null,
+  explicitSource?: ConfirmationSource | null,
+): ConfirmationSource {
+  if (
+    explicitSource === "whatsapp" ||
+    explicitSource === "email" ||
+    explicitSource === "link" ||
+    explicitSource === "manual"
+  ) {
+    return explicitSource;
+  }
+  if (confirmedBy === "dashboard_manual") {
+    return "manual";
+  }
+  if (confirmedBy === "whatsapp") {
+    return "whatsapp";
+  }
+  if (confirmedBy === "email") {
+    return "email";
+  }
+  return "link";
 }
 
 export function hashClientIp(ip: string): string {

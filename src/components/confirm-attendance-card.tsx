@@ -18,6 +18,7 @@ interface ConfirmAttendanceCardProps {
   dateWib: string;
   dateFormatted: string;
   token: string;
+  via?: string;
   initialConfirmedTimeLabel?: string;
   initialConfirmedBy?: ConfirmedBy;
   partnerName?: string;
@@ -29,6 +30,7 @@ export function ConfirmAttendanceCard({
   dateWib,
   dateFormatted,
   token,
+  via,
   initialConfirmedTimeLabel,
   initialConfirmedBy,
   partnerName,
@@ -51,7 +53,11 @@ export function ConfirmAttendanceCard({
       const response = await fetch("/api/attendance/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date: dateWib, token }),
+        body: JSON.stringify({
+          date: dateWib,
+          token,
+          ...(via ? { via } : {}),
+        }),
       });
 
       const body = (await response.json()) as {

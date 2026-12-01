@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { handleRouteError, jsonError, jsonOk, withNoStore } from "@/lib/api-helpers";
 import { getAppBaseUrl } from "@/lib/env";
 import { sendAttendanceReminder, sendUrgentWithEscalation } from "@/lib/mailer";
-import { createAttendanceToken } from "@/lib/security";
+import { buildAttendanceConfirmUrl, createAttendanceToken } from "@/lib/security";
 import { sendWhatsAppMessage } from "@/lib/whatsapp";
 import { buildAttendanceReminderWhatsApp } from "@/lib/whatsapp-templates";
 import {
@@ -199,7 +199,18 @@ export async function executeCronAttendance(params: {
     const requestOrigin = new URL(request.url).origin;
     const baseUrl = getAppBaseUrl(requestOrigin);
     const token = createAttendanceToken(todayWib);
-    const confirmUrl = `${baseUrl}/confirm?date=${encodeURIComponent(todayWib)}&token=${encodeURIComponent(token)}`;
+    const confirmUrlEmail = buildAttendanceConfirmUrl({
+      baseUrl,
+      dateWib: todayWib,
+      token,
+      channel: "email",
+    });
+    const confirmUrlWhatsApp = buildAttendanceConfirmUrl({
+      baseUrl,
+      dateWib: todayWib,
+      token,
+      channel: "whatsapp",
+    });
     const customMessageText = activeCustomMessage?.message ?? null;
     const scheduledTimeWib = formatHmTimeWibLabel(schedule[targetStage].time);
 
@@ -233,7 +244,7 @@ export async function executeCronAttendance(params: {
                 dateWib: todayWib,
                 recipientName: recipient.name,
                 senderName,
-                confirmUrl,
+                confirmUrl: confirmUrlWhatsApp,
                 customMessage: customMessageText,
                 scheduledTimeWib,
               }),
@@ -245,7 +256,7 @@ export async function executeCronAttendance(params: {
               dateWib: todayWib,
               recipient,
               senderName,
-              confirmUrl,
+              confirmUrl: confirmUrlEmail,
               dashboardUrl: baseUrl,
               includeIcs: icsConfig.enabledStages.urgent,
               icsConfig,
@@ -382,7 +393,7 @@ export async function executeCronAttendance(params: {
               dateWib: todayWib,
               recipient,
               senderName,
-              confirmUrl,
+              confirmUrl: confirmUrlEmail,
               includeIcs,
               icsConfig,
               customMessage: customMessageText,
@@ -397,7 +408,7 @@ export async function executeCronAttendance(params: {
                 dateWib: todayWib,
                 recipientName: recipient.name,
                 senderName,
-                confirmUrl,
+                confirmUrl: confirmUrlWhatsApp,
                 customMessage: customMessageText,
                 scheduledTimeWib,
               }),

@@ -528,9 +528,13 @@ export function AttendanceCalendarCard({
                     {selectedDayItem.status === "attended"
                       ? selectedDayItem.confirmedAtWib
                         ? `Sudah dikonfirmasi pukul ${selectedDayItem.confirmedAtWib} ${
-                            selectedDayItem.source === "manual"
-                              ? "lewat dashboard."
-                              : "lewat link konfirmasi."
+                            selectedDayItem.source === "whatsapp"
+                              ? "melalui WhatsApp."
+                              : selectedDayItem.source === "email"
+                                ? "melalui Email."
+                                : selectedDayItem.source === "manual"
+                                  ? "melalui dashboard."
+                                  : "lewat link konfirmasi."
                           }`
                         : "Sudah tercatat absen pada tanggal ini."
                       : selectedDayItem.status === "missed"
