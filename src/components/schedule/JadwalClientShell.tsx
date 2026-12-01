@@ -11,8 +11,11 @@ import {
   ChevronRight,
   ImageDown,
   Loader2,
+  RotateCcw,
+  RotateCw,
   Save,
   Sparkles,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -20,7 +23,12 @@ import {
   CanvaScheduleBoard,
   ResponsiveCanvaSchedulePreview,
 } from "@/components/schedule/CanvaScheduleCanvas";
-import { compressScheduleFileForUpload, isExcelScheduleFile } from "@/lib/image-compress";
+import {
+  compressScheduleFileForUpload,
+  isExcelScheduleFile,
+  readImageDimensions,
+  type ImageRotationDeg,
+} from "@/lib/image-compress";
 import {
   computeShiftCounts,
   type ExtraRoleColor,
@@ -143,6 +151,16 @@ export function JadwalClientShell({
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [lastPreparedFiles, setLastPreparedFiles] = useState<File[]>([]);
+  const [stagedPhotos, setStagedPhotos] = useState<
+    Array<{
+      id: string;
+      file: File;
+      previewUrl: string;
+      width: number;
+      height: number;
+      rotationDeg: ImageRotationDeg;
+    }>
+  >([]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const exportNodeRef = useRef<HTMLDivElement | null>(null);
@@ -247,6 +265,10 @@ export function JadwalClientShell({
       setReportedOffTotal(draft.reportedOffTotal);
       setWarnings(draft.warnings);
       setHasUnsavedChanges(true);
+      setStagedPhotos((prev) => {
+        for (const item of prev) URL.revokeObjectURL(item.previewUrl);
+        return [];
+      });
       setFeedback({
         kind: "ok",
         text: "Jadwal berhasil dibaca! Cek sebentar kotaknya, lalu ketuk Simpan Jadwal.",
@@ -260,6 +282,62 @@ export function JadwalClientShell({
             : "Gagal membaca file jadwal. Silakan coba lagi.",
       });
     } finally {
+      setParsing(false);
+    }
+  }
+
+  function clearStagedPhotos() {
+    setStagedPhotos((prev) => {
+      for (const item of prev) URL.revokeObjectURL(item.previewUrl);
+      return [];
+    });
+  }
+
+  function rotateStagedPhoto(id: string, delta: 90 | 270) {
+    setStagedPhotos((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, rotationDeg: ((item.rotationDeg + delta) % 360) as ImageRotationDeg }
+          : item,
+      ),
+    );
+  }
+
+  function removeStagedPhoto(id: string) {
+    setStagedPhotos((prev) => {
+      const target = prev.find((item) => item.id === id);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((item) => item.id !== id);
+    });
+  }
+
+  async function handleStartReadStagedPhotos() {
+    if (stagedPhotos.length === 0) return;
+    setParsing(true);
+    setFeedback(null);
+    setSelectedDayNum(null);
+
+    try {
+      const maxLongestEdgePx = stagedPhotos.length === 1 ? 2800 : 2200;
+      const preparedFiles = await Promise.all(
+        stagedPhotos.map((item) =>
+          compressScheduleFileForUpload(item.file, {
+            rotationDeg: item.rotationDeg,
+            maxLongestEdgePx,
+            maxBytes: 1.7 * 1024 * 1024,
+          }),
+        ),
+      );
+      setLastPreparedFiles(preparedFiles);
+      await submitPreparedFiles(preparedFiles);
+    } catch (error) {
+      setFeedback({
+        kind: "err",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Gagal menyiapkan foto jadwal. Silakan coba lagi.",
+      });
       setParsing(false);
     }
   }
@@ -286,25 +364,40 @@ export function JadwalClientShell({
       return;
     }
 
-    setParsing(true);
-    setFeedback(null);
-    setSelectedDayNum(null);
+    if (hasExcel) {
+      clearStagedPhotos();
+      setLastPreparedFiles(selectedList);
+      await submitPreparedFiles(selectedList);
+      return;
+    }
 
+    setFeedback(null);
     try {
-      const preparedFiles = await Promise.all(
-        selectedList.map((file) => compressScheduleFileForUpload(file)),
+      const staged = await Promise.all(
+        selectedList.map(async (file, idx) => {
+          const dims = await readImageDimensions(file);
+          return {
+            id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+            file,
+            previewUrl: URL.createObjectURL(file),
+            width: dims.width,
+            height: dims.height,
+            rotationDeg: 0 as ImageRotationDeg,
+          };
+        }),
       );
-      setLastPreparedFiles(preparedFiles);
-      await submitPreparedFiles(preparedFiles);
+      setStagedPhotos((prev) => {
+        for (const item of prev) URL.revokeObjectURL(item.previewUrl);
+        return staged;
+      });
     } catch (error) {
       setFeedback({
         kind: "err",
         text:
           error instanceof Error
             ? error.message
-            : "Gagal menyiapkan file jadwal. Silakan coba lagi.",
+            : "Gagal membuka pratinjau foto. Silakan pilih ulang.",
       });
-      setParsing(false);
     }
   }
 
@@ -483,11 +576,124 @@ export function JadwalClientShell({
               ) : (
                 <>
                   <Upload className="h-4 w-4" />
-                  <span>Unggah Foto Jadwal</span>
+                  <span>{stagedPhotos.length > 0 ? "Ganti Foto" : "Unggah Foto Jadwal"}</span>
                 </>
               )}
             </button>
           </div>
+
+          {/* Pratinjau & Siapkan Foto (Putar Kiri/Kanan 90° sebelum dikirim ke AI) */}
+          {stagedPhotos.length > 0 ? (
+            <div className="mt-4 space-y-3 border-t border-white/10 pt-4">
+              {stagedPhotos.length === 1 &&
+              (() => {
+                const p = stagedPhotos[0]!;
+                const isQuarterTurn = p.rotationDeg === 90 || p.rotationDeg === 270;
+                const effectiveW = isQuarterTurn ? p.height : p.width;
+                const effectiveH = isQuarterTurn ? p.width : p.height;
+                return effectiveH > effectiveW;
+              })() ? (
+                <div className="flex flex-col gap-2 rounded-xl border border-amber-300/40 bg-amber-400/12 px-3.5 py-2.5 text-xs text-amber-100 sm:flex-row sm:items-center sm:justify-between">
+                  <span>
+                    Foto tampak miring/berdiri. Putar dulu agar tulisan mendatar dari kiri ke kanan supaya hasil bacaan akurat.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => rotateStagedPhoto(stagedPhotos[0]!.id, 90)}
+                    className="inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-amber-300/50 bg-amber-400/20 px-3 text-xs font-bold text-amber-100 hover:bg-amber-400/30"
+                  >
+                    <RotateCw className="h-3.5 w-3.5" />
+                    <span>Putar 90°</span>
+                  </button>
+                </div>
+              ) : null}
+
+              <div
+                className={`grid gap-3 ${
+                  stagedPhotos.length === 2 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"
+                }`}
+              >
+                {stagedPhotos.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-col gap-2.5 rounded-xl border border-white/12 bg-[#051336]/80 p-3"
+                  >
+                    <div className="flex items-center justify-between text-xs text-blue-200/85">
+                      <span className="font-semibold">
+                        {stagedPhotos.length === 2 ? `Foto ${idx + 1}` : "Pratinjau Foto Jadwal"}
+                      </span>
+                      <span className="text-[11px] text-blue-200/65">
+                        Rotasi {item.rotationDeg}°
+                      </span>
+                    </div>
+
+                    <div className="flex h-48 w-full items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-slate-950/60 p-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.previewUrl}
+                        alt={`Pratinjau foto jadwal ${idx + 1}`}
+                        className="max-h-full max-w-full object-contain transition-transform duration-150"
+                        style={{
+                          transform: `rotate(${item.rotationDeg}deg)`,
+                        }}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => rotateStagedPhoto(item.id, 270)}
+                        disabled={parsing}
+                        className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>Putar Kiri</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => rotateStagedPhoto(item.id, 90)}
+                        disabled={parsing}
+                        className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/5 px-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50"
+                      >
+                        <RotateCw className="h-3.5 w-3.5" />
+                        <span>Putar Kanan</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => removeStagedPhoto(item.id)}
+                        disabled={parsing}
+                        className="inline-flex min-h-[38px] items-center justify-center gap-1 rounded-lg border border-rose-400/30 bg-rose-500/10 px-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span>Hapus</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleStartReadStagedPhotos()}
+                disabled={parsing}
+                className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-emerald-400 active:scale-[0.99] disabled:opacity-60"
+              >
+                {parsing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Sedang membaca foto jadwal...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" />
+                    <span>Mulai Baca Jadwal</span>
+                  </>
+                )}
+              </button>
+            </div>
+          ) : null}
         </section>
 
         {/* Feedback Banner */}

@@ -120,14 +120,27 @@ export const SaveScheduleRequestSchema = z.object({
 
 export type SaveScheduleRequest = z.infer<typeof SaveScheduleRequestSchema>;
 
+export const IMAGE_ORIENTATIONS = [
+  "upright",
+  "rotated_90_cw",
+  "rotated_90_ccw",
+  "rotated_180",
+] as const;
+export type ImageOrientation = (typeof IMAGE_ORIENTATIONS)[number];
+
 export const GeminiScheduleParseSchema = z.object({
+  imageOrientation: z.enum(IMAGE_ORIENTATIONS).optional().default("upright"),
   detectedMonth: z.number().int().min(1).max(12).nullable(),
   detectedYear: z.number().int().min(2020).max(2040).nullable(),
+  matchedRowNumber: z.string().nullable().optional().default(null),
   matchedRowName: z.string().nullable(),
   matchedRowNip: z.string().nullable(),
   matchedRowFound: z.boolean(),
+  neighborRowAboveName: z.string().nullable().optional().default(null),
+  neighborRowBelowName: z.string().nullable().optional().default(null),
   reportedOffTotal: z.number().int().min(0).max(31).nullable(),
   firstDayOfMonthHeader: z.string().nullable(),
+  rawShiftSequence: z.string().optional().default(""),
   legend: z.array(
     z.object({
       color: z.string(),

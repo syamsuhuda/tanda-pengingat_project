@@ -227,13 +227,18 @@ export function parseExcelScheduleBuffer(
   }
 
   return {
+    imageOrientation: "upright",
     detectedMonth,
     detectedYear,
+    matchedRowNumber: null,
     matchedRowName,
     matchedRowNip,
     matchedRowFound: true,
+    neighborRowAboveName: null,
+    neighborRowBelowName: null,
     reportedOffTotal,
     firstDayOfMonthHeader,
+    rawShiftSequence: entries.map((e) => e.shift || "-").join(","),
     legend: [],
     entries,
   };
@@ -242,13 +247,21 @@ export function parseExcelScheduleBuffer(
 const GEMINI_RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
+    imageOrientation: {
+      type: "STRING",
+      enum: ["upright", "rotated_90_cw", "rotated_90_ccw", "rotated_180"],
+    },
     detectedMonth: { type: "INTEGER", nullable: true },
     detectedYear: { type: "INTEGER", nullable: true },
+    matchedRowNumber: { type: "STRING", nullable: true },
     matchedRowName: { type: "STRING", nullable: true },
     matchedRowNip: { type: "STRING", nullable: true },
     matchedRowFound: { type: "BOOLEAN" },
+    neighborRowAboveName: { type: "STRING", nullable: true },
+    neighborRowBelowName: { type: "STRING", nullable: true },
     reportedOffTotal: { type: "INTEGER", nullable: true },
     firstDayOfMonthHeader: { type: "STRING", nullable: true },
+    rawShiftSequence: { type: "STRING" },
     legend: {
       type: "ARRAY",
       items: {
@@ -292,33 +305,45 @@ const GEMINI_RESPONSE_SCHEMA = {
     },
   },
   required: [
+    "imageOrientation",
     "detectedMonth",
     "detectedYear",
+    "matchedRowNumber",
     "matchedRowName",
     "matchedRowNip",
     "matchedRowFound",
+    "neighborRowAboveName",
+    "neighborRowBelowName",
     "reportedOffTotal",
     "firstDayOfMonthHeader",
+    "rawShiftSequence",
     "legend",
     "entries",
   ],
 } as const;
 
-function buildGeminiSchedulePrompt(profile: ScheduleProfile, targetMonth?: string): string {
+function buildGeminiSchedulePrompt(
+  profile: ScheduleProfile,
+  targetMonth?: string,
+  correctionInstruction?: string,
+): string {
   const aliasesText =
     profile.aliases.length > 0 ? profile.aliases.join(", ") : "(tidak ada alias tambahan)";
   const monthHint = targetMonth ? `Petunjuk bulan yang sedang dibuka user: ${targetMonth}.` : "";
 
   return [
-    "Kamu adalah sistem pembaca tabel Jadwal Dinas Rumah Sakit di Indonesia dengan akurasi sangat tinggi.",
-    "Gambar dapat berupa foto kertas jadwal cetak (yang mungkin sedikit melengkung atau memiliki coretan pulpen revisi) ATAU foto miring layar laptop (WPS Office / Excel).",
+    "Kamu adalah AI Vision Specialist pembaca tabel Jadwal Dinas Rumah Sakit di Indonesia dengan akurasi sangat tinggi.",
+    "Gambar dapat berupa foto kertas jadwal cetak (yang mungkin melengkung atau memiliki coretan pulpen revisi), screenshot/foto miring layar laptop (WPS Office / Excel), atau foto yang masih terputar 90 derajat.",
+    "",
+    "ORIENTASI GAMBAR:",
+    "- Pertama, tentukan imageOrientation ('upright', 'rotated_90_cw', 'rotated_90_ccw', atau 'rotated_180').",
+    "- Jika gambar tampak terputar 90 derajat, tetap baca searah aliran tabel: NO -> NAMA LENGKAP -> NIP -> TANGGAL 1..31 -> Σ Libur.",
     "",
     "STRUKTUR TABEL JADWAL RS:",
-    "- Kolom kiri: NO, NAMA LENGKAP, NIP.",
+    "- Kolom kiri: NO, NAMA LENGKAP, NIP (catatan: kolom NIP bisa saja kosong pada beberapa perawat, jadi JANGAN pernah gagal hanya karena NIP kosong).",
     "- Kolom tengah: TANGGAL (angka 1 sampai 30 atau 31) dan baris HARI di bawahnya (MG, SN, SL, RB, KM, JM, SB).",
     "- Kolom kanan: Σ Libur (total hari libur 'L' pada baris tersebut).",
-    "- Baris perawat biasanya dipisahkan oleh beberapa baris kosong antar tim.",
-    "- Bagian bawah tabel kadang memiliki ringkasan JUMLAH SHIFT serta kotak KETERANGAN warna sel.",
+    "- Baris perawat biasanya dipisahkan oleh beberapa baris kosong antar tim, dan di bawah tabel ada ringkasan JUMLAH SHIFT serta kotak KETERANGAN warna sel.",
     "",
     "IDENTITAS BARIS TARGET YANG HARUS DIKUNCI:",
     `- Nama Lengkap Target: "${profile.fullName || "(belum diisi)"}"`,
@@ -327,12 +352,17 @@ function buildGeminiSchedulePrompt(profile: ScheduleProfile, targetMonth?: strin
     `- Unit/Ruangan: "${profile.unitName || "(opsional)"}"`,
     monthHint,
     "",
-    "ATURAN KETAT PEMBACAAN:",
-    "1. PENGUNCIAN BARIS: Kunci baris target HANYA berdasarkan pencocokan NAMA LENGKAP / variasi nama dan/atau NIP di atas. JANGAN pernah mengasumsikan nomor urut baris tetap. Jika baris target tidak ditemukan, set matchedRowFound: false.",
-    "2. KETELITIAN KOLOM & CORETAN: Telusuri garis kolom vertikal secara hati-hati satu per satu dari tanggal 1 sampai tanggal terakhir (atau seluruh rentang tanggal yang tampak jika foto close-up sebagian) agar tidak bergeser 1 kolom pun. Jika ada huruf/kode yang dicoret pulpen lalu ditulis revisi di samping/atasnya, baca nilai revisi terbaru dan set hasHandwrittenRevision: true serta confidence: 'low'.",
-    "3. KODE SHIFT VALID: P, S, M, L, C, T, MN, atau '' jika kosong.",
-    "4. WARNA LATAR SEL (KRITIS): Abaikan warna latar kolom NIP. Fokus hanya pada warna latar sel di dalam kolom tanggal 1-31. Jika sel tanggal memiliki warna latar khusus (misal pink/magenta = 'PJ Shift', biru/cyan/toska = 'Tim Code Blue' atau 'Oncall', sesuai kotak KETERANGAN di foto), isi extraRole dengan nama tugasnya dan extraRoleColor sesuai warnanya. Jika sel berwarna putih/polos biasa, isi extraRole: null dan extraRoleColor: 'none'.",
-    "5. HEADER & TOTAL LIBUR: Catat singkatan hari pada tanggal 1 di firstDayOfMonthHeader (jika tanggal 1 tampak), headerDayAbbr per tanggal bila terbaca, serta angka kolom Σ Libur pada reportedOffTotal.",
+    "PROSEDUR PEMBACAAN 4 LANGKAH WAJIB:",
+    "1) PENGUNCIAN BARIS: Cocokkan NAMA LENGKAP / variasi nama secara case-insensitive dan toleran terhadap gelar/tanda baca (Ns., S.Kep, Amd.Kep, koma, titik). Catat nomor urut baris (matchedRowNumber), nama 1 baris di ATAS target (neighborRowAboveName), dan nama 1 baris di BAWAH target (neighborRowBelowName) untuk mengunci garis horizontal baris tersebut agar mata tidak melompat ke baris tetangga. Jika tidak ditemukan, set matchedRowFound: false.",
+    "2) BACA TOTAL LIBUR: Baca angka di kolom paling kanan Σ Libur pada baris yang sama dan isi ke reportedOffTotal.",
+    "3) TELUSURI SEL DEMI SEL: Telusuri baris target satu kolom demi satu kolom dari tanggal 1 sampai tanggal terakhir (30 atau 31, atau rentang yang tampak pada foto close-up), cocokkan setiap kotak dengan nomor tanggal di baris header TANGGAL tepat di atasnya. Tulis urutan mentahnya ke rawShiftSequence dipisah koma (contoh: 'S,P,P,S,M,M,L,...') sebelum mengisi entries. Perhatikan SEMUA kode shift valid: P, S, M, L, C, T, MN, atau '' jika kosong. JANGAN mengabaikan huruf S dan JANGAN mengarang pola berulang!",
+    "4) CEK SILANG MANDIRI: Hitung berapa kali huruf 'L' muncul dalam transkripsimu, lalu bandingkan dengan reportedOffTotal. Jika berbeda, periksa ulang sel demi sel sebelum mengeluarkan JSON akhir.",
+    "",
+    "ATURAN CORETAN & WARNA SEL:",
+    "- Jika ada huruf yang dicoret pulpen lalu ditulis revisi di samping/atasnya, baca nilai revisi terbaru dan set hasHandwrittenRevision: true serta confidence: 'low'.",
+    "- Abaikan warna latar kolom NIP. Fokus hanya pada warna latar sel di dalam kolom tanggal 1-31: jika sel berwarna khusus (misal pink/magenta = 'PJ Shift', biru/cyan/toska = 'Tim Code Blue' atau 'Oncall', sesuai kotak KETERANGAN di foto), isi extraRole dan extraRoleColor. Sel putih/polos -> extraRole: null, extraRoleColor: 'none'.",
+    "- Catat singkatan hari pada tanggal 1 di firstDayOfMonthHeader dan headerDayAbbr per tanggal bila terbaca.",
+    correctionInstruction ? `\nINSTRUKSI KOREKSI KHUSUS:\n${correctionInstruction}` : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -354,6 +384,21 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function isLiteModel(modelName: string): boolean {
+  return modelName.toLowerCase().includes("lite");
+}
+
+function buildGenerationConfig(useThinking: boolean) {
+  return {
+    temperature: 0,
+    topP: 0.95,
+    maxOutputTokens: 8192,
+    responseMimeType: "application/json",
+    responseSchema: GEMINI_RESPONSE_SCHEMA,
+    ...(useThinking ? { thinkingConfig: { thinkingBudget: 2048 } } : {}),
+  };
+}
+
 async function callGeminiWithDeadline(params: {
   apiKey: string;
   candidateModels: string[];
@@ -361,7 +406,7 @@ async function callGeminiWithDeadline(params: {
   base64Data: string;
   prompt: string;
   deadlineMs: number;
-}): Promise<GeminiScheduleParseResult> {
+}): Promise<{ result: GeminiScheduleParseResult; modelUsed: string }> {
   const { apiKey, candidateModels, mimeType, base64Data, prompt, deadlineMs } = params;
 
   let sawRateLimit = false;
@@ -374,6 +419,7 @@ async function callGeminiWithDeadline(params: {
 
     const isPrimary = index === 0;
     const maxAttempts = isPrimary ? 2 : 1;
+    let allowThinking = !isLiteModel(cleanModel);
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       const remainingMs = deadlineMs - Date.now();
@@ -385,43 +431,58 @@ async function callGeminiWithDeadline(params: {
 
       const timeoutMs = Math.min(18_000, remainingMs);
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent`;
-      const controller = new AbortController();
-      const timeoutHandle = setTimeout(() => controller.abort(), timeoutMs);
+
+      const executeRequest = async (useThinking: boolean): Promise<Response> => {
+        const controller = new AbortController();
+        const timeoutHandle = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          return await fetch(endpoint, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey,
+            },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: "user",
+                  parts: [
+                    { text: prompt },
+                    {
+                      inline_data: {
+                        mime_type: mimeType,
+                        data: base64Data,
+                      },
+                    },
+                  ],
+                },
+              ],
+              generationConfig: buildGenerationConfig(useThinking),
+            }),
+          });
+        } finally {
+          clearTimeout(timeoutHandle);
+        }
+      };
 
       let response: Response;
       try {
-        response = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey,
-          },
-          signal: controller.signal,
-          body: JSON.stringify({
-            contents: [
-              {
-                role: "user",
-                parts: [
-                  { text: prompt },
-                  {
-                    inline_data: {
-                      mime_type: mimeType,
-                      data: base64Data,
-                    },
-                  },
-                ],
-              },
-            ],
-            generationConfig: {
-              temperature: 0.1,
-              maxOutputTokens: 8192,
-              responseMimeType: "application/json",
-              responseSchema: GEMINI_RESPONSE_SCHEMA,
-            },
-          }),
-        });
+        response = await executeRequest(allowThinking);
+
+        // Graceful Compatibility: jika model mengembalikan 400 saat thinkingConfig aktif, ulangi tanpa thinkingConfig.
+        if (response.status === 400 && allowThinking) {
+          const errPreview = await response.text().catch(() => "");
+          console.warn(
+            `[Gemini Vision] Model ${cleanModel} menolak thinkingConfig (HTTP 400), mengulang tanpa thinkingConfig:`,
+            errPreview.slice(0, 160),
+          );
+          allowThinking = false;
+          if (deadlineMs - Date.now() >= 4_000) {
+            response = await executeRequest(false);
+          }
+        }
       } catch (err) {
-        clearTimeout(timeoutHandle);
         const isTimeout = err instanceof Error && err.name === "AbortError";
         console.warn(
           `[Gemini Vision] Model ${cleanModel} percobaan ${attempt} gagal (${isTimeout ? "timeout" : "network_error"}).`,
@@ -432,8 +493,6 @@ async function callGeminiWithDeadline(params: {
           continue;
         }
         break;
-      } finally {
-        clearTimeout(timeoutHandle);
       }
 
       if (!response.ok) {
@@ -457,7 +516,6 @@ async function callGeminiWithDeadline(params: {
 
         if (status === 429) {
           sawRateLimit = true;
-          // Jika 429 atau 404, langsung pindah ke fallback tanpa retry.
           break;
         }
 
@@ -517,7 +575,7 @@ async function callGeminiWithDeadline(params: {
       console.info(
         `[Gemini Vision] Berhasil memakai model ${cleanModel} (percobaan ${attempt}, HTTP ${response.status}).`,
       );
-      return validated.data;
+      return { result: validated.data, modelUsed: cleanModel };
     }
   }
 
@@ -536,11 +594,115 @@ async function callGeminiWithDeadline(params: {
   );
 }
 
+export interface ExtractionAnomaliesReport {
+  suspicious: boolean;
+  needsSelfCorrection: boolean;
+  hasLoopPattern: boolean;
+  hasOffTotalMismatch: boolean;
+  reasons: string[];
+  countL: number;
+  countS: number;
+  nonEmptyCount: number;
+  distinctCount: number;
+}
+
+function hasRepeatingSubsequence(sequence: string[]): boolean {
+  if (sequence.length < 15) return false;
+  for (let len = 4; len <= 6; len += 1) {
+    for (let start = 0; start <= sequence.length - len * 3; start += 1) {
+      const pattern = sequence.slice(start, start + len).join(",");
+      let repeats = 1;
+      for (let pos = start + len; pos + len <= sequence.length; pos += len) {
+        if (sequence.slice(pos, pos + len).join(",") === pattern) {
+          repeats += 1;
+        } else {
+          break;
+        }
+      }
+      if (repeats >= 3) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+export function detectExtractionAnomalies(
+  parsed: GeminiScheduleParseResult,
+  expectedDaysCount: number,
+): ExtractionAnomaliesReport {
+  const sorted = [...parsed.entries].sort((a, b) => a.day - b.day);
+  const codes = sorted
+    .map((e) => normalizeShiftCode(e.shift))
+    .filter((c) => c !== "");
+
+  const nonEmptyCount = codes.length;
+  const countL = codes.filter((c) => c === "L").length;
+  const countS = codes.filter((c) => c === "S").length;
+  const distinctCount = new Set(codes).size;
+
+  const reasons: string[] = [];
+  const hasLoopPattern = hasRepeatingSubsequence(codes);
+  if (hasLoopPattern) {
+    reasons.push("terdeteksi pola shift berulang identik >= 3x berturut-turut");
+  }
+
+  if (parsed.matchedRowFound && nonEmptyCount >= 14 && distinctCount <= 2) {
+    reasons.push(`hanya terbaca ${distinctCount} jenis shift dari ${nonEmptyCount} hari`);
+  }
+
+  const hasOffTotalMismatch =
+    parsed.reportedOffTotal !== null && countL !== parsed.reportedOffTotal;
+  if (hasOffTotalMismatch) {
+    reasons.push(
+      `jumlah L terbaca ${countL} hari berbeda dengan Σ Libur (${parsed.reportedOffTotal})`,
+    );
+  }
+
+  if (expectedDaysCount >= 28 && nonEmptyCount < 20) {
+    reasons.push(`hanya ${nonEmptyCount} dari ${expectedDaysCount} hari terisi`);
+  }
+
+  if (countS === 0 && nonEmptyCount >= 20 && hasLoopPattern) {
+    reasons.push("shift S (Siang) nol total dengan pola simetris mencurigakan");
+  }
+
+  return {
+    suspicious: reasons.length > 0,
+    needsSelfCorrection: hasOffTotalMismatch || hasLoopPattern,
+    hasLoopPattern,
+    hasOffTotalMismatch,
+    reasons,
+    countL,
+    countS,
+    nonEmptyCount,
+    distinctCount,
+  };
+}
+
+function scoreExtractionResult(
+  parsed: GeminiScheduleParseResult,
+  expectedDaysCount: number,
+): number {
+  const report = detectExtractionAnomalies(parsed, expectedDaysCount);
+  let score = 0;
+  if (parsed.matchedRowFound) score += 50;
+  if (parsed.reportedOffTotal !== null) {
+    const diff = Math.abs(report.countL - parsed.reportedOffTotal);
+    score += diff === 0 ? 40 : -diff * 6;
+  }
+  if (report.hasLoopPattern) score -= 45;
+  score += Math.min(31, report.nonEmptyCount);
+  if (report.countS > 0) score += 10;
+  if (report.distinctCount >= 3) score += 10;
+  return score;
+}
+
 export async function parseScheduleImagesWithGemini(params: {
   images: Array<{ mimeType: string; base64Data: string }>;
   profile: ScheduleProfile;
   targetMonth?: string;
-}): Promise<GeminiScheduleParseResult[]> {
+}): Promise<{ results: GeminiScheduleParseResult[]; usedLiteFallback: boolean }> {
   const { apiKey, candidateModels } = getGeminiConfig();
   if (!apiKey) {
     throw new GeminiParseError(
@@ -553,7 +715,7 @@ export async function parseScheduleImagesWithGemini(params: {
   const deadlineMs = Date.now() + 52_000;
   const prompt = buildGeminiSchedulePrompt(params.profile, params.targetMonth);
 
-  return Promise.all(
+  const initialPasses = await Promise.all(
     params.images.map((img) =>
       callGeminiWithDeadline({
         apiKey,
@@ -565,6 +727,92 @@ export async function parseScheduleImagesWithGemini(params: {
       }),
     ),
   );
+
+  const expectedDaysCount =
+    params.targetMonth && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.targetMonth)
+      ? getDaysInYyyyMm(params.targetMonth)
+      : 30;
+
+  let usedLiteFallback = initialPasses.some((p) => isLiteModel(p.modelUsed));
+  const finalResults: GeminiScheduleParseResult[] = [];
+
+  for (let i = 0; i < initialPasses.length; i += 1) {
+    const pass1 = initialPasses[i]!;
+    const img = params.images[i]!;
+    const expectedForImage = params.images.length === 1 ? expectedDaysCount : 15;
+    const anomalies1 = detectExtractionAnomalies(pass1.result, expectedForImage);
+
+    let chosen = pass1.result;
+    let chosenModel = pass1.modelUsed;
+    let didSelfCorrect = false;
+    let finalAnomalies = anomalies1;
+
+    // Auto Self-Correction Pass (maksimal 1x jika sisa budget waktu >= 18 detik)
+    if (
+      params.images.length === 1 &&
+      anomalies1.needsSelfCorrection &&
+      deadlineMs - Date.now() >= 18_000
+    ) {
+      didSelfCorrect = true;
+      const correctionInstruction = [
+        `Pembacaan sebelumnya menghasilkan ${anomalies1.countL} hari L dengan urutan "${pass1.result.rawShiftSequence}" (${anomalies1.reasons.join("; ")}),`,
+        `padahal kolom Σ Libur di baris nomor ${pass1.result.matchedRowNumber ?? "?"} tertulis ${pass1.result.reportedOffTotal ?? "tidak terbaca"}.`,
+        `Baca ulang secara sangat cermat baris "${pass1.result.matchedRowName ?? params.profile.fullName}"`,
+        `di antara "${pass1.result.neighborRowAboveName ?? "?"}" (atas) dan "${pass1.result.neighborRowBelowName ?? "?"}" (bawah) untuk setiap tanggal 1..${expectedDaysCount}.`,
+      ].join(" ");
+
+      try {
+        const correctionModels = [
+          pass1.modelUsed,
+          ...candidateModels.filter((m) => m !== pass1.modelUsed),
+        ];
+        const pass2 = await callGeminiWithDeadline({
+          apiKey,
+          candidateModels: correctionModels,
+          mimeType: img.mimeType,
+          base64Data: img.base64Data,
+          prompt: buildGeminiSchedulePrompt(
+            params.profile,
+            params.targetMonth,
+            correctionInstruction,
+          ),
+          deadlineMs,
+        });
+
+        if (isLiteModel(pass2.modelUsed)) {
+          usedLiteFallback = true;
+        }
+
+        const score1 = scoreExtractionResult(pass1.result, expectedForImage);
+        const score2 = scoreExtractionResult(pass2.result, expectedForImage);
+        if (score2 >= score1) {
+          chosen = pass2.result;
+          chosenModel = pass2.modelUsed;
+          finalAnomalies = detectExtractionAnomalies(chosen, expectedForImage);
+        }
+      } catch (err) {
+        console.warn(
+          "[Gemini Vision] Self-correction pass gagal, menggunakan hasil percobaan pertama:",
+          err instanceof Error ? err.message : "unknown",
+        );
+      }
+    }
+
+    console.info("[Gemini Vision] Extraction summary:", {
+      imageIndex: i,
+      modelUsed: chosenModel,
+      detectedOrientation: chosen.imageOrientation,
+      matchedRowNumber: chosen.matchedRowNumber,
+      countL: finalAnomalies.countL,
+      reportedOffTotal: chosen.reportedOffTotal,
+      didSelfCorrect,
+      anomalies: finalAnomalies.reasons,
+    });
+
+    finalResults.push(chosen);
+  }
+
+  return { results: finalResults, usedLiteFallback };
 }
 
 const CONFIDENCE_RANK: Record<"high" | "medium" | "low", number> = {
@@ -577,9 +825,16 @@ export function crossValidateAndBuildDraft(params: {
   parsedResults: GeminiScheduleParseResult[];
   profile: ScheduleProfile;
   targetMonth?: string;
+  usedLiteFallback?: boolean;
 }): ScheduleDraftResult {
-  const { parsedResults, targetMonth } = params;
+  const { parsedResults, targetMonth, usedLiteFallback = false } = params;
   const warnings: string[] = [];
+
+  if (usedLiteFallback) {
+    warnings.push(
+      "Pembacaan menggunakan mode cadangan karena layanan utama sedang padat. Mohon periksa kembali tiap kotak tanggal ya.",
+    );
+  }
 
   let detectedYear: number | null = null;
   let detectedMonth: number | null = null;

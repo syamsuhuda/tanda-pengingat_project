@@ -447,14 +447,14 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
               </p>
             </div>
 
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <button
                 type="button"
                 onClick={() => void handleCopyLink()}
                 disabled={!accessUrl}
-                className="btn-primary-accent inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-bold disabled:opacity-50"
+                className="btn-primary-accent inline-flex min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold disabled:opacity-50"
               >
-                {copiedLink ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {copiedLink ? <Check className="h-4 w-4 shrink-0" /> : <Copy className="h-4 w-4 shrink-0" />}
                 <span>{copiedLink ? "Tersalin!" : "Salin Link Akses"}</span>
               </button>
 
@@ -462,9 +462,9 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                 href="/jadwal"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3.5 text-xs font-bold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3 text-xs font-bold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
               >
-                <ExternalLink className="h-4 w-4" />
+                <ExternalLink className="h-4 w-4 shrink-0" />
                 <span>Buka /jadwal</span>
               </a>
 
@@ -472,12 +472,12 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                 <button
                   type="button"
                   onClick={() => setConfirmRotate(true)}
-                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
+                  className="inline-flex min-h-[42px] items-center justify-center whitespace-nowrap rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
                 >
                   Reset Link
                 </button>
               ) : (
-                <div className="flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-xs text-[var(--warning-fg)]">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-xs text-[var(--warning-fg)] sm:col-span-3">
                   <span>Cabut link lama &amp; buat baru?</span>
                   <div className="flex items-center gap-1.5">
                     <button

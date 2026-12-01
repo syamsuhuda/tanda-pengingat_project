@@ -122,7 +122,7 @@ export async function POST(request: Request) {
       }),
     );
 
-    const parsedImages = await parseScheduleImagesWithGemini({
+    const { results: parsedImages, usedLiteFallback } = await parseScheduleImagesWithGemini({
       images,
       profile,
       targetMonth,
@@ -132,6 +132,7 @@ export async function POST(request: Request) {
       parsedResults: parsedImages,
       profile,
       targetMonth,
+      usedLiteFallback,
     });
 
     return withNoStore(
