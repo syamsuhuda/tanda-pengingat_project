@@ -341,3 +341,156 @@ export async function getServerSession(): Promise<{ authenticated: boolean; exp?
     exp: result.exp,
   };
 }
+
+export const JADWAL_SESSION_COOKIE_NAME = "jadwal_session";
+export const JADWAL_SESSION_TTL_SECONDS = 90 * 24 * 60 * 60; // 90 hari (7776000 detik)
+export const SCHEDULE_PROFILE_REDIS_KEY = "schedule:profile";
+
+export function createScheduleAccessToken(tokenVersion: number): string {
+  const env = getEnv();
+  return crypto
+    .createHmac("sha256", env.HMAC_SECRET)
+    .update(`jadwal-access:v${tokenVersion}`, "utf8")
+    .digest("hex");
+}
+
+export function verifyScheduleAccessToken(token: string, expectedTokenVersion: number): boolean {
+  const trimmed = token.trim();
+  if (!/^[a-fA-F0-9]{64}$/.test(trimmed)) {
+    return false;
+  }
+  const expected = createScheduleAccessToken(expectedTokenVersion);
+  return timingSafeStringEqual(trimmed.toLowerCase(), expected.toLowerCase());
+}
+
+interface ScheduleSessionPayload {
+  v: 1;
+  tv: number;
+  exp: number;
+}
+
+function signScheduleSessionPayload(encodedPayload: string): string {
+  const env = getEnv();
+  return crypto
+    .createHmac("sha256", env.HMAC_SECRET)
+    .update(`jadwal-session:${encodedPayload}`, "utf8")
+    .digest("base64url");
+}
+
+export function createScheduleSessionCookieValue(tokenVersion: number): string {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const payload: ScheduleSessionPayload = {
+    v: 1,
+    tv: tokenVersion,
+    exp: nowSec + JADWAL_SESSION_TTL_SECONDS,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const signature = signScheduleSessionPayload(encoded);
+  return `${encoded}.${signature}`;
+}
+
+export function verifyScheduleSessionCookieValue(
+  cookieValue: string | undefined,
+  expectedTokenVersion: number,
+): {
+  valid: boolean;
+  exp?: number;
+  tv?: number;
+} {
+  if (!cookieValue) {
+    return { valid: false };
+  }
+
+  const parts = cookieValue.split(".");
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+    return { valid: false };
+  }
+
+  const [encodedPayload, providedSignature] = parts;
+  let expectedSignature: string;
+  try {
+    expectedSignature = signScheduleSessionPayload(encodedPayload);
+  } catch {
+    return { valid: false };
+  }
+
+  if (!timingSafeStringEqual(providedSignature, expectedSignature)) {
+    return { valid: false };
+  }
+
+  try {
+    const decoded = JSON.parse(
+      Buffer.from(encodedPayload, "base64url").toString("utf8"),
+    ) as Partial<ScheduleSessionPayload>;
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (
+      decoded.v !== 1 ||
+      typeof decoded.tv !== "number" ||
+      !Number.isInteger(decoded.tv) ||
+      decoded.tv !== expectedTokenVersion ||
+      typeof decoded.exp !== "number" ||
+      decoded.exp <= nowSec
+    ) {
+      return { valid: false };
+    }
+    return { valid: true, exp: decoded.exp, tv: decoded.tv };
+  } catch {
+    return { valid: false };
+  }
+}
+
+export function getScheduleSessionCookieOptions() {
+  return {
+    name: JADWAL_SESSION_COOKIE_NAME,
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    path: "/",
+    maxAge: JADWAL_SESSION_TTL_SECONDS,
+  };
+}
+
+export async function getScheduleTokenVersion(): Promise<number> {
+  try {
+    const redis = getRedis();
+    const raw = await redis.get<unknown>(SCHEDULE_PROFILE_REDIS_KEY);
+    if (!raw) return 1;
+    const parsed = typeof raw === "string" ? (JSON.parse(raw) as { tokenVersion?: unknown }) : (raw as { tokenVersion?: unknown });
+    if (typeof parsed?.tokenVersion === "number" && Number.isInteger(parsed.tokenVersion) && parsed.tokenVersion >= 1) {
+      return parsed.tokenVersion;
+    }
+    return 1;
+  } catch {
+    return 1;
+  }
+}
+
+export async function getScheduleAccessState(): Promise<{
+  hasAccess: boolean;
+  role: "admin" | "partner" | "none";
+}> {
+  const adminSession = await getServerSession();
+  if (adminSession.authenticated) {
+    return { hasAccess: true, role: "admin" };
+  }
+
+  const cookieStore = await cookies();
+  const jadwalCookie = cookieStore.get(JADWAL_SESSION_COOKIE_NAME)?.value;
+  if (!jadwalCookie) {
+    return { hasAccess: false, role: "none" };
+  }
+
+  const tokenVersion = await getScheduleTokenVersion();
+  const verified = verifyScheduleSessionCookieValue(jadwalCookie, tokenVersion);
+  if (verified.valid) {
+    return { hasAccess: true, role: "partner" };
+  }
+
+  return { hasAccess: false, role: "none" };
+}
+
+export async function hasScheduleAccess(request?: Request): Promise<boolean> {
+  void request;
+  const state = await getScheduleAccessState();
+  return state.hasAccess;
+}

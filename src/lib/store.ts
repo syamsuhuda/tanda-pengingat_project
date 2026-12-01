@@ -934,6 +934,69 @@ export async function removeOffDay(dateWib: string): Promise<boolean> {
   return false;
 }
 
+export async function syncScheduleOffDaysToAttendance(params: {
+  prevSyncedOffDates: string[];
+  nextOffDates: string[];
+}): Promise<{ addedCount: number; removedCount: number; syncedDates: string[] }> {
+  const redis = getRedis();
+  const nextSet = new Set(params.nextOffDates.filter((d) => isValidYmdDate(d)));
+  const prevSet = new Set(params.prevSyncedOffDates.filter((d) => isValidYmdDate(d)));
+
+  const toRemove = Array.from(prevSet).filter((d) => !nextSet.has(d));
+  const nextSorted = Array.from(nextSet).sort((a, b) => a.localeCompare(b));
+
+  const rawHash = await redis.hgetall<Record<string, unknown>>(REDIS_KEYS.botOffDays);
+  const existingMap = new Map<string, OffDayEntry>();
+  if (rawHash) {
+    for (const [field, value] of Object.entries(rawHash)) {
+      const parsed = parseStoredJson<OffDayEntry>(value);
+      const entryDate = parsed?.date && isValidYmdDate(parsed.date) ? parsed.date : field;
+      if (isValidYmdDate(entryDate)) {
+        existingMap.set(entryDate, {
+          date: entryDate,
+          ...(parsed?.note?.trim() ? { note: parsed.note.trim() } : {}),
+          createdAt: typeof parsed?.createdAt === "string" ? parsed.createdAt : "",
+        });
+      }
+    }
+  }
+
+  if (toRemove.length > 0) {
+    await redis.hdel(REDIS_KEYS.botOffDays, ...toRemove);
+  }
+
+  let addedCount = 0;
+  if (nextSorted.length > 0) {
+    const createdAt = getNowWibIso();
+    const payload: Record<string, string> = {};
+    for (const date of nextSorted) {
+      const existing = existingMap.get(date);
+      if (!existing) {
+        addedCount += 1;
+      }
+      const entry: OffDayEntry = {
+        date,
+        note: existing?.note?.trim() || "Libur Dinas (L/C)",
+        createdAt: existing?.createdAt || createdAt,
+      };
+      payload[date] = JSON.stringify(entry);
+    }
+
+    await Promise.all([
+      redis.hset(REDIS_KEYS.botOffDays, payload),
+      redis.hdel(REDIS_KEYS.botActiveOverrides, ...nextSorted),
+    ]);
+  }
+
+  await touchDashboardVersion();
+
+  return {
+    addedCount,
+    removedCount: toRemove.length,
+    syncedDates: nextSorted,
+  };
+}
+
 export const DEFAULT_ATTENDANCE_SCHEDULE: AttendanceScheduleConfig = {
   morning: { enabled: true, time: "09:00" },
   afternoon: { enabled: true, time: "15:00" },

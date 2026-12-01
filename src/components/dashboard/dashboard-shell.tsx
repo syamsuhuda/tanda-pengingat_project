@@ -6,6 +6,7 @@ import {
   AlertCircle,
   BellRing,
   CalendarClock,
+  CalendarDays,
   CalendarPlus,
   CheckCircle2,
   KeyRound,
@@ -16,6 +17,7 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AttendanceTab } from "@/components/dashboard/attendance-tab";
 import { ItineraryTab } from "@/components/dashboard/itinerary-tab";
+import { JadwalDinasTab } from "@/components/dashboard/jadwal-dinas-tab";
 import { SecurityPinModal } from "@/components/dashboard/security-pin-modal";
 import {
   useLiveDashboardStatus,
@@ -25,7 +27,7 @@ import {
 import { formatWibDateShortIndonesian } from "@/lib/timezone";
 import type { ActiveRecipientConfig, FriendContact } from "@/lib/types";
 
-type ActiveTab = "attendance" | "itinerary";
+type ActiveTab = "attendance" | "schedule" | "itinerary";
 
 interface LiveToastItem {
   id: string;
@@ -260,7 +262,10 @@ export function DashboardShell() {
               id="tab-attendance"
               aria-selected={activeTab === "attendance"}
               aria-controls="panel-attendance"
-              onClick={() => setActiveTab("attendance")}
+              onClick={() => {
+                setActiveTab("attendance");
+                void triggerRefresh(true, true);
+              }}
               className={`inline-flex min-h-[38px] items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
                 activeTab === "attendance"
                   ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--border-subtle)]"
@@ -273,6 +278,27 @@ export function DashboardShell() {
                 aria-hidden="true"
               />
               <span>Kontrol Absen</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              id="tab-schedule"
+              aria-selected={activeTab === "schedule"}
+              aria-controls="panel-schedule"
+              onClick={() => setActiveTab("schedule")}
+              className={`inline-flex min-h-[38px] items-center gap-2 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
+                activeTab === "schedule"
+                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--border-subtle)]"
+                  : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+              }`}
+            >
+              <CalendarDays
+                className={`h-4 w-4 ${activeTab === "schedule" ? "text-[var(--accent)]" : ""}`}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+              <span>Jadwal Dinas</span>
             </button>
 
             <button
@@ -453,6 +479,20 @@ export function DashboardShell() {
             </div>
 
             <div
+              id="panel-schedule"
+              role="tabpanel"
+              aria-labelledby="tab-schedule"
+              hidden={activeTab !== "schedule"}
+            >
+              {activeTab === "schedule" ? (
+                <JadwalDinasTab
+                  todayWib={statusData.todayWib}
+                  onScheduleChanged={() => void triggerRefresh(true, true)}
+                />
+              ) : null}
+            </div>
+
+            <div
               id="panel-itinerary"
               role="tabpanel"
               aria-labelledby="tab-itinerary"
@@ -477,7 +517,7 @@ export function DashboardShell() {
       <nav
         aria-label="Navigasi ponsel"
         role="tablist"
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-2 border-t border-[var(--border-subtle)] bg-[var(--surface)] shadow-2xl sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-[var(--border-subtle)] bg-[var(--surface)] shadow-2xl sm:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
         <button
@@ -485,15 +525,34 @@ export function DashboardShell() {
           role="tab"
           aria-selected={activeTab === "attendance"}
           aria-controls="panel-attendance"
-          onClick={() => setActiveTab("attendance")}
-          className={`flex min-h-[60px] flex-col items-center justify-center gap-1 border-t-2 px-2 text-xs font-semibold transition-colors ${
+          onClick={() => {
+            setActiveTab("attendance");
+            void triggerRefresh(true, true);
+          }}
+          className={`flex min-h-[60px] flex-col items-center justify-center gap-1 border-t-2 px-1 text-[11px] font-semibold transition-colors ${
             activeTab === "attendance"
               ? "border-[var(--accent)] text-[var(--accent)]"
               : "border-transparent text-[var(--ink-muted)]"
           }`}
         >
           <BellRing className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
-          <span>Kontrol Absen</span>
+          <span>Absen</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "schedule"}
+          aria-controls="panel-schedule"
+          onClick={() => setActiveTab("schedule")}
+          className={`flex min-h-[60px] flex-col items-center justify-center gap-1 border-t-2 px-1 text-[11px] font-semibold transition-colors ${
+            activeTab === "schedule"
+              ? "border-[var(--accent)] text-[var(--accent)]"
+              : "border-transparent text-[var(--ink-muted)]"
+          }`}
+        >
+          <CalendarDays className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+          <span>Jadwal Dinas</span>
         </button>
 
         <button
@@ -502,7 +561,7 @@ export function DashboardShell() {
           aria-selected={activeTab === "itinerary"}
           aria-controls="panel-itinerary"
           onClick={() => setActiveTab("itinerary")}
-          className={`flex min-h-[60px] flex-col items-center justify-center gap-1 border-t-2 px-2 text-xs font-semibold transition-colors ${
+          className={`flex min-h-[60px] flex-col items-center justify-center gap-1 border-t-2 px-1 text-[11px] font-semibold transition-colors ${
             activeTab === "itinerary"
               ? "border-[var(--accent)] text-[var(--accent)]"
               : "border-transparent text-[var(--ink-muted)]"

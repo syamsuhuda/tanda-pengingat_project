@@ -40,6 +40,17 @@ const envSchema = z.object({
     .url("APP_URL harus berupa URL valid")
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  GEMINI_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  GEMINI_MODEL: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .default("gemini-2.5-flash"),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
@@ -80,6 +91,8 @@ export function getEnv(): ServerEnv {
     CRON_SECRET: process.env.CRON_SECRET,
     HMAC_SECRET: process.env.HMAC_SECRET,
     APP_URL: process.env.APP_URL,
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    GEMINI_MODEL: process.env.GEMINI_MODEL || "gemini-2.5-flash",
   });
 
   if (!parsed.success) {
@@ -117,4 +130,13 @@ export function getAppBaseUrl(requestOrigin?: string): string {
   }
 
   return "http://localhost:3000";
+}
+
+export function getGeminiConfig(): { apiKey: string | null; model: string } {
+  if (typeof window !== "undefined") {
+    throw new Error("Konfigurasi Gemini tidak boleh diakses dari sisi client.");
+  }
+  const apiKey = process.env.GEMINI_API_KEY?.trim() || null;
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  return { apiKey, model };
 }

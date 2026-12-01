@@ -4,8 +4,10 @@ import {
   addMinutesToHmTime,
   formatUtcDateForIcs,
   resolveWibSessionUtcRange,
+  shiftYmdDate,
   WIB_TIMEZONE,
 } from "./timezone";
+import type { ScheduleDayEntry, ShiftTimesMap } from "./schedule-schema";
 import type { RecipientAddress } from "./types";
 
 export function buildAttendanceCalendarSlot(
@@ -217,6 +219,103 @@ export function generateIcsCalendar(events: IcsEventInput[]): string {
 
   rawLines.push("END:VCALENDAR");
 
+  const foldedLines = rawLines.map((line) => foldIcsLine(line));
+  return `${foldedLines.join("\r\n")}\r\n`;
+}
+
+export function generateDutyScheduleIcs(params: {
+  month: string;
+  days: ScheduleDayEntry[];
+  shiftTimes: ShiftTimesMap;
+  unitName?: string;
+  ownerName?: string;
+  includeOff?: boolean;
+}): string {
+  const { month, days, shiftTimes, unitName, ownerName, includeOff = false } = params;
+  const dtStampUtc = formatUtcDateForIcs(new Date());
+
+  const rawLines: string[] = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Pengingat Jadwal//Duty Schedule//ID",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:${escapeIcsText(`Jadwal Dinas ${month}`)}`,
+    `X-WR-TIMEZONE:${WIB_TIMEZONE}`,
+  ];
+
+  for (const day of days) {
+    if (!day.shift) continue;
+
+    if (day.shift === "L" || day.shift === "C") {
+      if (!includeOff) continue;
+
+      const label = day.shift === "L" ? "Libur Dinas (L)" : "Cuti Dinas (C)";
+      const startDateCompact = day.dateWib.replace(/-/g, "");
+      const nextDateCompact = shiftYmdDate(day.dateWib, 1).replace(/-/g, "");
+      const uid = buildDeterministicUid(`duty-schedule:${day.dateWib}:${day.shift}`);
+
+      rawLines.push("BEGIN:VEVENT");
+      rawLines.push(`UID:${uid}`);
+      rawLines.push(`DTSTAMP:${dtStampUtc}`);
+      rawLines.push(`DTSTART;VALUE=DATE:${startDateCompact}`);
+      rawLines.push(`DTEND;VALUE=DATE:${nextDateCompact}`);
+      rawLines.push(`SUMMARY:${escapeIcsText(label)}`);
+      if (ownerName?.trim()) {
+        rawLines.push(`DESCRIPTION:${escapeIcsText(`Jadwal ${ownerName.trim()}`)}`);
+      }
+      rawLines.push("STATUS:CONFIRMED");
+      rawLines.push("TRANSP:TRANSPARENT");
+      rawLines.push("END:VEVENT");
+      continue;
+    }
+
+    const timeConfig = shiftTimes[day.shift];
+    if (!timeConfig) continue;
+
+    // resolveWibSessionUtcRange otomatis menambah +1 hari WIB jika end <= start (shift malam lintas hari).
+    const range = resolveWibSessionUtcRange(day.dateWib, timeConfig.start, timeConfig.end);
+    const baseSummary = `Dinas ${timeConfig.label} (${day.shift})`;
+    const summary = day.extraRole?.trim()
+      ? `${baseSummary} · ${day.extraRole.trim()}`
+      : baseSummary;
+    const uid = buildDeterministicUid(`duty-schedule:${day.dateWib}:${day.shift}`);
+
+    const descParts: string[] = [`Shift: ${timeConfig.label} (${timeConfig.start}–${timeConfig.end} WIB)`];
+    if (range.crossesMidnight) {
+      descParts.push(`Selesai keesokan hari (${range.endDateWib} ${timeConfig.end} WIB)`);
+    }
+    if (day.extraRole?.trim()) {
+      descParts.push(`Tugas tambahan: ${day.extraRole.trim()}`);
+    }
+    if (ownerName?.trim()) {
+      descParts.push(`Nama: ${ownerName.trim()}`);
+    }
+    if (day.note?.trim()) {
+      descParts.push(`Catatan: ${day.note.trim()}`);
+    }
+
+    rawLines.push("BEGIN:VEVENT");
+    rawLines.push(`UID:${uid}`);
+    rawLines.push(`DTSTAMP:${dtStampUtc}`);
+    rawLines.push(`DTSTART:${range.dtStartUtc}`);
+    rawLines.push(`DTEND:${range.dtEndUtc}`);
+    rawLines.push(`SUMMARY:${escapeIcsText(summary)}`);
+    rawLines.push(`DESCRIPTION:${escapeIcsText(descParts.join("\n"))}`);
+    if (unitName?.trim()) {
+      rawLines.push(`LOCATION:${escapeIcsText(unitName.trim())}`);
+    }
+    rawLines.push("STATUS:CONFIRMED");
+    rawLines.push("TRANSP:OPAQUE");
+    rawLines.push("BEGIN:VALARM");
+    rawLines.push("ACTION:DISPLAY");
+    rawLines.push("TRIGGER:-PT60M");
+    rawLines.push(`DESCRIPTION:${escapeIcsText(`Pengingat: ${summary}`)}`);
+    rawLines.push("END:VALARM");
+    rawLines.push("END:VEVENT");
+  }
+
+  rawLines.push("END:VCALENDAR");
   const foldedLines = rawLines.map((line) => foldIcsLine(line));
   return `${foldedLines.join("\r\n")}\r\n`;
 }
