@@ -380,13 +380,13 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
               </div>
 
               <div className="sm:col-span-2">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-                  <div className="sm:col-span-3">
+                <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
+                  <div>
                     <label
                       htmlFor="schedule-row-number"
-                      className="mb-1 block text-xs font-semibold text-[var(--ink)]"
+                      className="mb-1.5 block whitespace-nowrap text-xs font-semibold text-[var(--ink)]"
                     >
-                      No. Urut di Tabel (opsional)
+                      No. Urut (opsional)
                     </label>
                     <input
                       id="schedule-row-number"
@@ -397,14 +397,14 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                       value={rowNumberText}
                       onChange={(e) => setRowNumberText(e.target.value)}
                       placeholder="Mis. 8"
-                      className="font-mono-num min-h-[42px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm text-[var(--ink)]"
+                      className="font-mono-num h-[42px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm text-[var(--ink)]"
                     />
                   </div>
 
-                  <div className="sm:col-span-4">
+                  <div>
                     <label
                       htmlFor="schedule-nip"
-                      className="mb-1 block text-xs font-semibold text-[var(--ink)]"
+                      className="mb-1.5 block whitespace-nowrap text-xs font-semibold text-[var(--ink)]"
                     >
                       NIP (opsional)
                     </label>
@@ -413,15 +413,15 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                       type="text"
                       value={nip}
                       onChange={(e) => setNip(e.target.value)}
-                      placeholder="Nomor identitas pegawai"
-                      className="font-mono-num min-h-[42px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm text-[var(--ink)]"
+                      placeholder="Nomor identitas"
+                      className="font-mono-num h-[42px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm text-[var(--ink)]"
                     />
                   </div>
 
-                  <div className="sm:col-span-5">
+                  <div>
                     <label
                       htmlFor="schedule-unit"
-                      className="mb-1 block text-xs font-semibold text-[var(--ink)]"
+                      className="mb-1.5 block whitespace-nowrap text-xs font-semibold text-[var(--ink)]"
                     >
                       Unit / Ruangan (opsional)
                     </label>
@@ -431,7 +431,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                       value={unitName}
                       onChange={(e) => setUnitName(e.target.value)}
                       placeholder="Nama ruangan / unit"
-                      className="min-h-[42px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm text-[var(--ink)]"
+                      className="h-[42px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm text-[var(--ink)]"
                     />
                   </div>
                 </div>
