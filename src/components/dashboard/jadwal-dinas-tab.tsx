@@ -79,6 +79,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
 
   const [fullName, setFullName] = useState("");
   const [aliasesText, setAliasesText] = useState("");
+  const [rowNumberText, setRowNumberText] = useState("");
   const [nip, setNip] = useState("");
   const [unitName, setUnitName] = useState("");
   const [shiftTimes, setShiftTimes] = useState<ShiftTimesMap>(DEFAULT_SHIFT_TIMES);
@@ -152,6 +153,9 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
         const p = profileBody.data.profile;
         setFullName(p.fullName);
         setAliasesText(p.aliases.join(", "));
+        setRowNumberText(
+          p.rowNumber !== null && p.rowNumber !== undefined ? String(p.rowNumber) : "",
+        );
         setNip(p.nip);
         setUnitName(p.unitName);
         setShiftTimes(p.shiftTimes);
@@ -194,6 +198,20 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
       return;
     }
 
+    let parsedRowNumber: number | null = null;
+    const trimmedRow = rowNumberText.trim();
+    if (trimmedRow) {
+      const num = Number(trimmedRow);
+      if (!Number.isInteger(num) || num < 1 || num > 99) {
+        setFeedback({
+          kind: "err",
+          text: "No. Urut di tabel harus berupa angka bulat antara 1 sampai 99.",
+        });
+        return;
+      }
+      parsedRowNumber = num;
+    }
+
     if (rotateToken) {
       setRotatingToken(true);
     } else {
@@ -202,10 +220,17 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
     setFeedback(null);
 
     try {
-      const aliases = aliasesText
-        .split(",")
-        .map((s) => s.trim())
-        .filter((s) => s.length > 0);
+      const seenLower = new Set<string>();
+      const aliases: string[] = [];
+      for (const part of aliasesText.split(",")) {
+        const cleaned = part.trim();
+        if (!cleaned) continue;
+        const lower = cleaned.toLowerCase();
+        if (!seenLower.has(lower)) {
+          seenLower.add(lower);
+          aliases.push(cleaned);
+        }
+      }
 
       const response = await fetch("/api/schedule/profile", {
         method: "PUT",
@@ -213,6 +238,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
         body: JSON.stringify({
           fullName: fullName.trim(),
           aliases,
+          rowNumber: parsedRowNumber,
           nip: nip.trim(),
           unitName: unitName.trim(),
           shiftTimes,
@@ -353,38 +379,65 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="schedule-nip"
-                  className="mb-1 block text-xs font-semibold text-[var(--ink)]"
-                >
-                  NIP (opsional)
-                </label>
-                <input
-                  id="schedule-nip"
-                  type="text"
-                  value={nip}
-                  onChange={(e) => setNip(e.target.value)}
-                  placeholder="Nomor identitas pegawai"
-                  className="font-mono-num min-h-[42px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm text-[var(--ink)]"
-                />
-              </div>
+              <div className="sm:col-span-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                  <div className="sm:col-span-3">
+                    <label
+                      htmlFor="schedule-row-number"
+                      className="mb-1 block text-xs font-semibold text-[var(--ink)]"
+                    >
+                      No. Urut di Tabel (opsional)
+                    </label>
+                    <input
+                      id="schedule-row-number"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={99}
+                      value={rowNumberText}
+                      onChange={(e) => setRowNumberText(e.target.value)}
+                      placeholder="Mis. 8"
+                      className="font-mono-num min-h-[42px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm text-[var(--ink)]"
+                    />
+                  </div>
 
-              <div>
-                <label
-                  htmlFor="schedule-unit"
-                  className="mb-1 block text-xs font-semibold text-[var(--ink)]"
-                >
-                  Unit / Ruangan (opsional)
-                </label>
-                <input
-                  id="schedule-unit"
-                  type="text"
-                  value={unitName}
-                  onChange={(e) => setUnitName(e.target.value)}
-                  placeholder="Nama ruangan / unit"
-                  className="min-h-[42px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm text-[var(--ink)]"
-                />
+                  <div className="sm:col-span-4">
+                    <label
+                      htmlFor="schedule-nip"
+                      className="mb-1 block text-xs font-semibold text-[var(--ink)]"
+                    >
+                      NIP (opsional)
+                    </label>
+                    <input
+                      id="schedule-nip"
+                      type="text"
+                      value={nip}
+                      onChange={(e) => setNip(e.target.value)}
+                      placeholder="Nomor identitas pegawai"
+                      className="font-mono-num min-h-[42px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm text-[var(--ink)]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-5">
+                    <label
+                      htmlFor="schedule-unit"
+                      className="mb-1 block text-xs font-semibold text-[var(--ink)]"
+                    >
+                      Unit / Ruangan (opsional)
+                    </label>
+                    <input
+                      id="schedule-unit"
+                      type="text"
+                      value={unitName}
+                      onChange={(e) => setUnitName(e.target.value)}
+                      placeholder="Nama ruangan / unit"
+                      className="min-h-[42px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-sm text-[var(--ink)]"
+                    />
+                  </div>
+                </div>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+                  Jika No. Urut diisi (sesuai kolom NO di kertas), sistem akan langsung membidik baris tersebut dan tetap mencocokkannya dengan Nama Lengkap / Variasi Nama.
+                </p>
               </div>
             </div>
 

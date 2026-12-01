@@ -1,6 +1,12 @@
 import * as XLSX from "xlsx";
 import { getGeminiConfig } from "./env";
 import {
+  extractRowNumberDigits,
+  findBestRosterMatch,
+  getCoreNameVariations,
+  scoreNameMatch,
+} from "./schedule-matcher";
+import {
   GeminiScheduleParseSchema,
   normalizeShiftCode,
   type ExtraRoleColor,
@@ -54,50 +60,6 @@ function parseDayAbbrToDow(raw: string | null | undefined): number | null {
   return DAY_ABBR_TO_DOW[cleaned] ?? null;
 }
 
-function normalizePersonText(raw: string): string {
-  return raw
-    .toLowerCase()
-    .replace(/\b(ns|s\.?kep|a\.?md\.?kep|amd\.?kep|s\.?tr\.?kep|m\.?kep|dr|hj|h)\b\.?/gi, " ")
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function normalizeNipDigits(raw: string): string {
-  return raw.replace(/[^0-9]/g, "");
-}
-
-function matchesTargetProfileRow(
-  rowCells: string[],
-  profile: ScheduleProfile,
-): { matched: boolean; matchedName: string | null; matchedNip: string | null } {
-  const targetNip = normalizeNipDigits(profile.nip);
-  const candidateNames = [profile.fullName, ...profile.aliases]
-    .map(normalizePersonText)
-    .filter((n) => n.length >= 2);
-
-  if (targetNip.length >= 6) {
-    for (const cell of rowCells) {
-      const cellDigits = normalizeNipDigits(cell);
-      if (cellDigits.length >= 6 && (cellDigits === targetNip || cellDigits.includes(targetNip) || targetNip.includes(cellDigits))) {
-        return { matched: true, matchedName: rowCells[1] || profile.fullName, matchedNip: cell };
-      }
-    }
-  }
-
-  for (const cell of rowCells) {
-    const normCell = normalizePersonText(cell);
-    if (normCell.length < 2) continue;
-    for (const target of candidateNames) {
-      if (normCell === target || normCell.includes(target) || target.includes(normCell)) {
-        return { matched: true, matchedName: cell, matchedNip: null };
-      }
-    }
-  }
-
-  return { matched: false, matchedName: null, matchedNip: null };
-}
-
 export function parseExcelScheduleBuffer(
   buffer: Buffer,
   profile: ScheduleProfile,
@@ -118,6 +80,9 @@ export function parseExcelScheduleBuffer(
   let headerRowIdx = -1;
   const dayColMap = new Map<number, number>();
   let offTotalColIdx = -1;
+  let noColIdx = -1;
+  let nameColIdx = -1;
+  let nipColIdx = -1;
 
   for (let r = 0; r < Math.min(rows.length, 30); r += 1) {
     const row = rows[r] ?? [];
@@ -138,7 +103,10 @@ export function parseExcelScheduleBuffer(
       }
       for (let c = 0; c < row.length; c += 1) {
         const val = String(row[c] ?? "").trim().toLowerCase();
-        if (val.includes("libur") || val === "total l") {
+        if (val === "no" || val === "no.") noColIdx = c;
+        else if (val.includes("nama")) nameColIdx = c;
+        else if (val.includes("nip")) nipColIdx = c;
+        else if (val.includes("libur") || val === "total l") {
           offTotalColIdx = c;
         }
       }
@@ -152,7 +120,6 @@ export function parseExcelScheduleBuffer(
     );
   }
 
-  // Cek baris di bawah header untuk singkatan hari (MG, SN, SL, ...)
   let firstDayOfMonthHeader: string | null = null;
   const day1Col = dayColMap.get(1);
   if (day1Col !== undefined && headerRowIdx + 1 < rows.length) {
@@ -163,29 +130,65 @@ export function parseExcelScheduleBuffer(
     }
   }
 
-  // Cari baris target berdasarkan profil
-  let targetRowIdx = -1;
-  let matchedRowName: string | null = null;
-  let matchedRowNip: string | null = null;
+  const firstDayCol = Math.min(...Array.from(dayColMap.values()));
 
+  interface ExcelRowCandidate {
+    rowIdx: number;
+    rowNumber: string | null;
+    name: string;
+    nip: string | null;
+    score: number;
+  }
+
+  const candidates: ExcelRowCandidate[] = [];
   for (let r = headerRowIdx + 1; r < rows.length; r += 1) {
-    const row = (rows[r] ?? []).map((cell) => String(cell ?? "").trim());
-    const match = matchesTargetProfileRow(row, profile);
+    const rawRow = rows[r] ?? [];
+    const leftCells = rawRow.slice(0, firstDayCol).map((cell) => String(cell ?? "").trim());
+    const rowNoStr =
+      noColIdx !== -1 && noColIdx < leftCells.length
+        ? leftCells[noColIdx] || null
+        : leftCells.find((c) => /^\d{1,2}\.?$/.test(c)) ?? null;
+    const rowNipStr =
+      nipColIdx !== -1 && nipColIdx < leftCells.length ? leftCells[nipColIdx] || null : null;
+
+    let candidateName =
+      nameColIdx !== -1 && nameColIdx < leftCells.length ? leftCells[nameColIdx] || "" : "";
+
+    if (!candidateName) {
+      // Pilih sel teks terpanjang yang bukan angka murni
+      candidateName =
+        leftCells.find((c) => c.length >= 3 && !/^\d+$/.test(c.replace(/[\s.-]/g, ""))) ?? "";
+    }
+
+    const match = scoreNameMatch(candidateName, profile, rowNipStr);
     if (match.matched) {
-      targetRowIdx = r;
-      matchedRowName = match.matchedName;
-      matchedRowNip = match.matchedNip;
-      break;
+      candidates.push({
+        rowIdx: r,
+        rowNumber: rowNoStr,
+        name: candidateName,
+        nip: rowNipStr,
+        score: match.score,
+      });
     }
   }
 
-  if (targetRowIdx === -1) {
+  let chosen: ExcelRowCandidate | null = null;
+  if (profile.rowNumber !== null && profile.rowNumber !== undefined) {
+    chosen =
+      candidates.find((c) => extractRowNumberDigits(c.rowNumber) === profile.rowNumber) ?? null;
+  }
+  if (!chosen && candidates.length > 0) {
+    candidates.sort((a, b) => b.score - a.score);
+    chosen = candidates[0] ?? null;
+  }
+
+  if (!chosen) {
     throw new Error(
-      `Baris atas nama "${profile.fullName || "(belum diatur)"}" tidak ditemukan di file Excel. Cek Nama Lengkap atau NIP pada Profil Jadwal Dinas.`,
+      `Nama '${profile.fullName || "(belum diatur)"}'${profile.rowNumber ? ` (No. Urut ${profile.rowNumber})` : ""} tidak ditemukan di file Excel. Pastikan ejaan Nama Lengkap atau Variasi Nama di Profil sudah sesuai.`,
     );
   }
 
-  const targetRow = rows[targetRowIdx] ?? [];
+  const targetRow = rows[chosen.rowIdx] ?? [];
   const entries: GeminiScheduleParseResult["entries"] = [];
 
   for (const [dayNum, colIdx] of Array.from(dayColMap.entries()).sort((a, b) => a[0] - b[0])) {
@@ -230,9 +233,10 @@ export function parseExcelScheduleBuffer(
     imageOrientation: "upright",
     detectedMonth,
     detectedYear,
-    matchedRowNumber: null,
-    matchedRowName,
-    matchedRowNip,
+    detectedRoster: [],
+    matchedRowNumber: chosen.rowNumber,
+    matchedRowName: chosen.name,
+    matchedRowNip: chosen.nip,
     matchedRowFound: true,
     neighborRowAboveName: null,
     neighborRowBelowName: null,
@@ -253,6 +257,18 @@ const GEMINI_RESPONSE_SCHEMA = {
     },
     detectedMonth: { type: "INTEGER", nullable: true },
     detectedYear: { type: "INTEGER", nullable: true },
+    detectedRoster: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          rowNumber: { type: "STRING" },
+          name: { type: "STRING" },
+          nip: { type: "STRING", nullable: true },
+        },
+        required: ["rowNumber", "name", "nip"],
+      },
+    },
     matchedRowNumber: { type: "STRING", nullable: true },
     matchedRowName: { type: "STRING", nullable: true },
     matchedRowNip: { type: "STRING", nullable: true },
@@ -308,6 +324,7 @@ const GEMINI_RESPONSE_SCHEMA = {
     "imageOrientation",
     "detectedMonth",
     "detectedYear",
+    "detectedRoster",
     "matchedRowNumber",
     "matchedRowName",
     "matchedRowNip",
@@ -327,41 +344,41 @@ function buildGeminiSchedulePrompt(
   targetMonth?: string,
   correctionInstruction?: string,
 ): string {
+  const variations = getCoreNameVariations(profile);
   const aliasesText =
-    profile.aliases.length > 0 ? profile.aliases.join(", ") : "(tidak ada alias tambahan)";
+    variations.length > 0 ? variations.join(" | ") : "(tidak ada alias tambahan)";
+  const targetRowStr =
+    profile.rowNumber !== null && profile.rowNumber !== undefined
+      ? String(profile.rowNumber)
+      : "Tidak dikunci";
   const monthHint = targetMonth ? `Petunjuk bulan yang sedang dibuka user: ${targetMonth}.` : "";
 
   return [
-    "Kamu adalah AI Vision Specialist pembaca tabel Jadwal Dinas Rumah Sakit di Indonesia dengan akurasi sangat tinggi.",
-    "Gambar dapat berupa foto kertas jadwal cetak (yang mungkin melengkung atau memiliki coretan pulpen revisi), screenshot/foto miring layar laptop (WPS Office / Excel), atau foto yang masih terputar 90 derajat.",
+    "Kamu adalah AI Vision Specialist pembaca tabel Jadwal Dinas Rumah Sakit di Indonesia dengan akurasi sangat tinggi (Document AI).",
+    "Gambar dapat berupa foto kertas jadwal cetak (mungkin melengkung atau ada coretan pulpen revisi), screenshot/foto miring layar laptop (WPS Office / Excel), atau foto yang terputar 90 derajat.",
     "",
     "ORIENTASI GAMBAR:",
     "- Pertama, tentukan imageOrientation ('upright', 'rotated_90_cw', 'rotated_90_ccw', atau 'rotated_180').",
     "- Jika gambar tampak terputar 90 derajat, tetap baca searah aliran tabel: NO -> NAMA LENGKAP -> NIP -> TANGGAL 1..31 -> Σ Libur.",
     "",
-    "STRUKTUR TABEL JADWAL RS:",
-    "- Kolom kiri: NO, NAMA LENGKAP, NIP (catatan: kolom NIP bisa saja kosong pada beberapa perawat, jadi JANGAN pernah gagal hanya karena NIP kosong).",
-    "- Kolom tengah: TANGGAL (angka 1 sampai 30 atau 31) dan baris HARI di bawahnya (MG, SN, SL, RB, KM, JM, SB).",
-    "- Kolom kanan: Σ Libur (total hari libur 'L' pada baris tersebut).",
-    "- Baris perawat biasanya dipisahkan oleh beberapa baris kosong antar tim, dan di bawah tabel ada ringkasan JUMLAH SHIFT serta kotak KETERANGAN warna sel.",
-    "",
-    "IDENTITAS BARIS TARGET YANG HARUS DIKUNCI:",
-    `- Nama Lengkap Target: "${profile.fullName || "(belum diisi)"}"`,
-    `- Variasi/Singkatan Nama: ${aliasesText}`,
-    `- NIP Target: "${profile.nip || "(tidak diisi)"}"`,
+    "IDENTITAS TARGET (DUAL-ANCHOR):",
+    `- TARGET_FULL_NAME: "${profile.fullName || "(belum diisi)"}"`,
+    `- TARGET_ALIASES: ${aliasesText}`,
+    `- TARGET_ROW_NUMBER: ${targetRowStr}`,
+    `- TARGET_NIP: "${profile.nip || "Tidak diisi / bisa kosong di kertas"}"`,
     `- Unit/Ruangan: "${profile.unitName || "(opsional)"}"`,
     monthHint,
     "",
-    "PROSEDUR PEMBACAAN 4 LANGKAH WAJIB:",
-    "1) PENGUNCIAN BARIS: Cocokkan NAMA LENGKAP / variasi nama secara case-insensitive dan toleran terhadap gelar/tanda baca (Ns., S.Kep, Amd.Kep, koma, titik). Catat nomor urut baris (matchedRowNumber), nama 1 baris di ATAS target (neighborRowAboveName), dan nama 1 baris di BAWAH target (neighborRowBelowName) untuk mengunci garis horizontal baris tersebut agar mata tidak melompat ke baris tetangga. Jika tidak ditemukan, set matchedRowFound: false.",
-    "2) BACA TOTAL LIBUR: Baca angka di kolom paling kanan Σ Libur pada baris yang sama dan isi ke reportedOffTotal.",
-    "3) TELUSURI SEL DEMI SEL: Telusuri baris target satu kolom demi satu kolom dari tanggal 1 sampai tanggal terakhir (30 atau 31, atau rentang yang tampak pada foto close-up), cocokkan setiap kotak dengan nomor tanggal di baris header TANGGAL tepat di atasnya. Tulis urutan mentahnya ke rawShiftSequence dipisah koma (contoh: 'S,P,P,S,M,M,L,...') sebelum mengisi entries. Perhatikan SEMUA kode shift valid: P, S, M, L, C, T, MN, atau '' jika kosong. JANGAN mengabaikan huruf S dan JANGAN mengarang pola berulang!",
-    "4) CEK SILANG MANDIRI: Hitung berapa kali huruf 'L' muncul dalam transkripsimu, lalu bandingkan dengan reportedOffTotal. Jika berbeda, periksa ulang sel demi sel sebelum mengeluarkan JSON akhir.",
-    "",
-    "ATURAN CORETAN & WARNA SEL:",
-    "- Jika ada huruf yang dicoret pulpen lalu ditulis revisi di samping/atasnya, baca nilai revisi terbaru dan set hasHandwrittenRevision: true serta confidence: 'low'.",
-    "- Abaikan warna latar kolom NIP. Fokus hanya pada warna latar sel di dalam kolom tanggal 1-31: jika sel berwarna khusus (misal pink/magenta = 'PJ Shift', biru/cyan/toska = 'Tim Code Blue' atau 'Oncall', sesuai kotak KETERANGAN di foto), isi extraRole dan extraRoleColor. Sel putih/polos -> extraRole: null, extraRoleColor: 'none'.",
-    "- Catat singkatan hari pada tanggal 1 di firstDayOfMonthHeader dan headerDayAbbr per tanggal bila terbaca.",
+    "PROTOKOL 5 LANGKAH WAJIB:",
+    "1) TRANSKRIPSI ROSTER KIRI (detectedRoster): Baca seluruh daftar baris perawat pada sisi kiri tabel (NO, NAMA LENGKAP, NIP) dari baris pertama sampai terakhir secara jujur sesuai foto.",
+    "2) KUNCI BARIS DUAL-ANCHOR (No. Urut + Verifikasi Nama):",
+    `   - ${profile.rowNumber ? `Karena TARGET_ROW_NUMBER = ${profile.rowNumber}, periksa PERTAMA KALI baris dengan kolom NO = ${profile.rowNumber}. Baca nama yang tercetak di sebelahnya. Jika cocok dengan TARGET_FULL_NAME / TARGET_ALIASES (abaikan huruf besar/kecil, tanda baca, dan gelar seperti Ns., S.Kep, A.Md.Kep, STr.Kep), KUNCI baris tersebut!` : "Karena TARGET_ROW_NUMBER tidak dikunci, cari di seluruh detectedRoster baris yang paling cocok secara ketat dengan TARGET_FULL_NAME, TARGET_ALIASES, atau TARGET_NIP."}`,
+    `   - ${profile.rowNumber ? `Jika nama di baris NO = ${profile.rowNumber} ternyata milik orang lain (urutan bergeser), JANGAN mengambil jadwal orang lain! Cari di seluruh detectedRoster baris mana yang namanya benar-benar cocok dengan TARGET_FULL_NAME / TARGET_ALIASES.` : ""}`,
+    "   - LARANGAN KERAS HALUSINASI: Jika tidak ada baris di detectedRoster yang namanya benar-benar cocok dengan target, WAJIB set matchedRowFound: false, matchedRowNumber: null, matchedRowName: null, dan entries: []. DILARANG mengarang baris atau menebak baris perawat lain!",
+    "   - matchedRowName WAJIB disalin PERSIS seperti yang tercetak di foto (JANGAN copy-paste dari prompt).",
+    "3) KUNCI GARIS HORIZONTAL DENGAN BARIS TETANGGA: Catat neighborRowAboveName (1 baris di atas target) dan neighborRowBelowName (1 baris di bawah target) agar mata tetap di 1 jalur horizontal dari tanggal 1 sampai terakhir (perhatikan celah baris kosong antar tim).",
+    "4) BACA Σ LIBUR & TELUSURI 31 KOLOM SEL DEMI SEL: Baca angka paling kanan Σ Libur ke reportedOffTotal, lalu salin setiap sel tanggal 1..30/31 ke rawShiftSequence (dipisah koma) dan entries. Perhatikan SEMUA kode shift valid: P, S, M, L, C, T, MN, atau '' jika kosong. JANGAN mengabaikan huruf S dan JANGAN mengarang pola berulang! Bedakan warna latar kolom NIP (abaikan) dengan warna latar sel tanggal (pink/magenta = PJ Shift, biru/cyan/toska = Tim Code Blue / Oncall sesuai legenda).",
+    "5) CEK SILANG MANDIRI: Cocokkan jumlah 'L' pada transkripsimu dengan reportedOffTotal, dan pastikan matchedRowName adalah teks asli dari foto.",
     correctionInstruction ? `\nINSTRUKSI KOREKSI KHUSUS:\n${correctionInstruction}` : "",
   ]
     .filter(Boolean)
@@ -746,10 +763,65 @@ export async function parseScheduleImagesWithGemini(params: {
     let chosenModel = pass1.modelUsed;
     let didSelfCorrect = false;
     let finalAnomalies = anomalies1;
+    let nameCheck = scoreNameMatch(chosen.matchedRowName, params.profile, chosen.matchedRowNip);
 
-    // Auto Self-Correction Pass (maksimal 1x jika sisa budget waktu >= 18 detik)
+    // Kasus A: AI salah pilih baris (atau tidak ketemu), tapi target sebenarnya ada di detectedRoster -> Targeted Self-Correction
+    if ((!chosen.matchedRowFound || !nameCheck.matched) && chosen.detectedRoster.length > 0) {
+      const rosterMatch = findBestRosterMatch(chosen.detectedRoster, params.profile);
+      if (rosterMatch && deadlineMs - Date.now() >= 16_000) {
+        didSelfCorrect = true;
+        const targetedInstruction = [
+          `Pada pembacaan sebelumnya kamu salah memilih baris "${chosen.matchedRowName ?? "(tidak terbaca)"}".`,
+          `Berdasarkan daftar baris yang terbaca di foto, target sebenarnya ada di baris NO ${rosterMatch.entry.rowNumber} bernama "${rosterMatch.entry.name}".`,
+          `Baca ulang HANYA baris NO ${rosterMatch.entry.rowNumber} dari tanggal 1 sampai tanggal terakhir.`,
+        ].join(" ");
+
+        try {
+          const correctionModels = [
+            pass1.modelUsed,
+            ...candidateModels.filter((m) => m !== pass1.modelUsed),
+          ];
+          const passTargeted = await callGeminiWithDeadline({
+            apiKey,
+            candidateModels: correctionModels,
+            mimeType: img.mimeType,
+            base64Data: img.base64Data,
+            prompt: buildGeminiSchedulePrompt(
+              params.profile,
+              params.targetMonth,
+              targetedInstruction,
+            ),
+            deadlineMs,
+          });
+          if (isLiteModel(passTargeted.modelUsed)) {
+            usedLiteFallback = true;
+          }
+          const targetedCheck = scoreNameMatch(
+            passTargeted.result.matchedRowName,
+            params.profile,
+            passTargeted.result.matchedRowNip,
+          );
+          if (passTargeted.result.matchedRowFound && targetedCheck.matched) {
+            chosen = passTargeted.result;
+            chosenModel = passTargeted.modelUsed;
+            nameCheck = targetedCheck;
+            finalAnomalies = detectExtractionAnomalies(chosen, expectedForImage);
+          }
+        } catch (err) {
+          console.warn(
+            "[Gemini Vision] Targeted row self-correction gagal:",
+            err instanceof Error ? err.message : "unknown",
+          );
+        }
+      }
+    }
+
+    // Auto Self-Correction Pass untuk Σ Libur / loop (maksimal 1x jika sisa budget waktu >= 18 detik)
     if (
+      !didSelfCorrect &&
       params.images.length === 1 &&
+      chosen.matchedRowFound &&
+      nameCheck.matched &&
       anomalies1.needsSelfCorrection &&
       deadlineMs - Date.now() >= 18_000
     ) {
@@ -763,8 +835,8 @@ export async function parseScheduleImagesWithGemini(params: {
 
       try {
         const correctionModels = [
-          pass1.modelUsed,
-          ...candidateModels.filter((m) => m !== pass1.modelUsed),
+          chosenModel,
+          ...candidateModels.filter((m) => m !== chosenModel),
         ];
         const pass2 = await callGeminiWithDeadline({
           apiKey,
@@ -783,11 +855,17 @@ export async function parseScheduleImagesWithGemini(params: {
           usedLiteFallback = true;
         }
 
-        const score1 = scoreExtractionResult(pass1.result, expectedForImage);
+        const pass2NameCheck = scoreNameMatch(
+          pass2.result.matchedRowName,
+          params.profile,
+          pass2.result.matchedRowNip,
+        );
+        const score1 = scoreExtractionResult(chosen, expectedForImage);
         const score2 = scoreExtractionResult(pass2.result, expectedForImage);
-        if (score2 >= score1) {
+        if (pass2.result.matchedRowFound && pass2NameCheck.matched && score2 >= score1) {
           chosen = pass2.result;
           chosenModel = pass2.modelUsed;
+          nameCheck = pass2NameCheck;
           finalAnomalies = detectExtractionAnomalies(chosen, expectedForImage);
         }
       } catch (err) {
@@ -802,12 +880,24 @@ export async function parseScheduleImagesWithGemini(params: {
       imageIndex: i,
       modelUsed: chosenModel,
       detectedOrientation: chosen.imageOrientation,
+      targetRowNumber: params.profile.rowNumber,
       matchedRowNumber: chosen.matchedRowNumber,
+      nameMatchScore: nameCheck.score,
+      rosterCount: chosen.detectedRoster.length,
       countL: finalAnomalies.countL,
       reportedOffTotal: chosen.reportedOffTotal,
       didSelfCorrect,
       anomalies: finalAnomalies.reasons,
     });
+
+    // Kasus C: Anti-Halusinasi Gate — tolak hasil jika nama target sama sekali tidak cocok / tidak ditemukan
+    if (!chosen.matchedRowFound || !nameCheck.matched) {
+      throw new GeminiParseError(
+        `Nama '${params.profile.fullName || "(belum diatur)"}'${params.profile.rowNumber ? ` (No. Urut ${params.profile.rowNumber})` : ""} tidak ditemukan pada foto jadwal ini. Pastikan foto tidak terpotong di kolom nama/NO, orientasi sudah mendatar, dan ejaan Nama Lengkap atau Variasi Nama di Profil sudah sesuai kertas jadwal.`,
+        "TARGET_ROW_NOT_FOUND",
+        422,
+      );
+    }
 
     finalResults.push(chosen);
   }
@@ -847,11 +937,14 @@ export function crossValidateAndBuildDraft(params: {
 
   const mergedEntries = new Map<number, GeminiScheduleParseResult["entries"][number]>();
 
+  let detectedRowNumber: number | null = null;
+
   for (const res of parsedResults) {
     if (res.matchedRowFound) {
       matchedRowFound = true;
       matchedRowName = matchedRowName ?? res.matchedRowName;
       matchedRowNip = matchedRowNip ?? res.matchedRowNip;
+      detectedRowNumber = detectedRowNumber ?? extractRowNumberDigits(res.matchedRowNumber);
     }
     if (res.detectedYear && res.detectedMonth) {
       detectedYear = detectedYear ?? res.detectedYear;
@@ -942,6 +1035,18 @@ export function crossValidateAndBuildDraft(params: {
   }
 
   const days = normalizeDaysForMonth(resolvedMonth, rawDays);
+
+  if (
+    matchedRowFound &&
+    params.profile.rowNumber !== null &&
+    params.profile.rowNumber !== undefined &&
+    detectedRowNumber !== null &&
+    detectedRowNumber !== params.profile.rowNumber
+  ) {
+    warnings.push(
+      `Nama ${matchedRowName ?? params.profile.fullName} bulan ini ditemukan di urutan NO ${detectedRowNumber}, berbeda dari No. Urut ${params.profile.rowNumber} di profil. Jadwal tetap dibaca dari baris yang benar — kamu bisa memperbarui No. Urut di Profil jika posisinya berubah permanen.`,
+    );
+  }
 
   if (!matchedRowFound) {
     const targetDesc = [

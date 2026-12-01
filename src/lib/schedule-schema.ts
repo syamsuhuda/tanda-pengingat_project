@@ -52,9 +52,21 @@ export const UniformDayColorsSchema = z.object({
   "6": z.string().trim().regex(HEX_COLOR_REGEX).default(DEFAULT_UNIFORM_DAY_COLORS["6"]),
 });
 
+const RowNumberInputSchema = z.preprocess((val) => {
+  if (val === "" || val === undefined || val === null) return null;
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (!trimmed) return null;
+    const num = Number(trimmed);
+    return Number.isNaN(num) ? val : num;
+  }
+  return val;
+}, z.number().int("No. Urut di tabel harus berupa angka bulat.").min(1, "No. Urut di tabel minimal 1.").max(99, "No. Urut di tabel maksimal 99.").nullable());
+
 export const ScheduleProfileSchema = z.object({
   fullName: z.string().trim().max(120).default(""),
   aliases: z.array(z.string().trim().min(1).max(80)).max(15).default([]),
+  rowNumber: RowNumberInputSchema.optional().default(null),
   nip: z.string().trim().max(60).default(""),
   unitName: z.string().trim().max(120).default(""),
   tokenVersion: z.number().int().min(1).default(1),
@@ -67,6 +79,7 @@ export type ScheduleProfile = z.infer<typeof ScheduleProfileSchema>;
 export const ScheduleProfileUpdateSchema = z.object({
   fullName: z.string().trim().min(1, "Nama lengkap sesuai jadwal wajib diisi.").max(120),
   aliases: z.array(z.string().trim().min(1).max(80)).max(15).default([]),
+  rowNumber: RowNumberInputSchema.optional().default(null),
   nip: z.string().trim().max(60).default(""),
   unitName: z.string().trim().max(120).default(""),
   shiftTimes: ShiftTimesMapSchema,
@@ -154,6 +167,16 @@ export const GeminiScheduleParseSchema = z.object({
   imageOrientation: z.enum(IMAGE_ORIENTATIONS).optional().default("upright"),
   detectedMonth: z.number().int().min(1).max(12).nullable(),
   detectedYear: z.number().int().min(2020).max(2040).nullable(),
+  detectedRoster: z
+    .array(
+      z.object({
+        rowNumber: z.string(),
+        name: z.string(),
+        nip: z.string().nullable(),
+      }),
+    )
+    .optional()
+    .default([]),
   matchedRowNumber: z.string().nullable().optional().default(null),
   matchedRowName: z.string().nullable(),
   matchedRowNip: z.string().nullable(),

@@ -116,6 +116,7 @@ export async function getScheduleProfile(): Promise<ScheduleProfile> {
   return {
     fullName: "",
     aliases: [],
+    rowNumber: null,
     nip: "",
     unitName: "",
     tokenVersion: 1,
@@ -124,19 +125,35 @@ export async function getScheduleProfile(): Promise<ScheduleProfile> {
   };
 }
 
+function normalizeAliasesList(rawAliases: string[]): string[] {
+  const seenLower = new Set<string>();
+  const result: string[] = [];
+  for (const raw of rawAliases) {
+    for (const part of raw.split(",")) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (!seenLower.has(key)) {
+        seenLower.add(key);
+        result.push(trimmed);
+      }
+    }
+  }
+  return result.slice(0, 15);
+}
+
 export async function saveScheduleProfile(
   input: ScheduleProfileUpdateInput,
 ): Promise<ScheduleProfile> {
   const current = await getScheduleProfile();
   const nextVersion = input.rotateToken ? current.tokenVersion + 1 : current.tokenVersion;
 
-  const cleanAliases = Array.from(
-    new Set(input.aliases.map((item) => item.trim()).filter((item) => item.length > 0)),
-  );
+  const cleanAliases = normalizeAliasesList(input.aliases);
 
   const nextProfile: ScheduleProfile = {
     fullName: input.fullName.trim(),
     aliases: cleanAliases,
+    rowNumber: input.rowNumber ?? null,
     nip: input.nip.trim(),
     unitName: input.unitName.trim(),
     tokenVersion: Math.max(1, nextVersion),
