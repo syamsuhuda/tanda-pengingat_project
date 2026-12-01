@@ -345,7 +345,8 @@ async function callGeminiSingleImage(params: {
   base64Data: string;
   prompt: string;
 }): Promise<GeminiScheduleParseResult> {
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(params.model)}:generateContent`;
+  const cleanModel = params.model.trim().replace(/^models\//i, "") || "gemini-3.8-flash";
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent`;
 
   const response = await fetch(endpoint, {
     method: "POST",
@@ -370,6 +371,7 @@ async function callGeminiSingleImage(params: {
       ],
       generationConfig: {
         temperature: 0.1,
+        maxOutputTokens: 8192,
         responseMimeType: "application/json",
         responseSchema: GEMINI_RESPONSE_SCHEMA,
       },

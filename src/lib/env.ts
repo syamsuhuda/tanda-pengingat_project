@@ -48,9 +48,10 @@ const envSchema = z.object({
   GEMINI_MODEL: z
     .string()
     .trim()
-    .min(1)
+    .transform((value) => value.replace(/^models\//i, ""))
+    .pipe(z.string().min(1))
     .optional()
-    .default("gemini-2.5-flash"),
+    .default("gemini-3.8-flash"),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
@@ -92,7 +93,8 @@ export function getEnv(): ServerEnv {
     HMAC_SECRET: process.env.HMAC_SECRET,
     APP_URL: process.env.APP_URL,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
-    GEMINI_MODEL: process.env.GEMINI_MODEL || "gemini-2.5-flash",
+    GEMINI_MODEL:
+      process.env.GEMINI_MODEL?.trim().replace(/^models\//i, "") || "gemini-3.8-flash",
   });
 
   if (!parsed.success) {
@@ -137,6 +139,7 @@ export function getGeminiConfig(): { apiKey: string | null; model: string } {
     throw new Error("Konfigurasi Gemini tidak boleh diakses dari sisi client.");
   }
   const apiKey = process.env.GEMINI_API_KEY?.trim() || null;
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const cleanedModel = process.env.GEMINI_MODEL?.trim().replace(/^models\//i, "") || "";
+  const model = cleanedModel || "gemini-3.8-flash";
   return { apiKey, model };
 }
