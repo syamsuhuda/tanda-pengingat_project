@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_UNIFORM_DAY_COLORS } from "./schedule-colors";
 
 export const SHIFT_CODES = ["P", "S", "M", "L", "C", "T", "MN", ""] as const;
 export type ShiftCode = (typeof SHIFT_CODES)[number];
@@ -39,6 +40,18 @@ export const DEFAULT_SHIFT_TIMES: ShiftTimesMap = {
   MN: { start: "21:00", end: "07:00", label: "Malam Khusus" },
 };
 
+const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
+
+export const UniformDayColorsSchema = z.object({
+  "0": z.string().trim().regex(HEX_COLOR_REGEX).default(DEFAULT_UNIFORM_DAY_COLORS["0"]),
+  "1": z.string().trim().regex(HEX_COLOR_REGEX).default(DEFAULT_UNIFORM_DAY_COLORS["1"]),
+  "2": z.string().trim().regex(HEX_COLOR_REGEX).default(DEFAULT_UNIFORM_DAY_COLORS["2"]),
+  "3": z.string().trim().regex(HEX_COLOR_REGEX).default(DEFAULT_UNIFORM_DAY_COLORS["3"]),
+  "4": z.string().trim().regex(HEX_COLOR_REGEX).default(DEFAULT_UNIFORM_DAY_COLORS["4"]),
+  "5": z.string().trim().regex(HEX_COLOR_REGEX).default(DEFAULT_UNIFORM_DAY_COLORS["5"]),
+  "6": z.string().trim().regex(HEX_COLOR_REGEX).default(DEFAULT_UNIFORM_DAY_COLORS["6"]),
+});
+
 export const ScheduleProfileSchema = z.object({
   fullName: z.string().trim().max(120).default(""),
   aliases: z.array(z.string().trim().min(1).max(80)).max(15).default([]),
@@ -46,6 +59,7 @@ export const ScheduleProfileSchema = z.object({
   unitName: z.string().trim().max(120).default(""),
   tokenVersion: z.number().int().min(1).default(1),
   shiftTimes: ShiftTimesMapSchema.default(DEFAULT_SHIFT_TIMES),
+  uniformDayColors: UniformDayColorsSchema.optional().default(DEFAULT_UNIFORM_DAY_COLORS),
 });
 
 export type ScheduleProfile = z.infer<typeof ScheduleProfileSchema>;
@@ -56,6 +70,7 @@ export const ScheduleProfileUpdateSchema = z.object({
   nip: z.string().trim().max(60).default(""),
   unitName: z.string().trim().max(120).default(""),
   shiftTimes: ShiftTimesMapSchema,
+  uniformDayColors: UniformDayColorsSchema.optional(),
   rotateToken: z.boolean().optional().default(false),
 });
 
@@ -67,6 +82,7 @@ export const ScheduleDayEntrySchema = z.object({
   shift: z.enum(SHIFT_CODES),
   extraRole: z.string().trim().max(60).nullable().default(null),
   extraRoleColor: z.enum(EXTRA_ROLE_COLORS).default("none"),
+  customColor: z.string().trim().regex(HEX_COLOR_REGEX).nullable().optional().default(null),
   confidence: z.enum(SHIFT_CONFIDENCE_LEVELS).default("high"),
   hasHandwrittenRevision: z.boolean().default(false),
   note: z.string().trim().max(200).nullable().default(null),
@@ -95,8 +111,10 @@ export const ScheduleMonthRecordSchema = z.object({
   legend: z.array(ScheduleLegendItemSchema).default([]),
   reportedOffTotal: z.number().int().min(0).max(31).nullable().default(null),
   warnings: z.array(z.string()).default([]),
-  syncedOffDates: z.array(z.string().regex(YYYY_MM_DD_REGEX)).default([]),
-  syncEnabled: z.boolean().default(true),
+  // Field lama di Redis diabaikan secara aman untuk backward compatibility.
+  syncedOffDates: z.array(z.string()).optional(),
+  syncEnabled: z.boolean().optional(),
+  uniformDayColors: UniformDayColorsSchema.optional(),
   exportPreferences: ScheduleExportPreferencesSchema.default({
     colorMode: "original",
     showExtraRole: true,
@@ -114,8 +132,12 @@ export const SaveScheduleRequestSchema = z.object({
   legend: z.array(ScheduleLegendItemSchema).optional().default([]),
   reportedOffTotal: z.number().int().min(0).max(31).nullable().optional().default(null),
   warnings: z.array(z.string().max(300)).optional().default([]),
-  syncHolidays: z.boolean().default(true),
+  // Opsional agar klien lama tetap valid, namun tidak lagi diproses.
+  syncHolidays: z.boolean().optional(),
+  uniformDayColors: UniformDayColorsSchema.optional(),
   exportPreferences: ScheduleExportPreferencesSchema.optional(),
+  expectedUpdatedAt: z.string().optional(),
+  forceOverwrite: z.boolean().optional().default(false),
 });
 
 export type SaveScheduleRequest = z.infer<typeof SaveScheduleRequestSchema>;

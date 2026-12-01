@@ -10,6 +10,7 @@ import { getScheduleProfile } from "@/lib/schedule-store";
 import { hasScheduleAccess } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 export const maxDuration = 60;
 
 const ALLOWED_IMAGE_TYPES = new Set([

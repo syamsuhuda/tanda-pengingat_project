@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toPng } from "html-to-image";
 import {
   AlertTriangle,
@@ -11,6 +11,7 @@ import {
   ChevronRight,
   ImageDown,
   Loader2,
+  RefreshCw,
   RotateCcw,
   RotateCw,
   Save,
@@ -29,6 +30,15 @@ import {
   readImageDimensions,
   type ImageRotationDeg,
 } from "@/lib/image-compress";
+import {
+  DEFAULT_UNIFORM_DAY_COLORS,
+  HOSPITAL_UNIFORM_PRESETS,
+  UNIFORM_DAY_LABELS,
+  areUniformDayColorsDefault,
+  normalizeHexColor,
+  type UniformDayColors,
+  type UniformDayKey,
+} from "@/lib/schedule-colors";
 import {
   computeShiftCounts,
   type ExtraRoleColor,
@@ -116,23 +126,32 @@ const EXTRA_COLOR_OPTIONS: Array<{ color: ExtraRoleColor; label: string; dotClas
 
 interface JadwalClientShellProps {
   initialMonth: string;
+  initialExists: boolean;
   initialRecord: ScheduleMonthRecord;
   initialProfile: ScheduleProfile;
 }
 
 export function JadwalClientShell({
   initialMonth,
+  initialExists,
   initialRecord,
   initialProfile,
 }: JadwalClientShellProps) {
   const [month, setMonth] = useState(initialMonth);
+  const [monthExists, setMonthExists] = useState(initialExists);
+  const [serverUpdatedAt, setServerUpdatedAt] = useState(initialRecord.updatedAt);
   const [days, setDays] = useState<ScheduleDayEntry[]>(initialRecord.days);
   const [legend, setLegend] = useState<ScheduleLegendItem[]>(initialRecord.legend);
   const [reportedOffTotal, setReportedOffTotal] = useState<number | null>(
     initialRecord.reportedOffTotal,
   );
   const [warnings, setWarnings] = useState<string[]>(initialRecord.warnings);
-  const [syncHolidays, setSyncHolidays] = useState<boolean>(initialRecord.syncEnabled);
+  const [uniformDayColors, setUniformDayColors] = useState<UniformDayColors>(
+    initialRecord.uniformDayColors ??
+      initialProfile.uniformDayColors ??
+      DEFAULT_UNIFORM_DAY_COLORS,
+  );
+  const [activeHeaderDay, setActiveHeaderDay] = useState<UniformDayKey | null>(null);
   const [colorMode, setColorMode] = useState<ScheduleExportPreferences["colorMode"]>(
     initialRecord.exportPreferences.colorMode,
   );
@@ -146,10 +165,15 @@ export function JadwalClientShell({
   const [loadingMonth, setLoadingMonth] = useState(false);
   const [parsing, setParsing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [exportingPng, setExportingPng] = useState(false);
   const [selectedDayNum, setSelectedDayNum] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [remoteConflictRecord, setRemoteConflictRecord] = useState<ScheduleMonthRecord | null>(
+    null,
+  );
   const [lastPreparedFiles, setLastPreparedFiles] = useState<File[]>([]);
   const [stagedPhotos, setStagedPhotos] = useState<
     Array<{
@@ -180,6 +204,100 @@ export function JadwalClientShell({
     [days, selectedDayNum],
   );
 
+  const applyServerRecord = useCallback(
+    (rec: ScheduleMonthRecord, existsFlag: boolean) => {
+      setMonth(rec.month);
+      setMonthExists(existsFlag);
+      setServerUpdatedAt(rec.updatedAt);
+      setDays(rec.days);
+      setLegend(rec.legend);
+      setReportedOffTotal(rec.reportedOffTotal);
+      setWarnings(rec.warnings);
+      setUniformDayColors(
+        rec.uniformDayColors ?? initialProfile.uniformDayColors ?? DEFAULT_UNIFORM_DAY_COLORS,
+      );
+      setColorMode(rec.exportPreferences.colorMode);
+      setShowExtraRole(rec.exportPreferences.showExtraRole);
+      setFormat(rec.exportPreferences.format);
+      setHasUnsavedChanges(false);
+      setRemoteConflictRecord(null);
+    },
+    [initialProfile.uniformDayColors],
+  );
+
+  const checkRemoteUpdates = useCallback(async () => {
+    if (
+      typeof document !== "undefined" &&
+      document.visibilityState !== "visible"
+    ) {
+      return;
+    }
+    if (parsing || saving || exportingPng || deleting || loadingMonth) {
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/schedule?month=${encodeURIComponent(month)}`, {
+        cache: "no-store",
+      });
+      if (!response.ok) return;
+      const body = (await response.json()) as {
+        ok: boolean;
+        data?: { exists: boolean; record: ScheduleMonthRecord };
+      };
+      if (!body.ok || !body.data) return;
+
+      const remoteRec = body.data.record;
+      const remoteExists = body.data.exists;
+      if (remoteRec.updatedAt !== serverUpdatedAt || remoteExists !== monthExists) {
+        if (!hasUnsavedChanges) {
+          applyServerRecord(remoteRec, remoteExists);
+        } else {
+          setRemoteConflictRecord(remoteRec);
+        }
+      }
+    } catch {
+      // Abaikan gangguan polling sementara
+    }
+  }, [
+    applyServerRecord,
+    deleting,
+    exportingPng,
+    hasUnsavedChanges,
+    loadingMonth,
+    month,
+    monthExists,
+    parsing,
+    saving,
+    serverUpdatedAt,
+  ]);
+
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        void checkRemoteUpdates();
+      }
+    };
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+    const interval = setInterval(() => {
+      void checkRemoteUpdates();
+    }, 15_000);
+
+    return () => {
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+      clearInterval(interval);
+    };
+  }, [checkRemoteUpdates]);
+
+  const canDeleteMonth = useMemo(
+    () =>
+      monthExists ||
+      days.some((d) => Boolean(d.shift || d.extraRole?.trim() || d.customColor)),
+    [days, monthExists],
+  );
+
   async function handleChangeMonth(delta: number) {
     const nextMonth = shiftMonthYyyyMm(month, delta);
     setLoadingMonth(true);
@@ -193,24 +311,15 @@ export function JadwalClientShell({
       const body = (await response.json()) as {
         ok: boolean;
         message?: string;
-        data?: { record: ScheduleMonthRecord };
+        data?: { exists: boolean; record: ScheduleMonthRecord };
       };
       if (!response.ok || !body.ok || !body.data) {
         setFeedback({ kind: "err", text: body.message ?? "Gagal memuat bulan tersebut." });
         return;
       }
 
-      const rec = body.data.record;
-      setMonth(rec.month);
-      setDays(rec.days);
-      setLegend(rec.legend);
-      setReportedOffTotal(rec.reportedOffTotal);
-      setWarnings(rec.warnings);
-      setSyncHolidays(rec.syncEnabled);
-      setColorMode(rec.exportPreferences.colorMode);
-      setShowExtraRole(rec.exportPreferences.showExtraRole);
-      setFormat(rec.exportPreferences.format);
-      setHasUnsavedChanges(false);
+      setActiveHeaderDay(null);
+      applyServerRecord(body.data.record, body.data.exists);
     } catch {
       setFeedback({ kind: "err", text: "Koneksi lagi bermasalah. Coba sebentar lagi ya." });
     } finally {
@@ -406,9 +515,14 @@ export function JadwalClientShell({
     setHasUnsavedChanges(true);
   }
 
-  async function handleSaveSchedule() {
+  async function handleSaveSchedule(forceOverwrite = false) {
     setSaving(true);
     setFeedback(null);
+
+    const sanitizedDays = days.map((d) => ({
+      ...d,
+      extraRole: d.extraRole?.trim() || null,
+    }));
 
     try {
       const response = await fetch("/api/schedule", {
@@ -416,11 +530,13 @@ export function JadwalClientShell({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           month,
-          days,
+          days: sanitizedDays,
           legend,
           reportedOffTotal,
           warnings,
-          syncHolidays,
+          uniformDayColors,
+          expectedUpdatedAt: serverUpdatedAt,
+          forceOverwrite,
           exportPreferences: {
             colorMode,
             showExtraRole,
@@ -431,17 +547,32 @@ export function JadwalClientShell({
 
       const body = (await response.json()) as {
         ok: boolean;
+        error?: string;
         message?: string;
         data?: { record: ScheduleMonthRecord };
       };
+
+      if (response.status === 409 && body.data?.record) {
+        setRemoteConflictRecord(body.data.record);
+        setFeedback({
+          kind: "err",
+          text:
+            body.message ??
+            "Jadwal baru saja diubah di perangkat lain. Pilih muat versi terbaru atau timpa.",
+        });
+        return;
+      }
 
       if (!response.ok || !body.ok || !body.data) {
         setFeedback({ kind: "err", text: body.message ?? "Belum berhasil menyimpan jadwal." });
         return;
       }
 
+      setMonthExists(true);
+      setServerUpdatedAt(body.data.record.updatedAt);
       setDays(body.data.record.days);
       setHasUnsavedChanges(false);
+      setRemoteConflictRecord(null);
       setFeedback({
         kind: "ok",
         text: body.message ?? "Jadwal berhasil disimpan!",
@@ -450,6 +581,55 @@ export function JadwalClientShell({
       setFeedback({ kind: "err", text: "Koneksi lagi bermasalah saat menyimpan." });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDeleteSchedule() {
+    setDeleting(true);
+    setFeedback(null);
+
+    try {
+      const response = await fetch(`/api/schedule?month=${encodeURIComponent(month)}`, {
+        method: "DELETE",
+        cache: "no-store",
+      });
+      const body = (await response.json()) as { ok: boolean; message?: string };
+      if (!response.ok || !body.ok) {
+        setFeedback({ kind: "err", text: body.message ?? "Gagal menghapus jadwal." });
+        return;
+      }
+
+      setDays((prev) =>
+        prev.map((d) => ({
+          ...d,
+          shift: "",
+          extraRole: null,
+          extraRoleColor: "none",
+          customColor: null,
+          confidence: "high",
+          hasHandwrittenRevision: false,
+          note: null,
+        })),
+      );
+      setLegend([]);
+      setReportedOffTotal(null);
+      setWarnings([]);
+      setMonthExists(false);
+      setServerUpdatedAt("");
+      setHasUnsavedChanges(false);
+      setRemoteConflictRecord(null);
+      clearStagedPhotos();
+      setLastPreparedFiles([]);
+      setSelectedDayNum(null);
+      setDeleteModalOpen(false);
+      setFeedback({
+        kind: "ok",
+        text: `Jadwal ${formatMonthLabel(month)} berhasil dihapus dan dikosongkan.`,
+      });
+    } catch {
+      setFeedback({ kind: "err", text: "Koneksi lagi bermasalah saat menghapus jadwal." });
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -498,7 +678,7 @@ export function JadwalClientShell({
   }
 
   return (
-    <div className="min-h-dvh bg-[#06112B] text-slate-100">
+    <div className="min-h-dvh overflow-x-hidden bg-[#06112B] text-slate-100">
       {/* Header Ringkas */}
       <header
         className="sticky top-0 z-20 border-b border-white/10 bg-[#051336]/95 backdrop-blur-md"
@@ -801,6 +981,46 @@ export function JadwalClientShell({
           </div>
         ) : null}
 
+        {/* Banner Sinkronisasi / Konflik Antar Perangkat */}
+        {remoteConflictRecord ? (
+          <section
+            role="status"
+            className="flex flex-col gap-3 rounded-2xl border border-sky-400/40 bg-sky-500/15 p-4 text-sky-100 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-2.5">
+              <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-sky-300" />
+              <div className="text-xs leading-relaxed sm:text-sm">
+                <p className="font-bold text-white">
+                  Jadwal baru saja diperbarui di perangkat lain.
+                </p>
+                <p className="text-sky-100/85">
+                  Pilih muat versi terbaru agar tidak menimpa perubahan di HP lain, atau tetap gunakan editan kamu.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  applyServerRecord(remoteConflictRecord, true);
+                  setFeedback({ kind: "ok", text: "Versi jadwal terbaru berhasil dimuat." });
+                }}
+                className="min-h-[38px] rounded-xl bg-sky-400 px-3 text-xs font-bold text-slate-950 hover:bg-sky-300"
+              >
+                Muat Versi Terbaru
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSaveSchedule(true)}
+                disabled={saving}
+                className="min-h-[38px] rounded-xl border border-sky-300/40 bg-white/10 px-3 text-xs font-bold text-white hover:bg-white/15 disabled:opacity-60"
+              >
+                {saving ? "Menyimpan..." : "Timpa dengan Versi Saya"}
+              </button>
+            </div>
+          </section>
+        ) : null}
+
         {/* Kanvas Kalender Interaktif (Tap-to-Fix) */}
         <section className="space-y-2">
           <div className="flex items-center justify-between text-xs text-blue-200/80">
@@ -818,16 +1038,21 @@ export function JadwalClientShell({
             colorMode={colorMode}
             showExtraRole={showExtraRole}
             format={format}
+            uniformDayColors={uniformDayColors}
             selectedDay={selectedDayNum}
+            activeHeaderDay={activeHeaderDay}
             onSelectDay={(entry) => setSelectedDayNum(entry.day)}
+            onSelectHeaderDay={(dayKey) =>
+              setActiveHeaderDay((prev) => (prev === dayKey ? null : dayKey))
+            }
             interactive
           />
         </section>
 
         {/* Panel Kustomisasi & Aksi Ekspor */}
-        <section className="rounded-2xl border border-white/12 bg-white/[0.04] p-4 sm:p-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {/* Mode Warna */}
+        <section className="space-y-4 rounded-2xl border border-white/12 bg-white/[0.04] p-4 sm:p-5">
+          {/* Baris 1: Tampilan Warna & Ukuran Gambar */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
               <p className="mb-1.5 text-xs font-semibold text-blue-200/85">Tampilan Warna</p>
               <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/12 bg-[#051336] p-1">
@@ -843,7 +1068,7 @@ export function JadwalClientShell({
                       : "text-blue-200/75 hover:text-white"
                   }`}
                 >
-                  Gaya Asli
+                  Warna Seragam
                 </button>
                 <button
                   type="button"
@@ -862,7 +1087,6 @@ export function JadwalClientShell({
               </div>
             </div>
 
-            {/* Ukuran Gambar */}
             <div>
               <p className="mb-1.5 text-xs font-semibold text-blue-200/85">Ukuran Gambar</p>
               <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/12 bg-[#051336] p-1">
@@ -898,7 +1122,148 @@ export function JadwalClientShell({
             </div>
           </div>
 
-          <div className="mt-4 flex flex-col gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          {/* Baris 2: Warna Seragam per Hari (7 kolom simetris + panel inline) */}
+          <div className="space-y-2.5 border-t border-white/10 pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold text-blue-200/85">Warna Seragam per Hari</p>
+              {!areUniformDayColorsDefault(uniformDayColors) ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUniformDayColors({ ...DEFAULT_UNIFORM_DAY_COLORS });
+                    setHasUnsavedChanges(true);
+                  }}
+                  className="text-[11px] font-semibold text-sky-300 hover:text-sky-200 hover:underline"
+                >
+                  Reset Warna Default
+                </button>
+              ) : null}
+            </div>
+
+            <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+              {UNIFORM_DAY_LABELS.map((item) => {
+                const active = activeHeaderDay === item.key;
+                const hex = normalizeHexColor(
+                  uniformDayColors[item.key],
+                  DEFAULT_UNIFORM_DAY_COLORS[item.key],
+                );
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() =>
+                      setActiveHeaderDay((prev) => (prev === item.key ? null : item.key))
+                    }
+                    className={`flex min-h-[54px] flex-col items-center justify-center gap-1.5 rounded-xl border px-1 py-2 transition ${
+                      active
+                        ? "border-sky-400 bg-sky-500/20 text-white"
+                        : "border-white/12 bg-[#051336]/75 text-blue-100 hover:border-white/25"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-4 w-4 rounded-full border border-white/40 shadow-xs sm:h-5 sm:w-5"
+                      style={{ backgroundColor: hex }}
+                    />
+                    <span className="text-[11px] font-bold">{item.short}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {activeHeaderDay !== null ? (
+              <div className="rounded-xl border border-sky-400/30 bg-[#051336]/95 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-white">
+                    Seragam Hari{" "}
+                    {UNIFORM_DAY_LABELS.find((d) => d.key === activeHeaderDay)?.full ?? ""}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const chosenHex = uniformDayColors[activeHeaderDay];
+                        setUniformDayColors({
+                          "0": chosenHex,
+                          "1": chosenHex,
+                          "2": chosenHex,
+                          "3": chosenHex,
+                          "4": chosenHex,
+                          "5": chosenHex,
+                          "6": chosenHex,
+                        });
+                        setHasUnsavedChanges(true);
+                      }}
+                      className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-blue-100 hover:bg-white/15"
+                    >
+                      Terapkan ke Semua Hari
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveHeaderDay(null)}
+                      aria-label="Tutup pemilih warna hari"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-blue-200 hover:bg-white/10"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {HOSPITAL_UNIFORM_PRESETS.map((preset) => {
+                    const isSelected =
+                      normalizeHexColor(uniformDayColors[activeHeaderDay]) ===
+                      normalizeHexColor(preset.hex);
+                    return (
+                      <button
+                        key={preset.hex}
+                        type="button"
+                        title={preset.name}
+                        aria-label={`${preset.name} (${preset.hex})`}
+                        onClick={() => {
+                          setUniformDayColors((prev) => ({
+                            ...prev,
+                            [activeHeaderDay]: preset.hex,
+                          }));
+                          setHasUnsavedChanges(true);
+                        }}
+                        className={`h-8 w-8 rounded-lg border transition ${
+                          isSelected
+                            ? "scale-105 border-white ring-2 ring-sky-400"
+                            : "border-white/30 hover:scale-105"
+                        }`}
+                        style={{ backgroundColor: preset.hex }}
+                      />
+                    );
+                  })}
+
+                  <label className="relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 text-[11px] font-semibold text-white hover:bg-white/15">
+                    <span
+                      className="h-3.5 w-3.5 rounded-full border border-white/40"
+                      style={{ backgroundColor: uniformDayColors[activeHeaderDay] }}
+                    />
+                    <span>Warna Lain</span>
+                    <input
+                      type="color"
+                      value={normalizeHexColor(uniformDayColors[activeHeaderDay])}
+                      onChange={(e) => {
+                        const nextHex = e.target.value.toUpperCase();
+                        setUniformDayColors((prev) => ({
+                          ...prev,
+                          [activeHeaderDay]: nextHex,
+                        }));
+                        setHasUnsavedChanges(true);
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Baris 3: Opsi Tambahan & Petunjuk Mikro (Seimbang, Zero Dead Space) */}
+          <div className="flex flex-col gap-2 rounded-xl border border-white/10 bg-[#051336]/60 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
             <label className="inline-flex items-center gap-2.5 text-xs font-medium text-slate-200 sm:text-sm">
               <input
                 type="checkbox"
@@ -911,28 +1276,18 @@ export function JadwalClientShell({
               />
               <span>Tampilkan tugas tambahan (PJ Shift / Code Blue)</span>
             </label>
-
-            <label className="inline-flex items-center gap-2.5 text-xs font-medium text-slate-200 sm:text-sm">
-              <input
-                type="checkbox"
-                checked={syncHolidays}
-                onChange={(e) => {
-                  setSyncHolidays(e.target.checked);
-                  setHasUnsavedChanges(true);
-                }}
-                className="h-4 w-4 rounded border-white/30 bg-[#051336] accent-emerald-400"
-              />
-              <span>Sinkronkan hari libur (L/C) ke pengingat absen</span>
-            </label>
+            <span className="text-[11px] text-blue-200/70">
+              Tip: ketuk kotak tanggal untuk ubah shift &amp; warna seragam khusus
+            </span>
           </div>
 
-          {/* Tombol Aksi */}
-          <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          {/* Baris 4: 4 Tombol Aksi Seimbang (Simpan, PNG, ICS, Hapus) */}
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
             <button
               type="button"
-              onClick={() => void handleSaveSchedule()}
+              onClick={() => void handleSaveSchedule(false)}
               disabled={saving}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-emerald-400 active:scale-[0.99] disabled:opacity-60"
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-emerald-400 active:scale-[0.99] disabled:opacity-60 sm:text-sm"
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               <span>{saving ? "Menyimpan..." : "Simpan Jadwal"}</span>
@@ -942,35 +1297,48 @@ export function JadwalClientShell({
               type="button"
               onClick={() => void handleDownloadPng()}
               disabled={exportingPng}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/15 active:scale-[0.99] disabled:opacity-60"
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/15 active:scale-[0.99] disabled:opacity-60 sm:text-sm"
             >
               {exportingPng ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <ImageDown className="h-4 w-4" />
               )}
-              <span>{exportingPng ? "Memproses PNG..." : "Unduh Gambar HD (.png)"}</span>
+              <span>{exportingPng ? "Memproses PNG..." : "Unduh Gambar (.png)"}</span>
             </button>
 
             <button
               type="button"
               onClick={handleDownloadIcs}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/15 active:scale-[0.99]"
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/15 active:scale-[0.99] sm:text-sm"
             >
               <CalendarDays className="h-4 w-4" />
-              <span>Simpan ke Kalender (.ics)</span>
+              <span>Simpan Kalender (.ics)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setDeleteModalOpen(true)}
+              disabled={!canDeleteMonth || deleting}
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 text-xs font-bold text-rose-100 transition hover:bg-rose-500/25 active:scale-[0.99] disabled:opacity-40 sm:text-sm"
+            >
+              <Trash2 className="h-4 w-4" />
+              <span>Hapus Jadwal</span>
             </button>
           </div>
         </section>
       </main>
 
-      {/* Hidden 1:1 Canonical Export Node (bebas transform scale -> 100% HD & anti-gepeng) */}
+      {/* Hidden 1:1 Canonical Export Node (bebas transform scale & 0px overflow di HP) */}
       <div
         aria-hidden="true"
         style={{
           position: "fixed",
           left: "-99999px",
           top: 0,
+          width: 0,
+          height: 0,
+          overflow: "hidden",
           pointerEvents: "none",
           zIndex: -1,
         }}
@@ -982,6 +1350,7 @@ export function JadwalClientShell({
             colorMode={colorMode}
             showExtraRole={showExtraRole}
             format={format}
+            uniformDayColors={uniformDayColors}
             isExporting
             interactive={false}
           />
@@ -998,7 +1367,7 @@ export function JadwalClientShell({
           onClick={() => setSelectedDayNum(null)}
         >
           <div
-            className="w-full max-w-md rounded-t-2xl border border-white/15 bg-[#0A193D] p-5 text-white shadow-2xl sm:rounded-2xl"
+            className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-white/15 bg-[#0A193D] p-5 text-white shadow-2xl sm:rounded-2xl"
             style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -1067,13 +1436,16 @@ export function JadwalClientShell({
                     <button
                       key={preset.label}
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
                         updateDayEntry(selectedDayEntry.day, (prev) => ({
                           ...prev,
                           extraRole: isNone ? null : preset.label,
                           extraRoleColor: preset.color,
-                        }))
-                      }
+                        }));
+                        if (!isNone) {
+                          setShowExtraRole(true);
+                        }
+                      }}
                       className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
                         active
                           ? "border-sky-400 bg-sky-500/25 text-white"
@@ -1097,8 +1469,11 @@ export function JadwalClientShell({
                       ...prev,
                       extraRole: val ? val : null,
                       extraRoleColor:
-                        val && prev.extraRoleColor === "none" ? "pink" : !val ? "none" : prev.extraRoleColor,
+                        val.trim().length === 0 ? "none" : prev.extraRoleColor,
                     }));
+                    if (val.trim().length > 0) {
+                      setShowExtraRole(true);
+                    }
                   }}
                   placeholder="Atau ketik tugas singkat..."
                   className="min-w-0 flex-1 rounded-xl border border-white/15 bg-[#051336] px-3 py-2 text-xs text-white placeholder:text-blue-200/45"
@@ -1124,6 +1499,105 @@ export function JadwalClientShell({
                   ))}
                 </div>
               </div>
+            </div>
+
+            {/* Warna Seragam Tanggal Ini */}
+            <div className="mt-4 border-t border-white/10 pt-4">
+              {(() => {
+                const [y, m, d] = selectedDayEntry.dateWib.split("-").map(Number);
+                const dow = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1)).getUTCDay();
+                const dayKey = String(dow) as UniformDayKey;
+                const dayFullName = INDONESIAN_DAYS_FULL[dow] ?? "";
+                const defaultDayHex = normalizeHexColor(
+                  uniformDayColors[dayKey],
+                  DEFAULT_UNIFORM_DAY_COLORS[dayKey],
+                );
+                const isFollowingDay = !selectedDayEntry.customColor;
+
+                return (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-blue-200/85">
+                        Warna Seragam Tanggal Ini
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateDayEntry(selectedDayEntry.day, (prev) => ({
+                            ...prev,
+                            customColor: null,
+                          }))
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          isFollowingDay
+                            ? "border-sky-400 bg-sky-500/20 text-white"
+                            : "border-white/15 bg-white/5 text-blue-100 hover:bg-white/10"
+                        }`}
+                      >
+                        <span
+                          className="h-3 w-3 rounded-full border border-white/40"
+                          style={{ backgroundColor: defaultDayHex }}
+                        />
+                        <span>Ikuti warna hari ({dayFullName})</span>
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {HOSPITAL_UNIFORM_PRESETS.map((preset) => {
+                        const isSelected =
+                          selectedDayEntry.customColor !== null &&
+                          selectedDayEntry.customColor !== undefined &&
+                          normalizeHexColor(selectedDayEntry.customColor) ===
+                            normalizeHexColor(preset.hex);
+                        return (
+                          <button
+                            key={preset.hex}
+                            type="button"
+                            title={preset.name}
+                            aria-label={`${preset.name} (${preset.hex})`}
+                            onClick={() =>
+                              updateDayEntry(selectedDayEntry.day, (prev) => ({
+                                ...prev,
+                                customColor: preset.hex,
+                              }))
+                            }
+                            className={`h-7 w-7 rounded-lg border transition ${
+                              isSelected
+                                ? "scale-105 border-white ring-2 ring-sky-400"
+                                : "border-white/30 hover:scale-105"
+                            }`}
+                            style={{ backgroundColor: preset.hex }}
+                          />
+                        );
+                      })}
+
+                      <label className="relative inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-2.5 text-[11px] font-semibold text-white hover:bg-white/15">
+                        <span
+                          className="h-3 w-3 rounded-full border border-white/40"
+                          style={{
+                            backgroundColor: selectedDayEntry.customColor ?? defaultDayHex,
+                          }}
+                        />
+                        <span>Warna Lain</span>
+                        <input
+                          type="color"
+                          value={normalizeHexColor(
+                            selectedDayEntry.customColor ?? defaultDayHex,
+                          )}
+                          onChange={(e) => {
+                            const nextHex = e.target.value.toUpperCase();
+                            updateDayEntry(selectedDayEntry.day, (prev) => ({
+                              ...prev,
+                              customColor: nextHex,
+                            }));
+                          }}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="mt-5 flex items-center justify-between gap-2">
@@ -1154,6 +1628,50 @@ export function JadwalClientShell({
               >
                 <Check className="h-4 w-4" />
                 <span>Selesai</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Modal Konfirmasi Hapus Jadwal */}
+      {deleteModalOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Hapus Jadwal Bulan Ini?"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
+          onClick={() => (!deleting ? setDeleteModalOpen(false) : undefined)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#0A193D] p-5 text-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-display text-lg font-bold text-white">
+              Hapus Jadwal Bulan Ini?
+            </h3>
+            <p className="mt-2 text-xs leading-relaxed text-blue-100/85 sm:text-sm">
+              Semua shift dan keterangan di bulan{" "}
+              <strong className="text-white">{formatMonthLabel(month)}</strong> akan dihapus dan
+              dikosongkan. Warna seragam harian tetap tersimpan.
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeleteModalOpen(false)}
+                disabled={deleting}
+                className="min-h-[42px] rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white hover:bg-white/15 disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDeleteSchedule()}
+                disabled={deleting}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-rose-500 px-3 text-xs font-bold text-white hover:bg-rose-400 disabled:opacity-60"
+              >
+                {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                <span>{deleting ? "Menghapus..." : "Ya, Hapus Jadwal"}</span>
               </button>
             </div>
           </div>

@@ -918,6 +918,7 @@ export function crossValidateAndBuildDraft(params: {
         shift: normalizedShift,
         extraRole: entry.extraRole?.trim() || null,
         extraRoleColor,
+        customColor: null,
         confidence:
           entry.hasHandwrittenRevision || (entry.shift.trim() !== "" && normalizedShift === "")
             ? "low"
@@ -932,6 +933,7 @@ export function crossValidateAndBuildDraft(params: {
         shift: "",
         extraRole: null,
         extraRoleColor: "none",
+        customColor: null,
         confidence: "low",
         hasHandwrittenRevision: false,
         note: null,

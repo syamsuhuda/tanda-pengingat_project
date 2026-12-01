@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Save,
   ShieldCheck,
+  Trash2,
   UserCheck,
 } from "lucide-react";
 import {
@@ -92,8 +93,43 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
   const [savingProfile, setSavingProfile] = useState(false);
   const [rotatingToken, setRotatingToken] = useState(false);
   const [confirmRotate, setConfirmRotate] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingMonth, setDeletingMonth] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+
+  async function handleDeleteActiveMonth() {
+    setDeletingMonth(true);
+    setFeedback(null);
+    try {
+      const response = await fetch(
+        `/api/schedule?month=${encodeURIComponent(selectedMonth)}`,
+        {
+          method: "DELETE",
+          cache: "no-store",
+        },
+      );
+      const body = (await response.json()) as { ok: boolean; message?: string };
+      if (!response.ok || !body.ok) {
+        setFeedback({ kind: "err", text: body.message ?? "Gagal menghapus jadwal." });
+        return;
+      }
+
+      setMonthExists(false);
+      setMonthRecord(null);
+      setMonthCounts(null);
+      setDeleteModalOpen(false);
+      setFeedback({
+        kind: "ok",
+        text: `Jadwal ${formatMonthLabel(selectedMonth)} berhasil dihapus.`,
+      });
+      onScheduleChanged?.();
+    } catch {
+      setFeedback({ kind: "err", text: "Terjadi kendala saat menghapus jadwal." });
+    } finally {
+      setDeletingMonth(false);
+    }
+  }
 
   const loadData = useCallback(async (targetMonth: string, initial = false) => {
     if (initial) {
@@ -544,9 +580,9 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                       Tersimpan
                     </span>
                     <span className="text-[var(--ink-muted)]">
-                      Sinkron libur ke Kontrol Absen:{" "}
+                      Total hari kerja:{" "}
                       <strong className="text-[var(--ink)]">
-                        {monthRecord.syncedOffDates.length} hari
+                        {monthCounts.P + monthCounts.S + monthCounts.M + monthCounts.T + monthCounts.MN} shift
                       </strong>
                     </span>
                   </div>
@@ -575,14 +611,18 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                     ))}
                   </div>
 
-                  {monthRecord.syncedOffDates.length > 0 ? (
-                    <div className="rounded-xl border border-[var(--off-border)] bg-[var(--off-bg)] px-3 py-2.5 text-xs text-[var(--off-fg)]">
-                      <span className="font-semibold">Tanggal libur shift tersinkron: </span>
-                      <span className="font-mono-num">
-                        {monthRecord.syncedOffDates
-                          .map((d) => Number(d.slice(8, 10)))
-                          .join(", ")}
-                      </span>
+                  {(monthCounts.T > 0 || monthCounts.MN > 0) ? (
+                    <div className="flex flex-wrap gap-2 text-xs text-[var(--ink-muted)]">
+                      {monthCounts.T > 0 ? (
+                        <span className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 py-1">
+                          Tanggung (T): <strong className="text-[var(--ink)]">{monthCounts.T}</strong>
+                        </span>
+                      ) : null}
+                      {monthCounts.MN > 0 ? (
+                        <span className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 py-1">
+                          Malam Khusus (MN): <strong className="text-[var(--ink)]">{monthCounts.MN}</strong>
+                        </span>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
@@ -610,18 +650,69 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
               </a>
 
               {monthExists ? (
-                <a
-                  href={`/api/schedule/ics?month=${encodeURIComponent(selectedMonth)}&includeOff=0`}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-4 text-xs font-bold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
-                >
-                  <Download className="h-4 w-4" />
-                  <span>Unduh .ics</span>
-                </a>
+                <>
+                  <a
+                    href={`/api/schedule/ics?month=${encodeURIComponent(selectedMonth)}&includeOff=0`}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3.5 text-xs font-bold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>Unduh .ics</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteModalOpen(true)}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 text-xs font-bold text-[var(--danger-fg)] hover:opacity-90"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>Hapus</span>
+                  </button>
+                </>
               ) : null}
             </div>
           </section>
         </div>
       </div>
+
+      {deleteModalOpen ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Hapus Jadwal Bulan Ini?"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-xs"
+          onClick={() => (!deletingMonth ? setDeleteModalOpen(false) : undefined)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 text-[var(--ink)] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="font-display text-lg font-bold">Hapus Jadwal Bulan Ini?</h3>
+            <p className="mt-2 text-xs leading-relaxed text-[var(--ink-muted)] sm:text-sm">
+              Semua shift dan keterangan di bulan{" "}
+              <strong className="text-[var(--ink)]">{formatMonthLabel(selectedMonth)}</strong> akan
+              dihapus dan dikosongkan. Warna seragam harian tetap tersimpan.
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeleteModalOpen(false)}
+                disabled={deletingMonth}
+                className="min-h-[42px] rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3 text-xs font-bold text-[var(--ink)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDeleteActiveMonth()}
+                disabled={deletingMonth}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-60"
+              >
+                {deletingMonth ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                <span>{deletingMonth ? "Menghapus..." : "Ya, Hapus Jadwal"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

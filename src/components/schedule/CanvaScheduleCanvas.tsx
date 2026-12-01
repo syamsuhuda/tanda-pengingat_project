@@ -1,6 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  DEFAULT_UNIFORM_DAY_COLORS,
+  getCellContrastStyles,
+  normalizeHexColor,
+  type UniformDayColors,
+  type UniformDayKey,
+} from "@/lib/schedule-colors";
 import type {
   ExtraRoleColor,
   ScheduleDayEntry,
@@ -31,11 +38,6 @@ const WEEKDAY_HEADERS = [
   "JUMAT",
   "SABTU",
 ] as const;
-
-// Kolom RABU (3) dan SABTU (6) memakai Maroon Gelap; kolom lainnya memakai Biru Royal.
-function isMaroonColumn(colIndex: number): boolean {
-  return colIndex === 3 || colIndex === 6;
-}
 
 const EXTRA_ROLE_BADGE_STYLES: Record<ExtraRoleColor, { bg: string; border: string; text: string }> = {
   pink: {
@@ -74,7 +76,7 @@ function getMonthCalendarMeta(monthYyyyMm: string) {
   const [yStr, mStr] = monthYyyyMm.split("-");
   const year = Number(yStr);
   const month = Number(mStr);
-  const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay(); // 0=Minggu..6=Sabtu
+  const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const totalSlots = firstDow + daysInMonth;
   const rowCount = Math.ceil(totalSlots / 7);
@@ -89,8 +91,11 @@ export interface CanvaScheduleCanvasProps {
   colorMode: ScheduleExportPreferences["colorMode"];
   showExtraRole: boolean;
   format: ScheduleExportPreferences["format"];
+  uniformDayColors?: UniformDayColors;
   selectedDay?: number | null;
+  activeHeaderDay?: UniformDayKey | null;
   onSelectDay?: (day: ScheduleDayEntry) => void;
+  onSelectHeaderDay?: (dayKey: UniformDayKey) => void;
   isExporting?: boolean;
   interactive?: boolean;
 }
@@ -101,8 +106,11 @@ export function CanvaScheduleBoard({
   colorMode,
   showExtraRole,
   format,
+  uniformDayColors = DEFAULT_UNIFORM_DAY_COLORS,
   selectedDay,
+  activeHeaderDay,
   onSelectDay,
+  onSelectHeaderDay,
   isExporting = false,
   interactive = true,
 }: CanvaScheduleCanvasProps) {
@@ -145,8 +153,7 @@ export function CanvaScheduleBoard({
     return result;
   }, [dayMap, daysInMonth, firstDow, totalCells]);
 
-  // Padding & proporsi kanvas kanonis
-  const gridGap = isWallpaper ? 10 : 10;
+  const gridGap = 10;
   const headerHeight = isWallpaper ? 52 : 54;
   const cellHeight = isWallpaper ? (rowCount >= 6 ? 132 : 148) : rowCount >= 6 ? 98 : 114;
 
@@ -232,31 +239,51 @@ export function CanvaScheduleBoard({
           }}
         >
           {WEEKDAY_HEADERS.map((label, colIdx) => {
-            const maroon = isMaroonColumn(colIdx);
-            const bgColor = maroon ? "#7A0448" : "#0D4B94";
-            const borderColor = maroon
-              ? "rgba(235, 180, 215, 0.6)"
-              : "rgba(190, 215, 255, 0.6)";
+            const dayKey = String(colIdx) as UniformDayKey;
+            const bgColor = normalizeHexColor(
+              uniformDayColors[dayKey],
+              DEFAULT_UNIFORM_DAY_COLORS[dayKey],
+            );
+            const contrast = getCellContrastStyles(bgColor);
+            const isHeaderSelected = !isExporting && activeHeaderDay === dayKey;
+            const canClickHeader = !isExporting && interactive && Boolean(onSelectHeaderDay);
+
+            const HeaderTag = canClickHeader ? "button" : "div";
 
             return (
-              <div
+              <HeaderTag
                 key={label}
+                {...(canClickHeader && onSelectHeaderDay
+                  ? {
+                      type: "button" as const,
+                      onClick: () => onSelectHeaderDay(dayKey),
+                      title: `Ubah warna seragam hari ${label}`,
+                      "aria-label": `Ubah warna seragam hari ${label}`,
+                    }
+                  : {})}
                 style={{
                   height: `${headerHeight}px`,
                   backgroundColor: bgColor,
-                  border: `1px solid ${borderColor}`,
+                  border: isHeaderSelected
+                    ? "2.5px solid #38BDF8"
+                    : `1px solid ${contrast.borderColor}`,
                   borderRadius: "4px",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  color: "#FFFFFF",
+                  color: contrast.textColor,
                   fontWeight: 700,
                   fontSize: isWallpaper ? "17px" : "18px",
                   letterSpacing: "0.07em",
+                  padding: 0,
+                  margin: 0,
+                  cursor: canClickHeader ? "pointer" : "default",
+                  boxShadow: isHeaderSelected ? "0 0 0 3px rgba(56, 189, 248, 0.35)" : undefined,
+                  transition: canClickHeader ? "filter 120ms ease" : undefined,
                 }}
               >
                 {label}
-              </div>
+              </HeaderTag>
             );
           })}
         </div>
@@ -270,24 +297,27 @@ export function CanvaScheduleBoard({
           }}
         >
           {cells.map((cell) => {
-            const maroon = isMaroonColumn(cell.colIndex);
+            const dayKey = String(cell.colIndex) as UniformDayKey;
+            const columnDefaultColor = normalizeHexColor(
+              uniformDayColors[dayKey],
+              DEFAULT_UNIFORM_DAY_COLORS[dayKey],
+            );
             const entry = cell.entry;
             const shift = entry?.shift ?? "";
             const isOffHighlight =
               colorMode === "highlight_off" && (shift === "L" || shift === "C");
 
-            let bgColor = maroon ? "#7A0448" : "#0D4B94";
-            let borderColor = maroon
-              ? "rgba(235, 180, 215, 0.55)"
-              : "rgba(190, 215, 255, 0.55)";
+            let bgColor = entry?.customColor
+              ? normalizeHexColor(entry.customColor, columnDefaultColor)
+              : columnDefaultColor;
 
             if (isOffHighlight && shift === "L") {
               bgColor = "#0B6E5C";
-              borderColor = "rgba(153, 246, 228, 0.72)";
             } else if (isOffHighlight && shift === "C") {
               bgColor = "#8A5A00";
-              borderColor = "rgba(253, 224, 71, 0.75)";
             }
+
+            const contrast = getCellContrastStyles(bgColor);
 
             const needsAttention =
               !isExporting &&
@@ -296,26 +326,39 @@ export function CanvaScheduleBoard({
             const isSelected =
               !isExporting && entry !== null && selectedDay === entry.day;
 
-            const badgeStyle =
-              entry && entry.extraRole
+            const extraLabel = (entry?.extraRole?.trim() || entry?.note?.trim() || "");
+            const hasExtraLabel = extraLabel.length > 0;
+            const badgeStyle = hasExtraLabel
+              ? entry?.extraRoleColor && entry.extraRoleColor !== "none"
                 ? EXTRA_ROLE_BADGE_STYLES[entry.extraRoleColor]
-                : null;
+                : contrast.isLight
+                  ? {
+                      bg: "rgba(15, 23, 42, 0.86)",
+                      border: "rgba(15, 23, 42, 0.9)",
+                      text: "#FFFFFF",
+                    }
+                  : {
+                      bg: "rgba(255, 255, 255, 0.22)",
+                      border: "rgba(255, 255, 255, 0.55)",
+                      text: "#FFFFFF",
+                    }
+              : null;
 
             const cellStyle: React.CSSProperties = {
               height: `${cellHeight}px`,
               backgroundColor: bgColor,
               border: isSelected
-                ? "2.5px solid #FFFFFF"
+                ? `2.5px solid ${contrast.isLight ? "#0284C7" : "#FFFFFF"}`
                 : needsAttention
                   ? "2px solid #FACC15"
-                  : `1px solid ${borderColor}`,
+                  : `1px solid ${contrast.borderColor}`,
               borderRadius: "4px",
               position: "relative",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               boxShadow: isSelected
-                ? "0 0 0 3px rgba(255, 255, 255, 0.3)"
+                ? "0 0 0 3px rgba(56, 189, 248, 0.35)"
                 : needsAttention
                   ? "inset 0 0 0 1px rgba(250, 204, 21, 0.35)"
                   : undefined,
@@ -347,9 +390,9 @@ export function CanvaScheduleBoard({
                 <span
                   style={{
                     position: "absolute",
-                    top: isWallpaper ? "8px" : "8px",
+                    top: "8px",
                     left: isWallpaper ? "10px" : "11px",
-                    color: "rgba(255, 255, 255, 0.94)",
+                    color: contrast.subTextColor,
                     fontSize: isWallpaper ? "20px" : "19px",
                     fontWeight: 600,
                     lineHeight: 1,
@@ -380,7 +423,7 @@ export function CanvaScheduleBoard({
                 {shift ? (
                   <span
                     style={{
-                      color: "#FFFFFF",
+                      color: contrast.textColor,
                       fontSize: isWallpaper
                         ? shift.length > 1
                           ? "36px"
@@ -391,29 +434,29 @@ export function CanvaScheduleBoard({
                       fontWeight: 800,
                       letterSpacing: "0.02em",
                       lineHeight: 1,
-                      marginTop: showExtraRole && entry.extraRole ? "-4px" : "6px",
+                      marginTop: showExtraRole && hasExtraLabel ? "-6px" : "6px",
                     }}
                   >
                     {shift}
                   </span>
                 ) : null}
 
-                {/* Badge Tugas Tambahan (opsional) */}
-                {showExtraRole && entry.extraRole && badgeStyle ? (
+                {/* Badge Tugas Tambahan / Keterangan (opsional) */}
+                {showExtraRole && hasExtraLabel && badgeStyle ? (
                   <span
                     style={{
                       position: "absolute",
+                      zIndex: 2,
                       bottom: isWallpaper ? "7px" : "6px",
-                      left: "6px",
-                      right: "6px",
-                      marginInline: "auto",
-                      maxWidth: "calc(100% - 12px)",
-                      padding: isWallpaper ? "3px 6px" : "2px 6px",
+                      left: "50%",
+                      transform: "translateX(-50%)",
+                      maxWidth: "92%",
+                      padding: isWallpaper ? "3px 7px" : "2px 7px",
                       borderRadius: "9999px",
                       backgroundColor: badgeStyle.bg,
                       border: `1px solid ${badgeStyle.border}`,
                       color: badgeStyle.text,
-                      fontSize: isWallpaper ? "11.5px" : "11px",
+                      fontSize: isWallpaper ? "12px" : "11.5px",
                       fontWeight: 700,
                       lineHeight: 1.15,
                       whiteSpace: "nowrap",
@@ -422,7 +465,7 @@ export function CanvaScheduleBoard({
                       textAlign: "center",
                     }}
                   >
-                    {entry.extraRole}
+                    {extraLabel}
                   </span>
                 ) : null}
               </Tag>
@@ -462,10 +505,10 @@ export function ResponsiveCanvaSchedulePreview(props: CanvaScheduleCanvasProps) 
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [props.format]);
 
   const scale = containerWidth > 0 ? Math.min(1, containerWidth / canonicalWidth) : 0.25;
-  const scaledHeight = Math.round(canonicalHeight * scale);
+  const scaledHeight = Math.ceil(canonicalHeight * scale);
 
   return (
     <div

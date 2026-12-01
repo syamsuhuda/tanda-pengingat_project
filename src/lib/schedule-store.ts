@@ -1,4 +1,5 @@
 import { getRedis } from "./redis";
+import { DEFAULT_UNIFORM_DAY_COLORS, type UniformDayColors } from "./schedule-colors";
 import {
   DEFAULT_SHIFT_TIMES,
   ScheduleMonthRecordSchema,
@@ -10,7 +11,7 @@ import {
   type ScheduleProfileUpdateInput,
 } from "./schedule-schema";
 import { SCHEDULE_PROFILE_REDIS_KEY } from "./security";
-import { appendActivityLog, syncScheduleOffDaysToAttendance } from "./store";
+import { appendActivityLog } from "./store";
 import { getNowWibIso } from "./timezone";
 
 const SCHEDULE_KEYS = {
@@ -52,7 +53,10 @@ export function formatMonthIndonesian(monthYyyyMm: string): string {
   return `${name} ${year}`;
 }
 
-export function buildEmptyScheduleMonth(monthYyyyMm: string): ScheduleMonthRecord {
+export function buildEmptyScheduleMonth(
+  monthYyyyMm: string,
+  defaultUniformDayColors: UniformDayColors = DEFAULT_UNIFORM_DAY_COLORS,
+): ScheduleMonthRecord {
   const daysInMonth = getDaysInYyyyMm(monthYyyyMm);
   const days: ScheduleDayEntry[] = [];
   for (let day = 1; day <= daysInMonth; day += 1) {
@@ -63,6 +67,7 @@ export function buildEmptyScheduleMonth(monthYyyyMm: string): ScheduleMonthRecor
       shift: "",
       extraRole: null,
       extraRoleColor: "none",
+      customColor: null,
       confidence: "high",
       hasHandwrittenRevision: false,
       note: null,
@@ -74,8 +79,7 @@ export function buildEmptyScheduleMonth(monthYyyyMm: string): ScheduleMonthRecor
     legend: [],
     reportedOffTotal: null,
     warnings: [],
-    syncedOffDates: [],
-    syncEnabled: true,
+    uniformDayColors: defaultUniformDayColors,
     exportPreferences: {
       colorMode: "original",
       showExtraRole: true,
@@ -116,6 +120,7 @@ export async function getScheduleProfile(): Promise<ScheduleProfile> {
     unitName: "",
     tokenVersion: 1,
     shiftTimes: DEFAULT_SHIFT_TIMES,
+    uniformDayColors: DEFAULT_UNIFORM_DAY_COLORS,
   };
 }
 
@@ -136,6 +141,7 @@ export async function saveScheduleProfile(
     unitName: input.unitName.trim(),
     tokenVersion: Math.max(1, nextVersion),
     shiftTimes: input.shiftTimes,
+    uniformDayColors: input.uniformDayColors ?? current.uniformDayColors ?? DEFAULT_UNIFORM_DAY_COLORS,
   };
 
   const redis = getRedis();
@@ -156,16 +162,26 @@ export async function getScheduleMonth(
   monthYyyyMm: string,
 ): Promise<{ record: ScheduleMonthRecord; exists: boolean }> {
   const redis = getRedis();
-  const raw = await redis.get<unknown>(SCHEDULE_KEYS.month(monthYyyyMm));
+  const [raw, profile] = await Promise.all([
+    redis.get<unknown>(SCHEDULE_KEYS.month(monthYyyyMm)),
+    getScheduleProfile(),
+  ]);
+  const fallbackColors = profile.uniformDayColors ?? DEFAULT_UNIFORM_DAY_COLORS;
   const parsedJson = parseStored<unknown>(raw);
   if (parsedJson) {
     const validated = ScheduleMonthRecordSchema.safeParse(parsedJson);
     if (validated.success) {
-      return { record: validated.data, exists: true };
+      return {
+        record: {
+          ...validated.data,
+          uniformDayColors: validated.data.uniformDayColors ?? fallbackColors,
+        },
+        exists: true,
+      };
     }
   }
   return {
-    record: buildEmptyScheduleMonth(monthYyyyMm),
+    record: buildEmptyScheduleMonth(monthYyyyMm, fallbackColors),
     exists: false,
   };
 }
@@ -209,6 +225,7 @@ export function normalizeDaysForMonth(
         shift: "",
         extraRole: null,
         extraRoleColor: "none",
+        customColor: null,
         confidence: "high",
         hasHandwrittenRevision: false,
         note: null,
@@ -221,31 +238,33 @@ export function normalizeDaysForMonth(
 export async function saveScheduleMonth(params: {
   input: SaveScheduleRequest;
   updatedBy: "admin" | "partner";
-}): Promise<{
-  record: ScheduleMonthRecord;
-  syncedCount: number;
-  removedCount: number;
-}> {
+}): Promise<
+  | { conflict: true; serverRecord: ScheduleMonthRecord }
+  | { conflict: false; record: ScheduleMonthRecord }
+> {
   const { input, updatedBy } = params;
-  const existing = await getScheduleMonth(input.month);
-  const prevSyncedOffDates = existing.exists ? existing.record.syncedOffDates : [];
-  const normalizedDays = normalizeDaysForMonth(input.month, input.days);
+  const [existing, profile] = await Promise.all([
+    getScheduleMonth(input.month),
+    getScheduleProfile(),
+  ]);
 
-  let nextSyncedOffDates = prevSyncedOffDates;
-  let removedCount = 0;
-
-  if (input.syncHolidays) {
-    const nextOffDates = normalizedDays
-      .filter((d) => d.shift === "L" || d.shift === "C")
-      .map((d) => d.dateWib);
-
-    const syncResult = await syncScheduleOffDaysToAttendance({
-      prevSyncedOffDates,
-      nextOffDates,
-    });
-    nextSyncedOffDates = syncResult.syncedDates;
-    removedCount = syncResult.removedCount;
+  if (
+    input.expectedUpdatedAt !== undefined &&
+    !input.forceOverwrite &&
+    existing.record.updatedAt !== input.expectedUpdatedAt
+  ) {
+    return {
+      conflict: true,
+      serverRecord: existing.record,
+    };
   }
+
+  const normalizedDays = normalizeDaysForMonth(input.month, input.days);
+  const resolvedUniformColors =
+    input.uniformDayColors ??
+    existing.record.uniformDayColors ??
+    profile.uniformDayColors ??
+    DEFAULT_UNIFORM_DAY_COLORS;
 
   const record: ScheduleMonthRecord = {
     month: input.month,
@@ -253,33 +272,63 @@ export async function saveScheduleMonth(params: {
     legend: input.legend ?? [],
     reportedOffTotal: input.reportedOffTotal ?? null,
     warnings: input.warnings ?? [],
-    syncedOffDates: nextSyncedOffDates,
-    syncEnabled: input.syncHolidays,
+    uniformDayColors: resolvedUniformColors,
     exportPreferences: input.exportPreferences ?? existing.record.exportPreferences,
     updatedAt: getNowWibIso(),
     updatedBy,
   };
 
   const redis = getRedis();
-  await Promise.all([
+  const writes: Array<Promise<unknown>> = [
     redis.set(SCHEDULE_KEYS.month(input.month), JSON.stringify(record)),
     redis.sadd(SCHEDULE_KEYS.monthsIndex, input.month),
-  ]);
+  ];
+
+  // Simpan juga warna seragam ke profil sebagai default bulan berikutnya
+  if (input.uniformDayColors) {
+    const updatedProfile: ScheduleProfile = {
+      ...profile,
+      uniformDayColors: resolvedUniformColors,
+    };
+    writes.push(redis.set(SCHEDULE_KEYS.profile, JSON.stringify(updatedProfile)));
+  }
+
+  await Promise.all(writes);
 
   const monthLabel = formatMonthIndonesian(input.month);
-  const summary = input.syncHolidays
-    ? `Jadwal dinas ${monthLabel} disimpan (${nextSyncedOffDates.length} hari libur shift disinkronkan ke Kontrol Absen).`
-    : `Jadwal dinas ${monthLabel} disimpan.`;
-
   await appendActivityLog({
-    type: input.syncHolidays ? "off_days_updated" : "schedule_updated",
-    summary,
+    type: "schedule_updated",
+    summary: `Jadwal dinas ${monthLabel} disimpan.`,
     result: "success",
   });
 
+  return { conflict: false, record };
+}
+
+export async function deleteScheduleMonth(monthYyyyMm: string): Promise<{
+  deletedMonth: string;
+  savedMonths: string[];
+}> {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthYyyyMm)) {
+    throw new Error("Format bulan harus YYYY-MM.");
+  }
+
+  const redis = getRedis();
+  await Promise.all([
+    redis.del(SCHEDULE_KEYS.month(monthYyyyMm)),
+    redis.srem(SCHEDULE_KEYS.monthsIndex, monthYyyyMm),
+  ]);
+
+  const monthLabel = formatMonthIndonesian(monthYyyyMm);
+  await appendActivityLog({
+    type: "schedule_updated",
+    summary: `Jadwal dinas ${monthLabel} dihapus.`,
+    result: "success",
+  });
+
+  const savedMonths = await listSavedScheduleMonths();
   return {
-    record,
-    syncedCount: input.syncHolidays ? nextSyncedOffDates.length : 0,
-    removedCount,
+    deletedMonth: monthYyyyMm,
+    savedMonths,
   };
 }

@@ -7,6 +7,7 @@ import {
 } from "@/lib/api-helpers";
 import { computeShiftCounts, SaveScheduleRequestSchema } from "@/lib/schedule-schema";
 import {
+  deleteScheduleMonth,
   getScheduleMonth,
   getScheduleProfile,
   listSavedScheduleMonths,
@@ -16,6 +17,7 @@ import { getScheduleAccessState, hasScheduleAccess } from "@/lib/security";
 import { getTodayWibDate } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 const YYYY_MM_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -79,24 +81,61 @@ export async function PUT(request: Request) {
       updatedBy: access.role === "admin" ? "admin" : "partner",
     });
 
+    if (result.conflict) {
+      return withNoStore(
+        jsonError(
+          "Jadwal baru saja diperbarui di perangkat lain. Pilih muat versi terbaru atau timpa.",
+          "SCHEDULE_CONFLICT",
+          409,
+          {
+            month: result.serverRecord.month,
+            record: result.serverRecord,
+            counts: computeShiftCounts(result.serverRecord.days),
+          },
+        ),
+      );
+    }
+
     const savedMonths = await listSavedScheduleMonths();
 
     return withNoStore(
-      jsonOk(
-        parsed.data.syncHolidays
-          ? `Jadwal berhasil disimpan (${result.syncedCount} hari libur disinkronkan ke pengingat absen).`
-          : "Jadwal berhasil disimpan.",
-        {
-          month: result.record.month,
-          record: result.record,
-          counts: computeShiftCounts(result.record.days),
-          syncedCount: result.syncedCount,
-          removedCount: result.removedCount,
-          savedMonths,
-        },
-      ),
+      jsonOk("Jadwal berhasil disimpan.", {
+        month: result.record.month,
+        record: result.record,
+        counts: computeShiftCounts(result.record.days),
+        savedMonths,
+      }),
     );
   } catch (error) {
     return handleRouteError(error, "Gagal menyimpan jadwal dinas.");
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const allowed = await hasScheduleAccess(request);
+    if (!allowed) {
+      return jsonError(
+        "Akses tidak diizinkan. Silakan buka lewat tautan jadwal yang dibagikan.",
+        "UNAUTHORIZED",
+        401,
+      );
+    }
+
+    const url = new URL(request.url);
+    const month = url.searchParams.get("month")?.trim() ?? "";
+    if (!YYYY_MM_REGEX.test(month)) {
+      return jsonError("Parameter bulan tidak valid (harus YYYY-MM).", "VALIDATION_ERROR", 400);
+    }
+
+    const deleted = await deleteScheduleMonth(month);
+    return withNoStore(
+      jsonOk("Jadwal bulan ini berhasil dihapus.", {
+        deletedMonth: deleted.deletedMonth,
+        savedMonths: deleted.savedMonths,
+      }),
+    );
+  } catch (error) {
+    return handleRouteError(error, "Gagal menghapus jadwal dinas.");
   }
 }

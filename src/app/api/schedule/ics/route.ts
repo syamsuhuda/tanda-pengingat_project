@@ -6,6 +6,7 @@ import { hasScheduleAccess } from "@/lib/security";
 import { getTodayWibDate } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 const YYYY_MM_REGEX = /^\d{4}-(0[1-9]|1[0-2])$/;
 

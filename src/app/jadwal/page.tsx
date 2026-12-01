@@ -7,6 +7,7 @@ import { hasScheduleAccess } from "@/lib/security";
 import { getTodayWibDate } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export const metadata: Metadata = {
   title: "Jadwal Dinas",
@@ -58,7 +59,7 @@ export default async function JadwalPage({ searchParams }: JadwalPageProps) {
   }
 
   const currentMonth = getTodayWibDate().slice(0, 7);
-  const [{ record }, profile] = await Promise.all([
+  const [{ record, exists }, profile] = await Promise.all([
     getScheduleMonth(currentMonth),
     getScheduleProfile(),
   ]);
@@ -66,6 +67,7 @@ export default async function JadwalPage({ searchParams }: JadwalPageProps) {
   return (
     <JadwalClientShell
       initialMonth={currentMonth}
+      initialExists={exists}
       initialRecord={record}
       initialProfile={profile}
     />
