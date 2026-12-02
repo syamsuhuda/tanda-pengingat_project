@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toBlob, toPng } from "html-to-image";
 import {
   AlertTriangle,
   CalendarDays,
@@ -31,6 +30,7 @@ import {
   readImageDimensions,
   type ImageRotationDeg,
 } from "@/lib/image-compress";
+import { generateScheduleImageBlob } from "@/lib/schedule-export-image";
 import {
   DEFAULT_UNIFORM_DAY_COLORS,
   HOSPITAL_UNIFORM_PRESETS,
@@ -636,36 +636,47 @@ export function JadwalClientShell({
   }
 
   async function handleDownloadPng() {
-    const node = exportNodeRef.current;
-    if (!node) return;
-
     setExportingPng(true);
     setFeedback(null);
 
-    try {
-      if (typeof document !== "undefined" && "fonts" in document) {
-        await document.fonts.ready;
-      }
+    const canonicalWidth = format === "wallpaper" ? 1080 : 1600;
+    const canonicalHeight = format === "wallpaper" ? 1920 : 900;
 
-      const dataUrl = await toPng(node, {
-        pixelRatio: 2,
-        cacheBust: true,
-        backgroundColor: "#051336",
+    try {
+      const result = await generateScheduleImageBlob({
+        node: exportNodeRef.current,
+        width: canonicalWidth,
+        height: canonicalHeight,
+        maxBytes: 12 * 1024 * 1024, // Unduh lokal bisa tetap PNG full HD
+        fallbackRenderData: {
+          month,
+          days,
+          colorMode,
+          showExtraRole,
+          format,
+          uniformDayColors,
+        },
       });
 
-      const link = document.createElement("a");
-      link.download =
-        format === "wallpaper"
-          ? `jadwal-dinas-${month}-wallpaper.png`
-          : `jadwal-dinas-${month}.png`;
-      link.href = dataUrl;
-      link.click();
+      const objectUrl = URL.createObjectURL(result.blob);
+      try {
+        const link = document.createElement("a");
+        link.download =
+          format === "wallpaper"
+            ? `jadwal-dinas-${month}-wallpaper.${result.fileExtension}`
+            : `jadwal-dinas-${month}.${result.fileExtension}`;
+        link.href = objectUrl;
+        link.click();
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      }
 
       setFeedback({
         kind: "ok",
         text: "Gambar HD berhasil dibuat dan diunduh!",
       });
-    } catch {
+    } catch (err) {
+      console.error("[Schedule Download PNG]", err);
       setFeedback({
         kind: "err",
         text: "Gagal membuat gambar HD. Coba muat ulang halaman lalu ulangi lagi.",
@@ -675,75 +686,42 @@ export function JadwalClientShell({
     }
   }
 
-  async function convertBlobToJpegUnderLimit(blob: Blob): Promise<Blob> {
-    const objectUrl = URL.createObjectURL(blob);
-    try {
-      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-        const el = new Image();
-        el.onload = () => resolve(el);
-        el.onerror = () => reject(new Error("Gagal mengonversi gambar."));
-        el.src = objectUrl;
-      });
-      const canvas = document.createElement("canvas");
-      canvas.width = img.naturalWidth || img.width;
-      canvas.height = img.naturalHeight || img.height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return blob;
-      ctx.drawImage(img, 0, 0);
-      const jpegBlob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, "image/jpeg", 0.92),
-      );
-      return jpegBlob ?? blob;
-    } finally {
-      URL.revokeObjectURL(objectUrl);
-    }
-  }
-
   async function handleSendToWhatsApp() {
-    const node = exportNodeRef.current;
-    if (!node) return;
-
     setIsSendingWa(true);
     setFeedback(null);
 
+    const canonicalWidth = format === "wallpaper" ? 1080 : 1600;
+    const canonicalHeight = format === "wallpaper" ? 1920 : 900;
+
+    let rendered: Awaited<ReturnType<typeof generateScheduleImageBlob>>;
     try {
-      if (typeof document !== "undefined" && "fonts" in document) {
-        await document.fonts.ready;
-      }
-      await new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      );
-
-      const MAX_SAFE_BYTES = 3.8 * 1024 * 1024;
-      let blob = await toBlob(node, {
-        pixelRatio: 2,
-        cacheBust: true,
-        backgroundColor: "#051336",
+      rendered = await generateScheduleImageBlob({
+        node: exportNodeRef.current,
+        width: canonicalWidth,
+        height: canonicalHeight,
+        maxBytes: 3.8 * 1024 * 1024,
+        fallbackRenderData: {
+          month,
+          days,
+          colorMode,
+          showExtraRole,
+          format,
+          uniformDayColors,
+        },
       });
+    } catch (err) {
+      console.error("[Schedule Send WA] Render lokal gagal:", err);
+      setFeedback({
+        kind: "err",
+        text: "Gagal merender gambar jadwal di browser. Coba muat ulang halaman lalu coba lagi.",
+      });
+      setIsSendingWa(false);
+      return;
+    }
 
-      if (blob && blob.size > MAX_SAFE_BYTES) {
-        blob = await toBlob(node, {
-          pixelRatio: 1.5,
-          cacheBust: true,
-          backgroundColor: "#051336",
-        });
-      }
-
-      if (blob && blob.size > MAX_SAFE_BYTES) {
-        blob = await convertBlobToJpegUnderLimit(blob);
-      }
-
-      if (!blob) {
-        setFeedback({
-          kind: "err",
-          text: "Gagal menyiapkan gambar jadwal untuk dikirim.",
-        });
-        return;
-      }
-
-      const ext = blob.type === "image/jpeg" ? "jpg" : "png";
+    try {
       const formData = new FormData();
-      formData.append("image", blob, `jadwal-dinas-${month}.${ext}`);
+      formData.append("image", rendered.blob, `jadwal-dinas-${month}.${rendered.fileExtension}`);
       formData.append("caption", `Jadwal Dinas ${formatMonthLabel(month)}`);
       formData.append("month", month);
 
@@ -752,11 +730,15 @@ export function JadwalClientShell({
         body: formData,
       });
 
-      const body = (await response.json()) as { ok: boolean; message?: string };
-      if (!response.ok || !body.ok) {
+      const body = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        message?: string;
+      } | null;
+
+      if (!response.ok || !body?.ok) {
         setFeedback({
           kind: "err",
-          text: body.message ?? "Gagal mengirim gambar jadwal ke WhatsApp.",
+          text: body?.message ?? "Gagal mengirim gambar jadwal ke WhatsApp.",
         });
         return;
       }
@@ -765,10 +747,11 @@ export function JadwalClientShell({
         kind: "ok",
         text: body.message ?? "Gambar jadwal berhasil dikirim ke WhatsApp!",
       });
-    } catch {
+    } catch (err) {
+      console.error("[Schedule Send WA] Request ke server gagal:", err);
       setFeedback({
         kind: "err",
-        text: "Terjadi gangguan saat mengirim gambar ke WhatsApp.",
+        text: "Gagal menghubungi server saat mengirim gambar ke WhatsApp.",
       });
     } finally {
       setIsSendingWa(false);
@@ -1449,21 +1432,18 @@ export function JadwalClientShell({
         </section>
       </main>
 
-      {/* Hidden 1:1 Canonical Export Node (bebas transform scale & 0px overflow di HP) */}
+      {/* Hidden 1:1 Canonical Export Node (selalu ter-mount dengan ukuran kanonis penuh tanpa collapse 0x0) */}
       <div
         aria-hidden="true"
-        style={{
-          position: "fixed",
-          left: "-99999px",
-          top: 0,
-          width: 0,
-          height: 0,
-          overflow: "hidden",
-          pointerEvents: "none",
-          zIndex: -1,
-        }}
+        className="pointer-events-none fixed top-0 -left-[10000px] select-none"
       >
-        <div ref={exportNodeRef}>
+        <div
+          ref={exportNodeRef}
+          style={{
+            width: format === "wallpaper" ? "1080px" : "1600px",
+            height: format === "wallpaper" ? "1920px" : "900px",
+          }}
+        >
           <CanvaScheduleBoard
             month={month}
             days={days}
