@@ -87,3 +87,47 @@ export function areUniformDayColorsDefault(colors: UniformDayColors): boolean {
     (k) => normalizeHexColor(colors[k]) === normalizeHexColor(DEFAULT_UNIFORM_DAY_COLORS[k]),
   );
 }
+
+export const INDONESIAN_MONTHS_TITLE_CASE = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+] as const;
+
+export function formatPrincessScheduleTitle(monthYyyyMm: string): string {
+  const [yStr, mStr] = monthYyyyMm.split("-");
+  const year = Number(yStr);
+  const month = Number(mStr);
+  const monthName = INDONESIAN_MONTHS_TITLE_CASE[month - 1];
+  if (!monthName || !Number.isInteger(year)) {
+    return "Jadwal Princess";
+  }
+  return `Jadwal Princess Bulan ${monthName} ${year}`;
+}
+
+export function formatPrincessScheduleFilename(
+  monthYyyyMm: string | undefined,
+  ext: string,
+): string {
+  const cleanExt = ext.replace(/^\./, "") || "png";
+  if (!monthYyyyMm) {
+    return `jadwal-princess-bulan-aktif.${cleanExt}`;
+  }
+  const [yStr, mStr] = monthYyyyMm.split("-");
+  const year = Number(yStr);
+  const month = Number(mStr);
+  const monthName = INDONESIAN_MONTHS_TITLE_CASE[month - 1];
+  if (!monthName || !Number.isInteger(year)) {
+    return `jadwal-princess-bulan-aktif.${cleanExt}`;
+  }
+  return `jadwal-princess-bulan-${monthName.toLowerCase()}-${year}.${cleanExt}`;
+}

@@ -1,5 +1,8 @@
 import { handleRouteError, jsonError, jsonOk, withNoStore } from "@/lib/api-helpers";
-import { formatMonthIndonesian } from "@/lib/schedule-store";
+import {
+  formatPrincessScheduleFilename,
+  formatPrincessScheduleTitle,
+} from "@/lib/schedule-colors";
 import { hasScheduleAccess } from "@/lib/security";
 import { appendActivityLog, getActiveRecipient } from "@/lib/store";
 import {
@@ -62,12 +65,11 @@ export async function POST(request: Request) {
         : undefined;
 
     const captionRaw = formData.get("caption");
-    const monthLabel = month ? formatMonthIndonesian(month) : "";
-    const defaultCaption = monthLabel ? `Jadwal Dinas ${monthLabel}` : "Jadwal Dinas";
+    const defaultTitle = month ? formatPrincessScheduleTitle(month) : "Jadwal Princess";
     const caption =
       typeof captionRaw === "string" && captionRaw.trim().length > 0
         ? captionRaw.trim().slice(0, 1000)
-        : defaultCaption;
+        : defaultTitle;
 
     const toRaw = formData.get("to");
     let targetPhone = "";
@@ -87,7 +89,7 @@ export async function POST(request: Request) {
     }
 
     const ext = mime === "image/jpeg" || mime === "image/jpg" ? "jpg" : mime === "image/webp" ? "webp" : "png";
-    const filename = `jadwal-dinas-${month || "aktif"}.${ext}`;
+    const filename = formatPrincessScheduleFilename(month, ext);
 
     const sendResult = await sendWhatsAppImage({
       to: targetPhone,
@@ -113,16 +115,16 @@ export async function POST(request: Request) {
 
     await appendActivityLog({
       type: "schedule_updated",
-      summary: monthLabel
-        ? `Gambar jadwal dinas ${monthLabel} dikirim ke WhatsApp.`
-        : "Gambar jadwal dinas dikirim ke WhatsApp.",
+      summary: `${defaultTitle} dikirim ke WhatsApp.`,
       result: "success",
     });
 
     return withNoStore(
-      jsonOk("Gambar jadwal berhasil dikirim ke WhatsApp!", {
+      jsonOk(`${defaultTitle} berhasil dikirim ke WhatsApp!`, {
         messageId: sendResult.messageId ?? null,
         sentTo: maskPhoneNumber(targetPhone),
+        caption,
+        title: defaultTitle,
       }),
     );
   } catch (error) {

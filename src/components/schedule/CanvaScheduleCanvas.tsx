@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DEFAULT_UNIFORM_DAY_COLORS,
+  formatPrincessScheduleTitle,
   getCellContrastStyles,
   normalizeHexColor,
   type UniformDayColors,
@@ -13,21 +14,6 @@ import type {
   ScheduleDayEntry,
   ScheduleExportPreferences,
 } from "@/lib/schedule-schema";
-
-const INDONESIAN_MONTHS_UPPER = [
-  "JANUARI",
-  "FEBRUARI",
-  "MARET",
-  "APRIL",
-  "MEI",
-  "JUNI",
-  "JULI",
-  "AGUSTUS",
-  "SEPTEMBER",
-  "OKTOBER",
-  "NOVEMBER",
-  "DESEMBER",
-] as const;
 
 const WEEKDAY_HEADERS = [
   "MINGGU",
@@ -81,7 +67,7 @@ function getMonthCalendarMeta(monthYyyyMm: string) {
   const totalSlots = firstDow + daysInMonth;
   const rowCount = Math.ceil(totalSlots / 7);
   const totalCells = rowCount * 7;
-  const title = `${INDONESIAN_MONTHS_UPPER[month - 1] ?? ""} ${year}`;
+  const title = formatPrincessScheduleTitle(monthYyyyMm);
   return { firstDow, daysInMonth, rowCount, totalCells, title };
 }
 
@@ -219,10 +205,11 @@ export function CanvaScheduleBoard({
             textAlign: "center",
             color: "#FFFFFF",
             fontWeight: 700,
-            fontSize: isWallpaper ? "54px" : "46px",
-            letterSpacing: "0.08em",
-            lineHeight: 1.15,
-            marginBottom: isWallpaper ? "32px" : "24px",
+            fontSize: isWallpaper ? "40px" : "44px",
+            letterSpacing: isWallpaper ? "0.015em" : "0.02em",
+            lineHeight: isWallpaper ? 1.2 : 1.15,
+            paddingInline: isWallpaper ? "32px" : "16px",
+            marginBottom: isWallpaper ? "28px" : "24px",
             textShadow: "0 4px 18px rgba(0, 0, 0, 0.35)",
           }}
         >

@@ -36,6 +36,8 @@ import {
   HOSPITAL_UNIFORM_PRESETS,
   UNIFORM_DAY_LABELS,
   areUniformDayColorsDefault,
+  formatPrincessScheduleFilename,
+  formatPrincessScheduleTitle,
   normalizeHexColor,
   type UniformDayColors,
   type UniformDayKey,
@@ -670,10 +672,7 @@ export function JadwalClientShell({
       const objectUrl = URL.createObjectURL(result.blob);
       try {
         const link = document.createElement("a");
-        link.download =
-          format === "wallpaper"
-            ? `jadwal-dinas-${month}-wallpaper.${result.fileExtension}`
-            : `jadwal-dinas-${month}.${result.fileExtension}`;
+        link.download = formatPrincessScheduleFilename(month, result.fileExtension);
         link.href = objectUrl;
         link.click();
       } finally {
@@ -729,9 +728,14 @@ export function JadwalClientShell({
     }
 
     try {
+      const scheduleTitle = formatPrincessScheduleTitle(month);
       const formData = new FormData();
-      formData.append("image", rendered.blob, `jadwal-dinas-${month}.${rendered.fileExtension}`);
-      formData.append("caption", `Jadwal Dinas ${formatMonthLabel(month)}`);
+      formData.append(
+        "image",
+        rendered.blob,
+        formatPrincessScheduleFilename(month, rendered.fileExtension),
+      );
+      formData.append("caption", scheduleTitle);
       formData.append("month", month);
 
       const response = await fetch("/api/schedule/send-whatsapp", {

@@ -3,6 +3,7 @@
 import { toCanvas } from "html-to-image";
 import {
   DEFAULT_UNIFORM_DAY_COLORS,
+  formatPrincessScheduleTitle,
   getCellContrastStyles,
   normalizeHexColor,
   type UniformDayColors,
@@ -38,21 +39,6 @@ export interface GeneratedScheduleImageResult {
 }
 
 const DEFAULT_MAX_BYTES = 3.8 * 1024 * 1024; // 3.8 MB aman di bawah batas 4.5 MB Vercel
-
-const INDONESIAN_MONTHS_UPPER = [
-  "JANUARI",
-  "FEBRUARI",
-  "MARET",
-  "APRIL",
-  "MEI",
-  "JUNI",
-  "JULI",
-  "AGUSTUS",
-  "SEPTEMBER",
-  "OKTOBER",
-  "NOVEMBER",
-  "DESEMBER",
-] as const;
 
 const WEEKDAY_HEADERS = [
   "MINGGU",
@@ -184,7 +170,7 @@ function renderScheduleOnPureCanvas2D(
   const firstDow = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const rowCount = Math.ceil((firstDow + daysInMonth) / 7);
-  const title = `${INDONESIAN_MONTHS_UPPER[month - 1] ?? ""} ${year}`;
+  const title = formatPrincessScheduleTitle(data.month);
 
   const gridGap = 10;
   const headerHeight = isWallpaper ? 52 : 54;
@@ -193,8 +179,15 @@ function renderScheduleOnPureCanvas2D(
   const contentWidth = width - paddingX * 2;
   const colWidth = (contentWidth - gridGap * 6) / 7;
 
-  const titleFontSize = isWallpaper ? 54 : 46;
-  const titleMarginBottom = isWallpaper ? 32 : 24;
+  let titleFontSize = isWallpaper ? 40 : 44;
+  const maxTitleWidth = isWallpaper ? contentWidth - 48 : contentWidth - 24;
+  ctx.font = `700 ${titleFontSize}px ${fontFamily}`;
+  while (titleFontSize > 26 && ctx.measureText(title).width > maxTitleWidth) {
+    titleFontSize -= 2;
+    ctx.font = `700 ${titleFontSize}px ${fontFamily}`;
+  }
+
+  const titleMarginBottom = isWallpaper ? 28 : 24;
   const totalGridBlockHeight =
     titleFontSize * 1.15 +
     titleMarginBottom +
@@ -207,12 +200,12 @@ function renderScheduleOnPureCanvas2D(
     ? height - 130 - totalGridBlockHeight
     : (height - totalGridBlockHeight) / 2;
 
-  // Judul Bulan + Tahun
+  // Judul Bulan + Tahun (Title Case)
   ctx.fillStyle = "#FFFFFF";
   ctx.font = `700 ${titleFontSize}px ${fontFamily}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(title, width / 2, blockStartY + titleFontSize * 0.55);
+  ctx.fillText(title, width / 2, blockStartY + titleFontSize * 0.55, maxTitleWidth);
 
   const headerStartY = blockStartY + titleFontSize * 1.15 + titleMarginBottom;
 
