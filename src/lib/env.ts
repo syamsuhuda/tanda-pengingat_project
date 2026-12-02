@@ -57,6 +57,16 @@ const envSchema = z.object({
     .trim()
     .optional()
     .default("gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite"),
+  WA_WEBHOOK_SECRET: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  WA_OWNER_PHONE: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
 });
 
 export type ServerEnv = z.infer<typeof envSchema>;
@@ -103,6 +113,8 @@ export function getEnv(): ServerEnv {
     GEMINI_FALLBACK_MODELS:
       process.env.GEMINI_FALLBACK_MODELS?.trim() ||
       "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite",
+    WA_WEBHOOK_SECRET: process.env.WA_WEBHOOK_SECRET,
+    WA_OWNER_PHONE: process.env.WA_OWNER_PHONE,
   });
 
   if (!parsed.success) {
@@ -176,4 +188,25 @@ export function getGeminiConfig(): {
     fallbackModels,
     candidateModels,
   };
+}
+
+function normalizeWaPhoneDigits(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return null;
+  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+  if (digits.startsWith("8")) return `62${digits}`;
+  return digits;
+}
+
+export function getWhatsAppWebhookConfig(): {
+  webhookSecret: string | null;
+  ownerPhone: string | null;
+} {
+  if (typeof window !== "undefined") {
+    throw new Error("Konfigurasi webhook WhatsApp tidak boleh diakses dari sisi client.");
+  }
+  const webhookSecret = process.env.WA_WEBHOOK_SECRET?.trim() || null;
+  const ownerPhone = normalizeWaPhoneDigits(process.env.WA_OWNER_PHONE);
+  return { webhookSecret, ownerPhone };
 }

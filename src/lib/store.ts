@@ -196,6 +196,80 @@ export async function setAttendanceConfirmed(
   return { record, alreadyConfirmed: false };
 }
 
+export type ConfirmAttendanceChannel = "web" | "wa_link" | "email_link" | "wa_chat" | "link";
+
+export async function getTodayAttendanceSummary(
+  dateWib: string = getTodayWibDate(),
+): Promise<{
+  dateWib: string;
+  attendance: AttendanceStatusRecord | null;
+  offDay: TodayOffDayStatus;
+}> {
+  const [attendance, offDay] = await Promise.all([
+    getAttendanceStatus(dateWib),
+    isOffDay(dateWib),
+  ]);
+  return { dateWib, attendance, offDay };
+}
+
+export async function confirmAttendanceForToday(params: {
+  channel: ConfirmAttendanceChannel;
+  dateWib?: string;
+}): Promise<{
+  status: "confirmed" | "already_confirmed" | "off_day";
+  dateWib: string;
+  record: AttendanceStatusRecord | null;
+  alreadyConfirmed: boolean;
+  offDay: TodayOffDayStatus;
+}> {
+  const targetDate = params.dateWib ?? getTodayWibDate();
+  const offDay = await isOffDay(targetDate);
+
+  if (params.channel === "wa_chat" && offDay.isOff) {
+    return {
+      status: "off_day",
+      dateWib: targetDate,
+      record: null,
+      alreadyConfirmed: false,
+      offDay,
+    };
+  }
+
+  const confirmedBy: ConfirmedBy =
+    params.channel === "web"
+      ? "dashboard_manual"
+      : params.channel === "wa_link" || params.channel === "wa_chat"
+        ? "whatsapp"
+        : params.channel === "email_link"
+          ? "email"
+          : "link";
+
+  const { record, alreadyConfirmed } = await setAttendanceConfirmed(targetDate, confirmedBy);
+
+  if (!alreadyConfirmed) {
+    const summaryByChannel: Record<ConfirmAttendanceChannel, string> = {
+      web: `Absen ${targetDate} dikonfirmasi manual melalui dashboard.`,
+      wa_link: `Absen ${targetDate} dikonfirmasi melalui WhatsApp.`,
+      wa_chat: `Absen ${targetDate} dikonfirmasi melalui chat WhatsApp.`,
+      email_link: `Absen ${targetDate} dikonfirmasi melalui Email.`,
+      link: `Absen ${targetDate} dikonfirmasi lewat link.`,
+    };
+    await appendActivityLog({
+      type: "attendance_confirmed",
+      summary: summaryByChannel[params.channel],
+      result: "success",
+    });
+  }
+
+  return {
+    status: alreadyConfirmed ? "already_confirmed" : "confirmed",
+    dateWib: targetDate,
+    record,
+    alreadyConfirmed,
+    offDay,
+  };
+}
+
 export async function resetAttendanceStatus(
   dateWib: string,
   clearSentLocks = false,

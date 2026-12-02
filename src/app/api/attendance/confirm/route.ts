@@ -7,7 +7,7 @@ import {
   withNoStore,
 } from "@/lib/api-helpers";
 import { parseConfirmationChannel, verifyAttendanceToken } from "@/lib/security";
-import { appendActivityLog, setAttendanceConfirmed } from "@/lib/store";
+import { confirmAttendanceForToday } from "@/lib/store";
 import {
   formatWibDateIndonesian,
   getTodayWibDate,
@@ -41,18 +41,10 @@ export async function POST(request: Request) {
         );
       }
 
-      const { record, alreadyConfirmed } = await setAttendanceConfirmed(
-        targetDate,
-        "dashboard_manual",
-      );
-
-      if (!alreadyConfirmed) {
-        await appendActivityLog({
-          type: "attendance_confirmed",
-          summary: `Absen ${targetDate} dikonfirmasi manual melalui dashboard.`,
-          result: "success",
-        });
-      }
+      const { record, alreadyConfirmed } = await confirmAttendanceForToday({
+        channel: "web",
+        dateWib: targetDate,
+      });
 
       return withNoStore(
         jsonOk(
@@ -87,21 +79,16 @@ export async function POST(request: Request) {
     }
 
     const sourceChannel = parseConfirmationChannel(via);
-    const { record, alreadyConfirmed } = await setAttendanceConfirmed(date, sourceChannel);
-
-    if (!alreadyConfirmed) {
-      const sourceText =
-        sourceChannel === "whatsapp"
-          ? "melalui WhatsApp."
-          : sourceChannel === "email"
-            ? "melalui Email."
-            : "lewat link.";
-      await appendActivityLog({
-        type: "attendance_confirmed",
-        summary: `Absen ${date} dikonfirmasi ${sourceText}`,
-        result: "success",
-      });
-    }
+    const confirmChannel =
+      sourceChannel === "whatsapp"
+        ? "wa_link"
+        : sourceChannel === "email"
+          ? "email_link"
+          : "link";
+    const { record, alreadyConfirmed } = await confirmAttendanceForToday({
+      channel: confirmChannel,
+      dateWib: date,
+    });
 
     return withNoStore(
       jsonOk(

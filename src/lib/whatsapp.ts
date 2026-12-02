@@ -633,3 +633,92 @@ export async function sendWhatsAppMessage(
     };
   }
 }
+
+export async function sendWhatsAppImage(params: {
+  to: string;
+  image: Blob;
+  filename: string;
+  caption?: string;
+}): Promise<WhatsAppSendResult & { unavailable?: boolean }> {
+  const config = getWhatsAppConfig();
+  if (!config) {
+    return {
+      ok: false,
+      to: params.to,
+      unavailable: true,
+      error: "WhatsApp bot belum dikonfigurasi di server.",
+    };
+  }
+
+  const normalizedTo = normalizeIndonesianPhone(params.to);
+  if (!isValidIndonesianPhone(normalizedTo)) {
+    return {
+      ok: false,
+      to: params.to,
+      error: "Nomor WhatsApp penerima tidak valid.",
+    };
+  }
+
+  const formData = new FormData();
+  formData.append("to", normalizedTo);
+  if (params.caption?.trim()) {
+    formData.append("caption", params.caption.trim().slice(0, 1000));
+  }
+  formData.append("image", params.image, params.filename);
+
+  try {
+    const response = await fetch(`${config.baseUrl}/send-image`, {
+      method: "POST",
+      headers: {
+        "x-api-key": config.apiKey,
+      },
+      body: formData,
+      signal: AbortSignal.timeout(20_000),
+    });
+
+    const bodyData = (await response.json().catch(() => null)) as {
+      ok?: unknown;
+      messageId?: unknown;
+      id?: unknown;
+      error?: unknown;
+      message?: unknown;
+    } | null;
+
+    if (!response.ok || bodyData?.ok === false) {
+      const serverErr =
+        (typeof bodyData?.error === "string" && bodyData.error) ||
+        (typeof bodyData?.message === "string" && bodyData.message) ||
+        `Gateway HTTP ${response.status}`;
+      return {
+        ok: false,
+        to: normalizedTo,
+        unavailable: response.status >= 500 || response.status === 404,
+        error: sanitizeGatewayErrorMessage(serverErr, "Gagal mengirim gambar ke WhatsApp."),
+      };
+    }
+
+    const messageId =
+      typeof bodyData?.messageId === "string"
+        ? bodyData.messageId
+        : typeof bodyData?.id === "string"
+          ? bodyData.id
+          : undefined;
+
+    return {
+      ok: true,
+      to: normalizedTo,
+      ...(messageId ? { messageId } : {}),
+    };
+  } catch (error) {
+    const isTimeout =
+      error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    return {
+      ok: false,
+      to: normalizedTo,
+      unavailable: true,
+      error: isTimeout
+        ? "Koneksi ke WhatsApp bot timeout."
+        : sanitizeGatewayErrorMessage(error, "Koneksi ke WhatsApp bot gagal."),
+    };
+  }
+}

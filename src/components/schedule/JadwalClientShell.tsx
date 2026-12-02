@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { toPng } from "html-to-image";
+import { toBlob, toPng } from "html-to-image";
 import {
   AlertTriangle,
   CalendarDays,
@@ -15,6 +15,7 @@ import {
   RotateCcw,
   RotateCw,
   Save,
+  Send,
   Sparkles,
   Trash2,
   Upload,
@@ -168,6 +169,7 @@ export function JadwalClientShell({
   const [deleting, setDeleting] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [exportingPng, setExportingPng] = useState(false);
+  const [isSendingWa, setIsSendingWa] = useState(false);
   const [selectedDayNum, setSelectedDayNum] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -670,6 +672,106 @@ export function JadwalClientShell({
       });
     } finally {
       setExportingPng(false);
+    }
+  }
+
+  async function convertBlobToJpegUnderLimit(blob: Blob): Promise<Blob> {
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("Gagal mengonversi gambar."));
+        el.src = objectUrl;
+      });
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth || img.width;
+      canvas.height = img.naturalHeight || img.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return blob;
+      ctx.drawImage(img, 0, 0);
+      const jpegBlob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.92),
+      );
+      return jpegBlob ?? blob;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  async function handleSendToWhatsApp() {
+    const node = exportNodeRef.current;
+    if (!node) return;
+
+    setIsSendingWa(true);
+    setFeedback(null);
+
+    try {
+      if (typeof document !== "undefined" && "fonts" in document) {
+        await document.fonts.ready;
+      }
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+
+      const MAX_SAFE_BYTES = 3.8 * 1024 * 1024;
+      let blob = await toBlob(node, {
+        pixelRatio: 2,
+        cacheBust: true,
+        backgroundColor: "#051336",
+      });
+
+      if (blob && blob.size > MAX_SAFE_BYTES) {
+        blob = await toBlob(node, {
+          pixelRatio: 1.5,
+          cacheBust: true,
+          backgroundColor: "#051336",
+        });
+      }
+
+      if (blob && blob.size > MAX_SAFE_BYTES) {
+        blob = await convertBlobToJpegUnderLimit(blob);
+      }
+
+      if (!blob) {
+        setFeedback({
+          kind: "err",
+          text: "Gagal menyiapkan gambar jadwal untuk dikirim.",
+        });
+        return;
+      }
+
+      const ext = blob.type === "image/jpeg" ? "jpg" : "png";
+      const formData = new FormData();
+      formData.append("image", blob, `jadwal-dinas-${month}.${ext}`);
+      formData.append("caption", `Jadwal Dinas ${formatMonthLabel(month)}`);
+      formData.append("month", month);
+
+      const response = await fetch("/api/schedule/send-whatsapp", {
+        method: "POST",
+        body: formData,
+      });
+
+      const body = (await response.json()) as { ok: boolean; message?: string };
+      if (!response.ok || !body.ok) {
+        setFeedback({
+          kind: "err",
+          text: body.message ?? "Gagal mengirim gambar jadwal ke WhatsApp.",
+        });
+        return;
+      }
+
+      setFeedback({
+        kind: "ok",
+        text: body.message ?? "Gambar jadwal berhasil dikirim ke WhatsApp!",
+      });
+    } catch {
+      setFeedback({
+        kind: "err",
+        text: "Terjadi gangguan saat mengirim gambar ke WhatsApp.",
+      });
+    } finally {
+      setIsSendingWa(false);
     }
   }
 
@@ -1281,50 +1383,68 @@ export function JadwalClientShell({
             </span>
           </div>
 
-          {/* Baris 4: 4 Tombol Aksi Seimbang (Simpan, PNG, ICS, Hapus) */}
-          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-            <button
-              type="button"
-              onClick={() => void handleSaveSchedule(false)}
-              disabled={saving}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-emerald-400 active:scale-[0.99] disabled:opacity-60 sm:text-sm"
-            >
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              <span>{saving ? "Menyimpan..." : "Simpan Jadwal"}</span>
-            </button>
+          {/* Baris 4: Aksi Utama (2 kolom) + Aksi Ekspor & Kelola (3 kolom) */}
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => void handleSaveSchedule(false)}
+                disabled={saving || isSendingWa}
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-emerald-400 active:scale-[0.99] disabled:opacity-60"
+              >
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                <span>{saving ? "Menyimpan..." : "Simpan Jadwal"}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => void handleDownloadPng()}
-              disabled={exportingPng}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/15 active:scale-[0.99] disabled:opacity-60 sm:text-sm"
-            >
-              {exportingPng ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <ImageDown className="h-4 w-4" />
-              )}
-              <span>{exportingPng ? "Memproses PNG..." : "Unduh Gambar (.png)"}</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => void handleSendToWhatsApp()}
+                disabled={isSendingWa || exportingPng || saving}
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-4 text-sm font-bold text-emerald-100 transition hover:bg-emerald-500/25 active:scale-[0.99] disabled:opacity-60"
+              >
+                {isSendingWa ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Send className="h-4 w-4" />
+                )}
+                <span>{isSendingWa ? "Mengirim ke WhatsApp..." : "Kirim ke WhatsApp"}</span>
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={handleDownloadIcs}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/15 active:scale-[0.99] sm:text-sm"
-            >
-              <CalendarDays className="h-4 w-4" />
-              <span>Simpan Kalender (.ics)</span>
-            </button>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => void handleDownloadPng()}
+                disabled={exportingPng || isSendingWa}
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/15 active:scale-[0.99] disabled:opacity-60 sm:text-sm"
+              >
+                {exportingPng ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <ImageDown className="h-4 w-4" />
+                )}
+                <span>{exportingPng ? "Memproses PNG..." : "Unduh Gambar (.png)"}</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setDeleteModalOpen(true)}
-              disabled={!canDeleteMonth || deleting}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 text-xs font-bold text-rose-100 transition hover:bg-rose-500/25 active:scale-[0.99] disabled:opacity-40 sm:text-sm"
-            >
-              <Trash2 className="h-4 w-4" />
-              <span>Hapus Jadwal</span>
-            </button>
+              <button
+                type="button"
+                onClick={handleDownloadIcs}
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/15 active:scale-[0.99] sm:text-sm"
+              >
+                <CalendarDays className="h-4 w-4" />
+                <span>Simpan Kalender (.ics)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDeleteModalOpen(true)}
+                disabled={!canDeleteMonth || deleting || isSendingWa}
+                className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3 text-xs font-bold text-rose-100 transition hover:bg-rose-500/25 active:scale-[0.99] disabled:opacity-40 sm:text-sm"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>Hapus Jadwal</span>
+              </button>
+            </div>
           </div>
         </section>
       </main>
