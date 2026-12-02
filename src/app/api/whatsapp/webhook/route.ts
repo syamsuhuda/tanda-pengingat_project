@@ -93,7 +93,7 @@ export async function POST(request: Request) {
     }
 
     const requestOrigin = new URL(request.url).origin;
-    const { intent, replyText } = await resolveWhatsAppWebhookIntent({
+    const { intent, ignored, replyText } = await resolveWhatsAppWebhookIntent({
       text,
       role: authoritativeRole,
       requestOrigin,
@@ -103,7 +103,7 @@ export async function POST(request: Request) {
       NextResponse.json(
         {
           ok: true,
-          ignored: false,
+          ignored: Boolean(ignored),
           intent,
           replyText,
         },

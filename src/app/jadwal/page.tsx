@@ -4,6 +4,7 @@ import { CalendarDays, LockKeyhole } from "lucide-react";
 import { JadwalClientShell } from "@/components/schedule/JadwalClientShell";
 import { getScheduleMonth, getScheduleProfile } from "@/lib/schedule-store";
 import { hasScheduleAccess } from "@/lib/security";
+import { getPartnerBotEnabled } from "@/lib/store";
 import { getTodayWibDate } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
@@ -59,9 +60,10 @@ export default async function JadwalPage({ searchParams }: JadwalPageProps) {
   }
 
   const currentMonth = getTodayWibDate().slice(0, 7);
-  const [{ record, exists }, profile] = await Promise.all([
+  const [{ record, exists }, profile, partnerBotEnabled] = await Promise.all([
     getScheduleMonth(currentMonth),
     getScheduleProfile(),
+    getPartnerBotEnabled(),
   ]);
 
   return (
@@ -70,6 +72,7 @@ export default async function JadwalPage({ searchParams }: JadwalPageProps) {
       initialExists={exists}
       initialRecord={record}
       initialProfile={profile}
+      initialPartnerBotEnabled={partnerBotEnabled}
     />
   );
 }

@@ -81,6 +81,7 @@ const REDIS_KEYS = {
   attendanceProcessing: (dateWib: string, stage: AttendanceStage) =>
     `absen:processing:${dateWib}:${stage}`,
   botPaused: "bot:config:paused",
+  waPartnerBotEnabled: "wa:partner_bot_enabled",
   botRecipient: "bot:config:recipient",
   botSender: "bot:config:sender",
   botCustomMessage: "bot:config:custom_message",
@@ -1418,7 +1419,49 @@ export interface DashboardRawSnapshot {
   icsConfig: AttendanceIcsConfig;
   healthLastError: BotHealthErrorRecord | null;
   cronHealth: CronHealthSummary;
+  partnerBotEnabled: boolean;
   version: string;
+}
+
+export type PartnerBotActor = "partner_wa" | "owner_wa" | "web_jadwal" | "web_admin";
+
+export function parsePartnerBotEnabledRaw(raw: unknown): boolean {
+  if (raw === false || raw === "false" || raw === 0 || raw === "0") {
+    return false;
+  }
+  return true;
+}
+
+export async function getPartnerBotEnabled(): Promise<boolean> {
+  const redis = getRedis();
+  const raw = await redis.get<unknown>(REDIS_KEYS.waPartnerBotEnabled);
+  return parsePartnerBotEnabledRaw(raw);
+}
+
+export async function setPartnerBotEnabled(
+  enabled: boolean,
+  actor: PartnerBotActor,
+): Promise<boolean> {
+  const redis = getRedis();
+  await redis.set(REDIS_KEYS.waPartnerBotEnabled, enabled ? "true" : "false");
+
+  const actorLabels: Record<PartnerBotActor, string> = {
+    partner_wa: "WA pasangan",
+    owner_wa: "WA admin",
+    web_jadwal: "halaman /jadwal",
+    web_admin: "dashboard",
+  };
+  const viaLabel = actorLabels[actor];
+
+  await appendActivityLog({
+    type: "bot_pause",
+    summary: enabled
+      ? `Auto-reply chat bot WA pasangan diaktifkan kembali (via ${viaLabel}).`
+      : `Auto-reply chat bot WA pasangan dijeda (via ${viaLabel}).`,
+    result: "success",
+  });
+
+  return enabled;
 }
 
 // Ambil seluruh state dashboard dalam 1 round-trip HTTP pipeline untuk efisiensi kuota Upstash REST.
@@ -1447,6 +1490,7 @@ export async function getDashboardSnapshotViaPipeline(
   pipeline.get(REDIS_KEYS.botHealthLastError);
   pipeline.get(REDIS_KEYS.botWeeklyOffDays);
   pipeline.hgetall(REDIS_KEYS.botActiveOverrides);
+  pipeline.get(REDIS_KEYS.waPartnerBotEnabled);
 
   const results = await pipeline.exec<unknown[]>();
 
@@ -1612,6 +1656,8 @@ export async function getDashboardSnapshotViaPipeline(
     }
   }
 
+  const partnerBotEnabled = parsePartnerBotEnabledRaw(results[18]);
+
   return {
     attendance,
     sentMap,
@@ -1628,6 +1674,7 @@ export async function getDashboardSnapshotViaPipeline(
     icsConfig,
     healthLastError,
     cronHealth,
+    partnerBotEnabled,
     version,
   };
 }

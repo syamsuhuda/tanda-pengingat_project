@@ -262,6 +262,7 @@ export interface DashboardStatusData {
   pauseConfig: BotPauseConfig;
   cronHealth: CronHealthSummary;
   botHealth: BotHealthSummary;
+  partnerBotEnabled: boolean;
   logs: ActivityLogEntry[];
 }
 

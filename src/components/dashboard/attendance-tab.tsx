@@ -1239,6 +1239,7 @@ export function AttendanceTab({
               senderName={data.senderName}
               schedule={data.schedule}
               icsConfig={data.icsConfig}
+              partnerBotEnabled={data.partnerBotEnabled}
               onRecipientUpdated={onRecipientUpdated}
               onConfigChanged={onRefresh}
             />

@@ -14,6 +14,7 @@ import {
   saveScheduleMonth,
 } from "@/lib/schedule-store";
 import { getScheduleAccessState, hasScheduleAccess } from "@/lib/security";
+import { getPartnerBotEnabled } from "@/lib/store";
 import { getTodayWibDate } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
@@ -39,10 +40,11 @@ export async function GET(request: Request) {
         ? requestedMonth
         : getTodayWibDate().slice(0, 7);
 
-    const [{ record, exists }, savedMonths, profile] = await Promise.all([
+    const [{ record, exists }, savedMonths, profile, partnerBotEnabled] = await Promise.all([
       getScheduleMonth(month),
       listSavedScheduleMonths(),
       getScheduleProfile(),
+      getPartnerBotEnabled(),
     ]);
 
     return withNoStore(
@@ -53,6 +55,7 @@ export async function GET(request: Request) {
         counts: computeShiftCounts(record.days),
         savedMonths,
         profile,
+        partnerBotEnabled,
       }),
     );
   } catch (error) {

@@ -2,7 +2,12 @@ import { getAppBaseUrl } from "./env";
 import { computeShiftCounts, type ScheduleDayEntry, type ScheduleProfile } from "./schedule-schema";
 import { formatMonthIndonesian, getScheduleMonth, getScheduleProfile } from "./schedule-store";
 import { createScheduleAccessToken } from "./security";
-import { confirmAttendanceForToday, getTodayAttendanceSummary } from "./store";
+import {
+  confirmAttendanceForToday,
+  getPartnerBotEnabled,
+  getTodayAttendanceSummary,
+  setPartnerBotEnabled,
+} from "./store";
 import {
   formatIsoToWibTime,
   formatWibDateCompactIndonesian,
@@ -14,6 +19,9 @@ import {
 export type WaSenderRole = "partner" | "owner";
 
 export type WaIntentType =
+  | "bot_toggle"
+  | "bot_status"
+  | "bot_paused"
   | "owner_attendance_blocked"
   | "attendance_status"
   | "attendance_confirm"
@@ -28,7 +36,8 @@ export type WaIntentType =
 
 export interface WaIntentResult {
   intent: WaIntentType;
-  replyText: string;
+  ignored?: boolean;
+  replyText: string | null;
 }
 
 const NEGATION_OR_QUESTION_REGEX =
@@ -127,6 +136,83 @@ export async function resolveWhatsAppWebhookIntent(params: {
   const strippedCleaned = stripTrailingPunctuation(cleaned);
   const strippedNormalized = stripTrailingPunctuation(normalized);
   const todayWib = getTodayWibDate();
+
+  // 0A) Perintah Toggle / Status Bot untuk PASANGAN (role === "partner")
+  if (role === "partner") {
+    if (normalized === "/bot off" || normalized === "/bot mati") {
+      await setPartnerBotEnabled(false, "partner_wa");
+      return {
+        intent: "bot_toggle",
+        ignored: false,
+        replyText:
+          "Auto-reply bot dijeda sementara. Sekarang kamu bisa chat biasa tanpa memicu perintah otomatis.\n\nKetik */bot on* kapan saja jika ingin menyalakan bot lagi.",
+      };
+    }
+
+    if (normalized === "/bot on" || normalized === "/bot nyala") {
+      await setPartnerBotEnabled(true, "partner_wa");
+      return {
+        intent: "bot_toggle",
+        ignored: false,
+        replyText:
+          "Auto-reply bot sudah aktif kembali! Ketik *menu* untuk melihat daftar perintah jadwal & absen.",
+      };
+    }
+
+    if (normalized === "/bot status") {
+      const enabled = await getPartnerBotEnabled();
+      return {
+        intent: "bot_status",
+        ignored: false,
+        replyText: enabled
+          ? "Auto-reply bot saat ini sedang *Aktif*.\nKetik */bot off* kapan saja untuk menjeda."
+          : "Auto-reply bot saat ini sedang *Dijeda*.\nKetik */bot on* kapan saja untuk menyalakan kembali.",
+      };
+    }
+
+    // GATE SAAT STATUS OFF: abaikan semua pesan lain dari pasangan tanpa membalas apa pun.
+    const partnerBotEnabled = await getPartnerBotEnabled();
+    if (!partnerBotEnabled) {
+      return {
+        intent: "bot_paused",
+        ignored: true,
+        replyText: null,
+      };
+    }
+  }
+
+  // 0B) Perintah Toggle / Status Bot untuk OWNER (role === "owner", via /jadwal)
+  if (role === "owner" && hasJadwalPrefix) {
+    if (cleaned === "bot off") {
+      await setPartnerBotEnabled(false, "owner_wa");
+      return {
+        intent: "bot_toggle",
+        ignored: false,
+        replyText:
+          "Auto-reply chat bot WA pasangan dijeda sementara. Pengingat absen harian tetap berjalan normal, dan kamu tetap bisa cek jadwal dengan /jadwal.",
+      };
+    }
+
+    if (cleaned === "bot on") {
+      await setPartnerBotEnabled(true, "owner_wa");
+      return {
+        intent: "bot_toggle",
+        ignored: false,
+        replyText: "Auto-reply chat bot WA pasangan sudah diaktifkan kembali!",
+      };
+    }
+
+    if (cleaned === "bot status") {
+      const enabled = await getPartnerBotEnabled();
+      return {
+        intent: "bot_status",
+        ignored: false,
+        replyText: enabled
+          ? "Auto-reply chat bot WA pasangan saat ini: *Aktif*."
+          : "Auto-reply chat bot WA pasangan saat ini: *Dijeda*.",
+      };
+    }
+  }
 
   // 1) Guard Role Owner untuk Intent Absen (STRICT READ-ONLY SCHEDULE)
   if (
@@ -386,6 +472,6 @@ export async function resolveWhatsAppWebhookIntent(params: {
   return {
     intent: "fallback",
     replyText:
-      "Bisa pakai kata kunci ini ya:\n• *udah absen* (catat hadir hari ini)\n• *hari ini* / *besok* / *lusa*\n• *minggu ini* (7 hari ke depan)\n• *libur* (daftar libur bulan ini)\n• *jadwal* (rekap & link kalender)",
+      "Bisa pakai kata kunci ini ya:\n• *udah absen* (catat hadir hari ini)\n• *hari ini* / *besok* / *lusa*\n• *minggu ini* (7 hari ke depan)\n• *libur* (daftar libur bulan ini)\n• *jadwal* (rekap & link kalender)\n• */bot off* — jeda auto-reply sementara",
   };
 }

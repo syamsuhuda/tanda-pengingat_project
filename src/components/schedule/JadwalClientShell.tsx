@@ -130,6 +130,7 @@ interface JadwalClientShellProps {
   initialExists: boolean;
   initialRecord: ScheduleMonthRecord;
   initialProfile: ScheduleProfile;
+  initialPartnerBotEnabled: boolean;
 }
 
 export function JadwalClientShell({
@@ -137,10 +138,13 @@ export function JadwalClientShell({
   initialExists,
   initialRecord,
   initialProfile,
+  initialPartnerBotEnabled,
 }: JadwalClientShellProps) {
   const [month, setMonth] = useState(initialMonth);
   const [monthExists, setMonthExists] = useState(initialExists);
   const [serverUpdatedAt, setServerUpdatedAt] = useState(initialRecord.updatedAt);
+  const [partnerBotEnabled, setPartnerBotEnabled] = useState(initialPartnerBotEnabled);
+  const [togglingBot, setTogglingBot] = useState(false);
   const [days, setDays] = useState<ScheduleDayEntry[]>(initialRecord.days);
   const [legend, setLegend] = useState<ScheduleLegendItem[]>(initialRecord.legend);
   const [reportedOffTotal, setReportedOffTotal] = useState<number | null>(
@@ -245,9 +249,13 @@ export function JadwalClientShell({
       if (!response.ok) return;
       const body = (await response.json()) as {
         ok: boolean;
-        data?: { exists: boolean; record: ScheduleMonthRecord };
+        data?: { exists: boolean; record: ScheduleMonthRecord; partnerBotEnabled?: boolean };
       };
       if (!body.ok || !body.data) return;
+
+      if (typeof body.data.partnerBotEnabled === "boolean" && !togglingBot) {
+        setPartnerBotEnabled(body.data.partnerBotEnabled);
+      }
 
       const remoteRec = body.data.record;
       const remoteExists = body.data.exists;
@@ -272,6 +280,7 @@ export function JadwalClientShell({
     parsing,
     saving,
     serverUpdatedAt,
+    togglingBot,
   ]);
 
   useEffect(() => {
@@ -755,6 +764,48 @@ export function JadwalClientShell({
       });
     } finally {
       setIsSendingWa(false);
+    }
+  }
+
+  async function handleTogglePartnerBot() {
+    const nextEnabled = !partnerBotEnabled;
+    setTogglingBot(true);
+    setFeedback(null);
+
+    try {
+      const response = await fetch("/api/whatsapp/bot-toggle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: nextEnabled }),
+      });
+      const body = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        partnerBotEnabled?: boolean;
+        message?: string;
+      } | null;
+
+      if (!response.ok || !body?.ok) {
+        setFeedback({
+          kind: "err",
+          text: body?.message ?? "Gagal mengubah status auto-reply bot.",
+        });
+        return;
+      }
+
+      setPartnerBotEnabled(Boolean(body.partnerBotEnabled));
+      setFeedback({
+        kind: "ok",
+        text: body.partnerBotEnabled
+          ? "Auto-reply chat bot WA diaktifkan kembali!"
+          : "Auto-reply chat bot WA dijeda sementara.",
+      });
+    } catch {
+      setFeedback({
+        kind: "err",
+        text: "Koneksi bermasalah saat mengubah status bot.",
+      });
+    } finally {
+      setTogglingBot(false);
     }
   }
 
@@ -1364,6 +1415,39 @@ export function JadwalClientShell({
             <span className="text-[11px] text-blue-200/70">
               Tip: ketuk kotak tanggal untuk ubah shift &amp; warna seragam khusus
             </span>
+          </div>
+
+          {/* Baris 3B: Toggle Auto-Reply Chat Bot WA */}
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#051336]/60 px-3.5 py-2.5">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-white sm:text-sm">
+                Auto-Reply Chat Bot WA
+              </p>
+              <p className="mt-0.5 text-[11px] text-blue-200/75">
+                {partnerBotEnabled
+                  ? "Aktif (balas perintah jadwal & absen otomatis)"
+                  : "Dijeda (chat biasa tidak akan memicu bot)"}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={partnerBotEnabled}
+              aria-label="Toggle Auto-Reply Chat Bot WA"
+              disabled={togglingBot}
+              onClick={() => void handleTogglePartnerBot()}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors disabled:opacity-60 ${
+                partnerBotEnabled
+                  ? "border-emerald-400/50 bg-emerald-500"
+                  : "border-white/20 bg-slate-700"
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
+                  partnerBotEnabled ? "translate-x-6" : "translate-x-1"
+                }`}
+              />
+            </button>
           </div>
 
           {/* Baris 4: Aksi Utama (2 kolom) + Aksi Ekspor & Kelola (3 kolom) */}

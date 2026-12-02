@@ -30,6 +30,7 @@ interface BotSettingsCardProps {
   senderName: string;
   schedule: AttendanceScheduleConfig;
   icsConfig: AttendanceIcsConfig;
+  partnerBotEnabled: boolean;
   onRecipientUpdated: (next: ActiveRecipientConfig) => Promise<void>;
   onConfigChanged: () => Promise<void>;
 }
@@ -92,10 +93,12 @@ export function BotSettingsCard({
   senderName,
   schedule,
   icsConfig,
+  partnerBotEnabled,
   onRecipientUpdated,
   onConfigChanged,
 }: BotSettingsCardProps) {
   const [subTab, setSubTab] = useState<SettingsSubTab>("identity");
+  const [togglingPartnerBot, setTogglingPartnerBot] = useState(false);
 
   const [name, setName] = useState(recipient.name);
   const [email, setEmail] = useState(recipient.email);
@@ -721,6 +724,50 @@ export function BotSettingsCard({
           >
             {savingIdentity ? "Menyimpan..." : "Simpan Identitas"}
           </button>
+
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/70 px-3.5 py-2.5">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[var(--ink)]">
+                Auto-Reply Chat WA (Pasangan)
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+                Jika dimatikan, pasangan bisa chat biasa ke nomor bot tanpa memicu perintah otomatis. Pengingat absen harian tetap berjalan.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={partnerBotEnabled}
+              aria-label="Toggle Auto-Reply Chat WA Pasangan"
+              disabled={togglingPartnerBot}
+              onClick={async () => {
+                setTogglingPartnerBot(true);
+                try {
+                  const res = await fetch("/api/whatsapp/bot-toggle", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ enabled: !partnerBotEnabled }),
+                  });
+                  if (res.ok) {
+                    await onConfigChanged();
+                  }
+                } finally {
+                  setTogglingPartnerBot(false);
+                }
+              }}
+              className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors disabled:opacity-60 ${
+                partnerBotEnabled
+                  ? "border-[var(--success-border)] bg-emerald-500"
+                  : "border-[var(--border-control)] bg-[var(--surface-muted)]"
+              }`}
+            >
+              <span
+                className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-xs transition-transform ${
+                  partnerBotEnabled ? "translate-x-6" : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
         </form>
       ) : subTab === "test_wa" ? (
         <div className="mt-4 space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/70 p-3.5">

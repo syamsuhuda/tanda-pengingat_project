@@ -188,6 +188,7 @@ export async function GET(request: Request) {
       pauseConfig: snapshot.pauseConfig,
       cronHealth: snapshot.cronHealth,
       botHealth,
+      partnerBotEnabled: snapshot.partnerBotEnabled,
       logs: snapshot.logs,
     };
 
