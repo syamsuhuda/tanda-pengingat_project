@@ -40,31 +40,70 @@ export interface WaIntentResult {
   replyText: string | null;
 }
 
-const NEGATION_OR_QUESTION_REGEX =
-  /\b(belum|blm|gak|ga|nggak|enggak|tidak|tdk|bukan|jangan|jgn|lupa|nanti|ntar|bentar|sebentar|besok|lusa|kapan|gimana)\b|\?/i;
+const NEGATION_OR_PENDING_REGEX =
+  /\b(belum|blm|gak|ga|nggak|enggak|tidak|tdk|bukan|jangan|jgn|lupa|nanti|ntar|bentar|sebentar|mau|otw|bentaran|besok|lusa|kapan|gimana)\b/i;
 
-const CONFIRM_PHRASES = new Set([
+const STATUS_NEGATION_REGEX = /\b(belum|blm|gak|ga|nggak|enggak|tidak|tdk)\b/i;
+
+const CONFIRM_PAIR_FORWARD_REGEX =
+  /\b(udah|sudah|sdh|dah|dh|done|beres|kelar|selesai|baru|barusan)\s+(absen|hadir|presensi)\b/i;
+
+const CONFIRM_PAIR_REVERSE_REGEX =
+  /\b(absen|hadir|presensi)\s+(udah|sudah|sdh|dah|done|beres|kelar|selesai)\b/i;
+
+const CORE_CONFIRM_WORDS = new Set([
   "udah",
   "sudah",
+  "sdh",
+  "dah",
   "hadir",
   "absen",
-  "udah absen",
-  "sudah absen",
-  "aku udah",
-  "aku sudah",
-  "aku udah absen",
-  "aku sudah absen",
   "done",
-  "done absen",
   "beres",
-  "beres absen",
-  "sudah hadir",
-  "udah hadir",
 ]);
 
-const THANKS_PHRASES = new Set([
+const FILLER_WORDS = new Set([
+  "aku",
+  "ak",
+  "sy",
+  "saya",
+  "nih",
+  "ni",
+  "ya",
+  "yaa",
+  "kok",
+  "dong",
+  "dunk",
+  "lah",
+  "loh",
+  "tadi",
+  "barusan",
+  "kan",
+  "sayang",
+  "syang",
+  "syg",
+  "cyank",
+  "cank",
+  "ayang",
+  "ayg",
+  "beb",
+  "babe",
+  "mas",
+  "kak",
+  "by",
+  "bby",
+  "say",
+  "cinta",
+  "bot",
+  "min",
+  "ok",
+  "oke",
+  "siap",
+]);
+
+const THANKS_TRIGGER_WORDS = new Set([
   "makasih",
-  "terima kasih",
+  "terima",
   "thanks",
   "tq",
   "oke",
@@ -73,8 +112,141 @@ const THANKS_PHRASES = new Set([
   "sip",
 ]);
 
-function stripTrailingPunctuation(text: string): string {
-  return text.replace(/[.!,~]+$/g, "").trim();
+const THANKS_ALLOWED_WORDS = new Set([
+  ...THANKS_TRIGGER_WORDS,
+  "kasih",
+  "thank",
+  "you",
+]);
+
+export function sanitizeWaText(rawText: string): {
+  hasQuestionMark: boolean;
+  slashNormalized: string;
+  cleanedText: string;
+  stretchedNormalized: string;
+} {
+  const hasQuestionMark = rawText.includes("?");
+  const slashNormalized = rawText.trim().toLowerCase().replace(/\s+/g, " ");
+
+  const cleanedText = rawText
+    .toLowerCase()
+    .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D|[\u{1F3FB}-\u{1F3FF}]/gu, " ")
+    .replace(/[^a-z0-9\s/]/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  // Ringkas huruf berulang >= 3x berturut-turut menjadi 1 huruf (tanpa merusak huruf ganda normal seperti "minggu"/"tanggal").
+  const stretchedNormalized = cleanedText.replace(/(.)\1{2,}/g, "$1");
+
+  return {
+    hasQuestionMark,
+    slashNormalized,
+    cleanedText,
+    stretchedNormalized,
+  };
+}
+
+export function classifyWhatsAppIntent(params: {
+  text: string;
+  role: WaSenderRole;
+}): WaIntentType {
+  const { role } = params;
+  const { hasQuestionMark, slashNormalized, stretchedNormalized } = sanitizeWaText(params.text);
+
+  const hasJadwalPrefix = /^\/jadwal\b/i.test(slashNormalized);
+  const cleanedForIntent = stretchedNormalized.replace(/^\/jadwal\b\s*/i, "").trim();
+
+  // 1) Guard Role Owner untuk Intent Absen (STRICT READ-ONLY SCHEDULE)
+  if (
+    role === "owner" &&
+    /\b(absen|hadir|udah|sudah|done|konfirmasi)\b/i.test(
+      cleanedForIntent || stretchedNormalized,
+    )
+  ) {
+    return "owner_attendance_blocked";
+  }
+
+  // 2) Cek Status Absen (khusus partner)
+  if (
+    role === "partner" &&
+    (/\b(udah absen belum|sudah absen belum|status absen|cek absen)\b/i.test(cleanedForIntent) ||
+      (/\b(absen|hadir|presensi)\b/i.test(cleanedForIntent) &&
+        (hasQuestionMark || STATUS_NEGATION_REGEX.test(stretchedNormalized))))
+  ) {
+    return "attendance_status";
+  }
+
+  // 3) Konfirmasi Absen (khusus partner, 2 lapis anti false-positive)
+  if (
+    role === "partner" &&
+    !hasQuestionMark &&
+    !NEGATION_OR_PENDING_REGEX.test(stretchedNormalized)
+  ) {
+    // Lapis A: Frasa konfirmasi 2 kata di mana saja dalam kalimat
+    if (
+      CONFIRM_PAIR_FORWARD_REGEX.test(cleanedForIntent) ||
+      CONFIRM_PAIR_REVERSE_REGEX.test(cleanedForIntent)
+    ) {
+      return "attendance_confirm";
+    }
+
+    // Lapis B: Kata tunggal konfirmasi + kata santai/panggilan opsional (<= 3 kata)
+    const tokens = cleanedForIntent.split(" ").filter((t) => t.length > 0);
+    if (
+      tokens.length >= 1 &&
+      tokens.length <= 3 &&
+      tokens.some((t) => CORE_CONFIRM_WORDS.has(t)) &&
+      tokens.every((t) => CORE_CONFIRM_WORDS.has(t) || FILLER_WORDS.has(t))
+    ) {
+      return "attendance_confirm";
+    }
+  }
+
+  // 4) Shift Hari Ini (menang atas "libur" jika kalimatnya "hari ini libur gak?")
+  if (/\b(hari ini|sekarang|today)\b/i.test(cleanedForIntent)) {
+    return "schedule_today";
+  }
+
+  // 5) Shift Besok / Lusa (menang atas "libur" jika kalimatnya "besok libur gak?")
+  if (/\b(besok|bsk)\b/i.test(cleanedForIntent)) {
+    return "schedule_tomorrow";
+  }
+
+  if (/\blusa\b/i.test(cleanedForIntent)) {
+    return "schedule_day_after";
+  }
+
+  // 6) Jadwal 7 Hari ke Depan
+  if (/\b(minggu ini|pekan ini|7 hari|seminggu)\b/i.test(cleanedForIntent)) {
+    return "schedule_week";
+  }
+
+  // 7) Daftar Libur & Cuti Bulan Ini
+  if (/\b(libur|cuti|off)\b/i.test(cleanedForIntent)) {
+    return "schedule_off_days";
+  }
+
+  // 8) Ringkasan Bulan & Menu Bantuan
+  if (
+    (role === "owner" && hasJadwalPrefix && cleanedForIntent === "") ||
+    /\b(jadwal|bulan ini|rekap|menu|bantuan|help|info|link)\b/i.test(cleanedForIntent) ||
+    (hasJadwalPrefix && cleanedForIntent === "")
+  ) {
+    return "schedule_month";
+  }
+
+  // 9) Ucapan Terima Kasih / Respon Singkat (+ panggilan santai)
+  const ackTokens = cleanedForIntent.split(" ").filter((t) => t.length > 0);
+  if (
+    ackTokens.length >= 1 &&
+    ackTokens.length <= 4 &&
+    ackTokens.some((t) => THANKS_TRIGGER_WORDS.has(t)) &&
+    ackTokens.every((t) => THANKS_ALLOWED_WORDS.has(t) || FILLER_WORDS.has(t))
+  ) {
+    return "thanks_or_ack";
+  }
+
+  return "fallback";
 }
 
 function buildScheduleDirectLink(profile: ScheduleProfile, requestOrigin?: string): string {
@@ -130,16 +302,14 @@ export async function resolveWhatsAppWebhookIntent(params: {
   requestOrigin?: string;
 }): Promise<WaIntentResult> {
   const { role, requestOrigin } = params;
-  const normalized = params.text.trim().toLowerCase().replace(/\s+/g, " ");
-  const hasJadwalPrefix = /^\/jadwal\b/i.test(normalized);
-  const cleaned = normalized.replace(/^\/jadwal\b\s*/i, "").trim();
-  const strippedCleaned = stripTrailingPunctuation(cleaned);
-  const strippedNormalized = stripTrailingPunctuation(normalized);
+  const { slashNormalized } = sanitizeWaText(params.text);
+  const hasJadwalPrefix = /^\/jadwal\b/i.test(slashNormalized);
+  const slashCleaned = slashNormalized.replace(/^\/jadwal\b\s*/i, "").trim();
   const todayWib = getTodayWibDate();
 
   // 0A) Perintah Toggle / Status Bot untuk PASANGAN (role === "partner")
   if (role === "partner") {
-    if (normalized === "/bot off" || normalized === "/bot mati") {
+    if (slashNormalized === "/bot off" || slashNormalized === "/bot mati") {
       await setPartnerBotEnabled(false, "partner_wa");
       return {
         intent: "bot_toggle",
@@ -149,7 +319,7 @@ export async function resolveWhatsAppWebhookIntent(params: {
       };
     }
 
-    if (normalized === "/bot on" || normalized === "/bot nyala") {
+    if (slashNormalized === "/bot on" || slashNormalized === "/bot nyala") {
       await setPartnerBotEnabled(true, "partner_wa");
       return {
         intent: "bot_toggle",
@@ -159,7 +329,7 @@ export async function resolveWhatsAppWebhookIntent(params: {
       };
     }
 
-    if (normalized === "/bot status") {
+    if (slashNormalized === "/bot status") {
       const enabled = await getPartnerBotEnabled();
       return {
         intent: "bot_status",
@@ -183,7 +353,7 @@ export async function resolveWhatsAppWebhookIntent(params: {
 
   // 0B) Perintah Toggle / Status Bot untuk OWNER (role === "owner", via /jadwal)
   if (role === "owner" && hasJadwalPrefix) {
-    if (cleaned === "bot off") {
+    if (slashCleaned === "bot off") {
       await setPartnerBotEnabled(false, "owner_wa");
       return {
         intent: "bot_toggle",
@@ -193,7 +363,7 @@ export async function resolveWhatsAppWebhookIntent(params: {
       };
     }
 
-    if (cleaned === "bot on") {
+    if (slashCleaned === "bot on") {
       await setPartnerBotEnabled(true, "owner_wa");
       return {
         intent: "bot_toggle",
@@ -202,7 +372,7 @@ export async function resolveWhatsAppWebhookIntent(params: {
       };
     }
 
-    if (cleaned === "bot status") {
+    if (slashCleaned === "bot status") {
       const enabled = await getPartnerBotEnabled();
       return {
         intent: "bot_status",
@@ -214,51 +384,39 @@ export async function resolveWhatsAppWebhookIntent(params: {
     }
   }
 
-  // 1) Guard Role Owner untuk Intent Absen (STRICT READ-ONLY SCHEDULE)
-  if (
-    role === "owner" &&
-    /\b(absen|hadir|udah|sudah|done|konfirmasi)\b/i.test(cleaned || normalized)
-  ) {
+  const intent = classifyWhatsAppIntent({ text: params.text, role });
+
+  if (intent === "owner_attendance_blocked") {
     return {
-      intent: "owner_attendance_blocked",
+      intent,
       replyText:
         "Nomor admin hanya untuk mengecek jadwal dinas ya. Konfirmasi absen hanya bisa dilakukan langsung dari nomor penerima.\n\nCoba ketik: /jadwal hari ini, /jadwal besok, /jadwal minggu ini, atau /jadwal libur.",
     };
   }
 
-  // 2) Cek Status Absen (khusus partner)
-  if (
-    role === "partner" &&
-    (/\b(udah absen belum|sudah absen belum|status absen|cek absen)\b/i.test(cleaned) ||
-      (/\babsen\b/i.test(cleaned) && NEGATION_OR_QUESTION_REGEX.test(normalized)))
-  ) {
+  if (intent === "attendance_status") {
     const summary = await getTodayAttendanceSummary(todayWib);
     const dateLabel = formatWibDateIndonesian(todayWib);
 
     if (summary.attendance) {
       return {
-        intent: "attendance_status",
+        intent,
         replyText: `Absen hari ini (${dateLabel}) sudah tercatat hadir jam ${formatIsoToWibTime(summary.attendance.confirmedAt)} ya.`,
       };
     }
     if (summary.offDay.isOff) {
       return {
-        intent: "attendance_status",
+        intent,
         replyText: `Hari ini (${dateLabel}) tercatat libur (${summary.offDay.reasonLabel ?? "hari libur"}), jadi tidak ada kewajiban absen ya.`,
       };
     }
     return {
-      intent: "attendance_status",
+      intent,
       replyText: `Absen hari ini (${dateLabel}) belum tercatat ya. Kalau sudah absen, tinggal balas "udah absen".`,
     };
   }
 
-  // 3) Konfirmasi Absen (khusus partner, anti-negasi ketat)
-  if (
-    role === "partner" &&
-    !NEGATION_OR_QUESTION_REGEX.test(normalized) &&
-    CONFIRM_PHRASES.has(strippedCleaned)
-  ) {
+  if (intent === "attendance_confirm") {
     const result = await confirmAttendanceForToday({
       channel: "wa_chat",
       dateWib: todayWib,
@@ -267,27 +425,26 @@ export async function resolveWhatsAppWebhookIntent(params: {
 
     if (result.status === "off_day") {
       return {
-        intent: "attendance_confirm",
+        intent,
         replyText: `Hari ini (${dateLabel}) tercatat libur (${result.offDay.reasonLabel ?? "hari libur"}), jadi tidak perlu konfirmasi absen ya.`,
       };
     }
 
     if (result.status === "already_confirmed" && result.record) {
       return {
-        intent: "attendance_confirm",
+        intent,
         replyText: `Absen hari ini (${dateLabel}) sudah tercatat sebelumnya jam ${formatIsoToWibTime(result.record.confirmedAt)} ya.`,
       };
     }
 
     const timeLabel = result.record ? formatIsoToWibTime(result.record.confirmedAt) : "sekarang";
     return {
-      intent: "attendance_confirm",
+      intent,
       replyText: `Siap, absen hari ini (${dateLabel}) sudah dicatat jam ${timeLabel}. Pengingat absen berikutnya hari ini otomatis berhenti ya.`,
     };
   }
 
-  // 4) Cek Shift Hari Ini
-  if (/\b(hari ini|shift hari ini|dinas hari ini|sekarang|today)\b/i.test(cleaned)) {
+  if (intent === "schedule_today") {
     const profile = await getScheduleProfile();
     const replyText = await formatSingleDateScheduleReply({
       targetDateWib: todayWib,
@@ -295,11 +452,10 @@ export async function resolveWhatsAppWebhookIntent(params: {
       profile,
       requestOrigin,
     });
-    return { intent: "schedule_today", replyText };
+    return { intent, replyText };
   }
 
-  // 5) Cek Besok / Lusa
-  if (/\bbesok\b/i.test(cleaned)) {
+  if (intent === "schedule_tomorrow") {
     const profile = await getScheduleProfile();
     const tomorrowWib = shiftYmdDate(todayWib, 1);
     const replyText = await formatSingleDateScheduleReply({
@@ -308,10 +464,10 @@ export async function resolveWhatsAppWebhookIntent(params: {
       profile,
       requestOrigin,
     });
-    return { intent: "schedule_tomorrow", replyText };
+    return { intent, replyText };
   }
 
-  if (/\blusa\b/i.test(cleaned)) {
+  if (intent === "schedule_day_after") {
     const profile = await getScheduleProfile();
     const dayAfterWib = shiftYmdDate(todayWib, 2);
     const replyText = await formatSingleDateScheduleReply({
@@ -320,11 +476,10 @@ export async function resolveWhatsAppWebhookIntent(params: {
       profile,
       requestOrigin,
     });
-    return { intent: "schedule_day_after", replyText };
+    return { intent, replyText };
   }
 
-  // 6) Cek Jadwal Minggu Ini (7 Hari ke Depan: H+0..H+6)
-  if (/\b(minggu ini|pekan ini|7 hari|seminggu|jadwal minggu ini)\b/i.test(cleaned)) {
+  if (intent === "schedule_week") {
     const dates = Array.from({ length: 7 }, (_, i) => shiftYmdDate(todayWib, i));
     const uniqueMonths = Array.from(new Set(dates.map((d) => d.slice(0, 7))));
 
@@ -333,15 +488,13 @@ export async function resolveWhatsAppWebhookIntent(params: {
       ...uniqueMonths.map((m) => getScheduleMonth(m)),
     ]);
 
-    const monthMap = new Map(
-      uniqueMonths.map((m, idx) => [m, monthResults[idx]!]),
-    );
+    const monthMap = new Map(uniqueMonths.map((m, idx) => [m, monthResults[idx]!]));
     const anyExists = monthResults.some((r) => r.exists);
 
     if (!anyExists) {
       const link = buildScheduleDirectLink(profile, requestOrigin);
       return {
-        intent: "schedule_week",
+        intent,
         replyText: `Jadwal dinas minggu ini belum diunggah ya.\nBuka tautan ini untuk mengisi atau melihat jadwal:\n${link}`,
       };
     }
@@ -369,13 +522,12 @@ export async function resolveWhatsAppWebhookIntent(params: {
     });
 
     return {
-      intent: "schedule_week",
+      intent,
       replyText: `*Jadwal 7 Hari ke Depan:*\n${lines.join("\n")}`,
     };
   }
 
-  // 7) Cek Tanggal Libur Bulan Ini
-  if (/\b(libur|kapan libur|tanggal libur|cuti|off)\b/i.test(cleaned)) {
+  if (intent === "schedule_off_days") {
     const currentMonth = todayWib.slice(0, 7);
     const [profile, { record, exists }] = await Promise.all([
       getScheduleProfile(),
@@ -385,7 +537,7 @@ export async function resolveWhatsAppWebhookIntent(params: {
     if (!exists) {
       const link = buildScheduleDirectLink(profile, requestOrigin);
       return {
-        intent: "schedule_off_days",
+        intent,
         replyText: `Jadwal dinas bulan ${formatMonthIndonesian(currentMonth)} belum diunggah ya.\nBuka tautan ini untuk melihat atau mengisi jadwal:\n${link}`,
       };
     }
@@ -393,7 +545,7 @@ export async function resolveWhatsAppWebhookIntent(params: {
     const offEntries = record.days.filter((d) => d.shift === "L" || d.shift === "C");
     if (offEntries.length === 0) {
       return {
-        intent: "schedule_off_days",
+        intent,
         replyText: `Belum ada tanggal Libur (L) atau Cuti (C) tercatat pada jadwal ${formatMonthIndonesian(currentMonth)}.`,
       };
     }
@@ -403,17 +555,12 @@ export async function resolveWhatsAppWebhookIntent(params: {
     );
 
     return {
-      intent: "schedule_off_days",
+      intent,
       replyText: `*Daftar Libur/Cuti ${formatMonthIndonesian(currentMonth)} (${offEntries.length} hari):*\n${listLines.join("\n")}`,
     };
   }
 
-  // 8) Ringkasan Bulan & Menu Bantuan
-  if (
-    (role === "owner" && hasJadwalPrefix && cleaned === "") ||
-    /\b(jadwal|bulan ini|rekap|menu|bantuan|help|info|link)\b/i.test(cleaned) ||
-    (hasJadwalPrefix && cleaned === "")
-  ) {
+  if (intent === "schedule_month") {
     const currentMonth = todayWib.slice(0, 7);
     const [profile, { record, exists }] = await Promise.all([
       getScheduleProfile(),
@@ -423,7 +570,7 @@ export async function resolveWhatsAppWebhookIntent(params: {
 
     if (!exists) {
       return {
-        intent: "schedule_month",
+        intent,
         replyText: `Jadwal dinas bulan ${formatMonthIndonesian(currentMonth)} belum diunggah ya.\nBuka tautan ini untuk mengisi jadwal:\n${link}`,
       };
     }
@@ -439,7 +586,7 @@ export async function resolveWhatsAppWebhookIntent(params: {
       .join(" · ");
 
     return {
-      intent: "schedule_month",
+      intent,
       replyText: [
         `*Rekap Jadwal ${formatMonthIndonesian(currentMonth)}*`,
         `Hari ini: ${todayText}`,
@@ -452,15 +599,13 @@ export async function resolveWhatsAppWebhookIntent(params: {
     };
   }
 
-  // 9) Sapaan / Ucapan Terima Kasih Singkat
-  if (THANKS_PHRASES.has(strippedNormalized) || THANKS_PHRASES.has(strippedCleaned)) {
+  if (intent === "thanks_or_ack") {
     return {
-      intent: "thanks_or_ack",
+      intent,
       replyText: "Sama-sama, semangat ya!",
     };
   }
 
-  // 10) Fallback
   if (role === "owner") {
     return {
       intent: "fallback",
