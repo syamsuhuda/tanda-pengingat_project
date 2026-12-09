@@ -91,7 +91,7 @@ export function ItineraryPreview({
     <aside
       aria-labelledby="itinerary-preview-heading"
       className={`stationery-card flex flex-col overflow-hidden ${
-        sticky ? "lg:sticky lg:top-20 lg:max-h-[calc(100dvh-132px)]" : ""
+        sticky ? "lg:sticky lg:top-20 lg:max-h-[calc(100dvh-104px)]" : ""
       }`}
     >
       <div className="candy-stripe-ribbon shrink-0" aria-hidden="true" />

@@ -51,7 +51,8 @@
   --danger-border: var(--ink-primary);
 
   --focus-ring: #3B82F6;
-  --scrollbar-thumb: rgba(30, 41, 59, 0.28);
+  --scrollbar-thumb: rgba(30, 41, 59, 0.22);
+  --scrollbar-thumb-hover: rgba(30, 41, 59, 0.4);
   --scrollbar-track: transparent;
 }
 
@@ -306,12 +307,22 @@
   border-radius: 9999px;
 }
 
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
 .custom-scrollbar::-webkit-scrollbar-button {
   display: none;
 }
 
 .pb-bottom-nav {
   padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px) {
+  .pb-bottom-nav {
+    padding-bottom: 3rem;
+  }
 }
 
 /* GPU-Only Idle Animations (60 FPS, disabled under prefers-reduced-motion) */

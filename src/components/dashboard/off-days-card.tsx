@@ -216,7 +216,7 @@ export function OffDaysCard({
   return (
     <section
       aria-labelledby="off-days-heading"
-      className={`stationery-card p-4 sm:p-6 ${className}`}
+      className={`stationery-card flex h-full min-w-0 flex-col justify-between overflow-hidden p-4 sm:p-6 ${className}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -249,7 +249,7 @@ export function OffDaysCard({
         </div>
 
         <div
-          className="grid grid-cols-7 gap-1.5"
+          className="grid grid-cols-7 gap-1 sm:gap-1.5"
           role="group"
           aria-label="Pilih hari libur rutin mingguan"
         >
@@ -263,7 +263,7 @@ export function OffDaysCard({
                 title={`Libur rutin hari ${option.full}`}
                 disabled={savingWeekly}
                 onClick={() => toggleWeekday(option.day)}
-                className={`tactile-squish flex min-h-[44px] items-center justify-center rounded-xl border-2 border-[#1E293B] text-xs font-extrabold disabled:opacity-50 ${
+                className={`tactile-squish flex min-h-[44px] items-center justify-center rounded-xl border-2 border-[#1E293B] px-0.5 text-[11px] font-extrabold disabled:opacity-50 sm:text-xs ${
                   selected
                     ? "bg-[#3B82F6] text-white"
                     : "bg-[#FAFBFD] text-[#64748B] hover:bg-[#EFF6FF] hover:text-[#1E293B]"

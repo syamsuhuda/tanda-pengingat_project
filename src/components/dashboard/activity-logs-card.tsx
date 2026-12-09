@@ -71,23 +71,25 @@ export function ActivityLogsCard({ logs, className = "" }: ActivityLogsCardProps
   return (
     <section
       aria-labelledby="activity-logs-heading"
-      className={`stationery-card flex flex-col p-4 sm:p-6 ${className}`}
+      className={`stationery-card flex h-full min-w-0 flex-col overflow-hidden p-4 sm:p-6 ${className}`}
     >
-      <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <h2
-            id="activity-logs-heading"
-            className="font-display whitespace-nowrap text-base font-extrabold text-[#1E293B] sm:text-lg"
-          >
-            Aktivitas Terakhir
-          </h2>
-          <span className="font-mono-num inline-flex min-w-[2.25rem] shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] px-2 py-0.5 text-xs font-extrabold text-[#1D4ED8]">
-            {filteredLogs.length}
-          </span>
+      <div className="flex shrink-0 flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <h2
+              id="activity-logs-heading"
+              className="font-display truncate text-base font-extrabold text-[#1E293B] sm:text-lg"
+            >
+              Aktivitas Terakhir
+            </h2>
+            <span className="font-mono-num inline-flex min-w-[2.1rem] shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] px-2 py-0.5 text-xs font-extrabold text-[#1D4ED8]">
+              {filteredLogs.length}
+            </span>
+          </div>
         </div>
 
         <div
-          className="grid w-full grid-cols-3 gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1 sm:flex sm:w-auto sm:shrink-0"
+          className="grid w-full grid-cols-3 gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1"
           role="group"
           aria-label="Filter log aktivitas"
         >
@@ -102,7 +104,7 @@ export function ActivityLogsCard({ logs, className = "" }: ActivityLogsCardProps
               key={item.key}
               type="button"
               onClick={() => setFilter(item.key)}
-              className={`tactile-squish min-h-[36px] whitespace-nowrap rounded-full px-3 text-xs font-extrabold ${
+              className={`tactile-squish min-h-[38px] whitespace-nowrap rounded-full px-2.5 text-xs font-extrabold ${
                 filter === item.key
                   ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
                   : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
@@ -115,16 +117,16 @@ export function ActivityLogsCard({ logs, className = "" }: ActivityLogsCardProps
       </div>
 
       {filteredLogs.length === 0 ? (
-        <div className="stationery-dashed-box mt-4 flex min-h-[180px] flex-1 items-center justify-center p-5 text-center text-xs font-medium text-[#64748B] lg:min-h-[260px]">
+        <div className="stationery-dashed-box mt-4 flex min-h-[200px] flex-1 items-center justify-center p-5 text-center text-xs font-medium text-[#64748B] lg:min-h-[280px]">
           {logs.length === 0
             ? "Belum ada aktivitas tercatat nih. Riwayat cron, konfirmasi, dan undangan bakal muncul di sini."
             : "Belum ada aktivitas di filter ini."}
         </div>
       ) : (
-        <div className="relative mt-4 lg:flex-1 lg:min-h-[260px]">
+        <div className="relative mt-4 min-h-[260px] flex-1">
           <ul
             ref={scrollContainerRef}
-            className="custom-scrollbar max-h-[380px] space-y-2 overflow-y-auto overscroll-y-contain pr-1.5 lg:absolute lg:inset-0 lg:max-h-none"
+            className="custom-scrollbar max-h-[420px] space-y-2 overflow-y-auto overscroll-y-contain pr-1.5 lg:absolute lg:inset-0 lg:max-h-none"
           >
             {filteredLogs.map((entry) => {
               const category = getLogCategory(entry.type);

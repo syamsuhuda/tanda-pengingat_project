@@ -339,7 +339,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch lg:gap-5">
         {/* KOLOM KIRI: Profil Pemilik & Jam Shift */}
-        <section className="stationery-card flex flex-col justify-between p-4 sm:p-6 lg:col-span-6">
+        <section className="stationery-card flex min-w-0 flex-col justify-between overflow-hidden p-4 sm:p-6 lg:col-span-6">
           <div>
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
@@ -464,9 +464,9 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                   return (
                     <div
                       key={code}
-                      className="grid grid-cols-12 items-center gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] px-3 py-2"
+                      className="flex flex-col gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] px-3 py-2.5 sm:grid sm:grid-cols-12 sm:items-center sm:py-2"
                     >
-                      <div className="col-span-4 flex items-center gap-2">
+                      <div className="flex items-center gap-2 sm:col-span-4">
                         <span
                           className={`inline-flex h-8 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] text-xs font-extrabold ${SHIFT_CODE_PILL_STYLE[code]}`}
                         >
@@ -484,23 +484,20 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                         </div>
                       </div>
 
-                      <div className="col-span-4">
+                      <div className="grid grid-cols-2 gap-2 sm:col-span-8">
                         <input
                           type="time"
                           aria-label={`Jam mulai shift ${code}`}
                           value={cfg.start}
                           onChange={(e) => updateShiftTimeField(code, "start", e.target.value)}
-                          className="stationery-input font-mono-num min-h-[38px] w-full px-2 text-xs font-bold"
+                          className="stationery-input font-mono-num min-h-[40px] w-full min-w-0 px-2 text-xs font-bold"
                         />
-                      </div>
-
-                      <div className="col-span-4">
                         <input
                           type="time"
                           aria-label={`Jam selesai shift ${code}`}
                           value={cfg.end}
                           onChange={(e) => updateShiftTimeField(code, "end", e.target.value)}
-                          className="stationery-input font-mono-num min-h-[38px] w-full px-2 text-xs font-bold"
+                          className="stationery-input font-mono-num min-h-[40px] w-full min-w-0 px-2 text-xs font-bold"
                         />
                       </div>
                     </div>
@@ -528,7 +525,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
         {/* KOLOM KANAN: Tautan Akses & Ringkasan Bulan Aktif */}
         <div className="flex flex-col gap-4 lg:col-span-6 lg:gap-5">
           {/* Kartu 1: Tautan Akses Khusus /jadwal */}
-          <section className="stationery-card p-4 sm:p-6">
+          <section className="stationery-card min-w-0 overflow-hidden p-4 sm:p-6">
             <div className="flex items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DCFCE7] text-[#166534]">
                 <ShieldCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
@@ -608,11 +605,11 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
           </section>
 
           {/* Kartu 2: Ringkasan Jadwal Bulan Aktif */}
-          <section className="stationery-card flex flex-1 flex-col justify-between p-4 sm:p-6">
+          <section className="stationery-card flex min-w-0 flex-1 flex-col justify-between overflow-hidden p-4 sm:p-6">
             <div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
                     <CalendarDays className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                   </span>
                   <h2 className="font-display text-base font-extrabold text-[#1E293B] sm:text-lg">
@@ -620,7 +617,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                   </h2>
                 </div>
 
-                <div className="inline-flex items-center gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-0.5">
+                <div className="inline-flex w-full items-center justify-between gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-0.5 sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
@@ -630,7 +627,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                   >
                     <ChevronLeft className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
                   </button>
-                  <span className="font-mono-num min-w-[116px] text-center text-xs font-extrabold text-[#1E293B]">
+                  <span className="font-mono-num min-w-[110px] text-center text-xs font-extrabold text-[#1E293B]">
                     {loadingMonth ? "Memuat..." : formatMonthLabel(selectedMonth)}
                   </span>
                   <button
@@ -659,7 +656,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-5 gap-2">
+                  <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
                     {(
                       [
                         { label: "Pagi", val: monthCounts.P, cls: "bg-[#DBEAFE] text-[#1D4ED8]" },
@@ -671,10 +668,10 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                     ).map((pill) => (
                       <div
                         key={pill.label}
-                        className={`rounded-2xl border-2 border-[#1E293B] px-1.5 py-2.5 text-center ${pill.cls}`}
+                        className={`min-w-0 rounded-2xl border-2 border-[#1E293B] px-1 py-2 text-center sm:px-1.5 sm:py-2.5 ${pill.cls}`}
                       >
-                        <div className="text-[11px] font-bold">{pill.label}</div>
-                        <div className="font-mono-num mt-0.5 text-lg font-extrabold">
+                        <div className="truncate text-[10px] font-bold sm:text-[11px]">{pill.label}</div>
+                        <div className="font-mono-num mt-0.5 text-base font-extrabold sm:text-lg">
                           {pill.val}
                         </div>
                       </div>

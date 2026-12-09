@@ -966,103 +966,107 @@ export function AttendanceTab({
             </div>
           ) : null}
 
-          {/* Tombol Aksi Cepat Kapsul */}
-          <div className="mt-4 flex flex-wrap items-center gap-2 border-t-2 border-[#1E293B] pt-4">
-            <button
-              type="button"
-              onClick={() => setManualModalOpen(true)}
-              className="btn-hero inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-extrabold sm:w-auto"
-            >
-              <Send className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-              <span>Kirim Pengingat Sekarang</span>
-            </button>
-
-            {!isConfirmed ? (
+          {/* Tombol Aksi Cepat Kapsul: 2 Grup Jelas (1 Baris Sejajar di Desktop, Grid Simetris di Mobile) */}
+          <div className="mt-4 flex flex-col gap-2.5 border-t-2 border-[#1E293B] pt-4 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+            {/* Grup Kiri: Aksi Harian */}
+            <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
               <button
                 type="button"
-                onClick={() => void handleManualConfirmToday()}
-                disabled={confirmingManual}
-                className="btn-success-pill inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold disabled:opacity-60 sm:w-auto"
+                onClick={() => setManualModalOpen(true)}
+                className="btn-hero inline-flex min-h-[44px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-xs font-extrabold md:w-auto sm:text-[13px]"
               >
-                <CheckCircle2 className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-                <span>{confirmingManual ? "Menyimpan..." : "Tandai Sudah Absen"}</span>
+                <Send className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+                <span>Kirim Pengingat Sekarang</span>
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setResetDialogOpen(true)}
-                className="btn-secondary inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold sm:w-auto"
-              >
-                <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                <span>Reset Status</span>
-              </button>
-            )}
 
-            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-              <button
-                type="button"
-                disabled={quickOffBusy !== null}
-                onClick={() => void toggleQuickOffDay("today")}
-                title={
-                  isTodayOff && (todayOffStatus.source === "weekly" || todayOffStatus.source === "both")
-                    ? "Aktifkan pengingat khusus hari ini tanpa mengubah jadwal libur rutin minggu depan"
-                    : undefined
-                }
-                className={`tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border-2 border-[#1E293B] px-3.5 text-xs font-bold disabled:opacity-50 ${
-                  isTodayOff
-                    ? "bg-[#DBEAFE] text-[#1D4ED8]"
-                    : todayOffStatus.overriddenActive
-                      ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                      : "bg-white text-[#1E293B] hover:bg-[#EFF6FF]"
-                }`}
-              >
-                <CalendarOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                <span className="truncate">
-                  {quickOffBusy === "today"
-                    ? "..."
-                    : isTodayOff
-                      ? todayOffStatus.source === "weekly" || todayOffStatus.source === "both"
-                        ? "Aktifkan Hari Ini"
-                        : "Batal Libur Hari Ini"
+              {!isConfirmed ? (
+                <button
+                  type="button"
+                  onClick={() => void handleManualConfirmToday()}
+                  disabled={confirmingManual}
+                  className="btn-success-pill inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-extrabold disabled:opacity-60 md:w-auto"
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+                  <span>{confirmingManual ? "Menyimpan..." : "Tandai Sudah Absen"}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setResetDialogOpen(true)}
+                  className="btn-secondary inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-extrabold md:w-auto"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span>Reset Status</span>
+                </button>
+              )}
+
+              <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto">
+                <button
+                  type="button"
+                  disabled={quickOffBusy !== null}
+                  onClick={() => void toggleQuickOffDay("today")}
+                  title={
+                    isTodayOff && (todayOffStatus.source === "weekly" || todayOffStatus.source === "both")
+                      ? "Aktifkan pengingat khusus hari ini tanpa mengubah jadwal libur rutin minggu depan"
+                      : undefined
+                  }
+                  className={`tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#1E293B] px-3.5 py-2 text-xs font-bold disabled:opacity-50 ${
+                    isTodayOff
+                      ? "bg-[#DBEAFE] text-[#1D4ED8]"
                       : todayOffStatus.overriddenActive
-                        ? "Kembalikan Libur"
-                        : "Liburkan Hari Ini"}
-                </span>
-              </button>
+                        ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                        : "bg-white text-[#1E293B] hover:bg-[#EFF6FF]"
+                  }`}
+                >
+                  <CalendarOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span className="truncate">
+                    {quickOffBusy === "today"
+                      ? "..."
+                      : isTodayOff
+                        ? todayOffStatus.source === "weekly" || todayOffStatus.source === "both"
+                          ? "Aktifkan Hari Ini"
+                          : "Batal Libur Hari Ini"
+                        : todayOffStatus.overriddenActive
+                          ? "Kembalikan Libur"
+                          : "Liburkan Hari Ini"}
+                  </span>
+                </button>
 
-              <button
-                type="button"
-                disabled={quickOffBusy !== null}
-                onClick={() => void toggleQuickOffDay("tomorrow")}
-                title={
-                  isTomorrowOff && (tomorrowOffStatus.source === "weekly" || tomorrowOffStatus.source === "both")
-                    ? "Aktifkan pengingat khusus besok tanpa mengubah jadwal libur rutin minggu depan"
-                    : undefined
-                }
-                className={`tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border-2 border-[#1E293B] px-3.5 text-xs font-bold disabled:opacity-50 ${
-                  isTomorrowOff
-                    ? "bg-[#DBEAFE] text-[#1D4ED8]"
-                    : tomorrowOffStatus.overriddenActive
-                      ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                      : "bg-white text-[#1E293B] hover:bg-[#EFF6FF]"
-                }`}
-              >
-                <CalendarOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                <span className="truncate">
-                  {quickOffBusy === "tomorrow"
-                    ? "..."
-                    : isTomorrowOff
-                      ? tomorrowOffStatus.source === "weekly" || tomorrowOffStatus.source === "both"
-                        ? "Aktifkan Besok"
-                        : "Batal Libur Besok"
+                <button
+                  type="button"
+                  disabled={quickOffBusy !== null}
+                  onClick={() => void toggleQuickOffDay("tomorrow")}
+                  title={
+                    isTomorrowOff && (tomorrowOffStatus.source === "weekly" || tomorrowOffStatus.source === "both")
+                      ? "Aktifkan pengingat khusus besok tanpa mengubah jadwal libur rutin minggu depan"
+                      : undefined
+                  }
+                  className={`tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#1E293B] px-3.5 py-2 text-xs font-bold disabled:opacity-50 ${
+                    isTomorrowOff
+                      ? "bg-[#DBEAFE] text-[#1D4ED8]"
                       : tomorrowOffStatus.overriddenActive
-                        ? "Kembalikan Libur Besok"
-                        : "Liburkan Besok"}
-                </span>
-              </button>
+                        ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                        : "bg-white text-[#1E293B] hover:bg-[#EFF6FF]"
+                  }`}
+                >
+                  <CalendarOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span className="truncate">
+                    {quickOffBusy === "tomorrow"
+                      ? "..."
+                      : isTomorrowOff
+                        ? tomorrowOffStatus.source === "weekly" || tomorrowOffStatus.source === "both"
+                          ? "Aktifkan Besok"
+                          : "Batal Libur Besok"
+                        : tomorrowOffStatus.overriddenActive
+                          ? "Kembalikan Libur Besok"
+                          : "Liburkan Besok"}
+                  </span>
+                </button>
+              </div>
             </div>
 
-            <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
+            {/* Grup Kanan: Kontrol Bot */}
+            <div className="grid w-full grid-cols-2 gap-2 md:flex md:w-auto md:items-center">
               {pauseDraft ? (
                 <button
                   type="button"
@@ -1072,9 +1076,9 @@ export function AttendanceTab({
                     setPauseNoteExpanded(false);
                     void savePauseConfig(false, pauseNote);
                   }}
-                  className="btn-success-pill inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold disabled:opacity-50 sm:flex-none"
+                  className="btn-success-pill inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-extrabold disabled:opacity-50"
                 >
-                  <Play className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+                  <Play className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
                   <span>{savingPause ? "Mengaktifkan..." : "Aktifkan Bot"}</span>
                 </button>
               ) : (
@@ -1086,9 +1090,9 @@ export function AttendanceTab({
                     setPauseNoteExpanded(true);
                     void savePauseConfig(true, pauseNote);
                   }}
-                  className="btn-warning-pill inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold disabled:opacity-50 sm:flex-none"
+                  className="btn-warning-pill inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-extrabold disabled:opacity-50"
                 >
-                  <Pause className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+                  <Pause className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
                   <span>{savingPause ? "Menjeda..." : "Jeda Bot"}</span>
                 </button>
               )}
@@ -1097,7 +1101,7 @@ export function AttendanceTab({
                 type="button"
                 aria-expanded={pauseNoteExpanded}
                 onClick={() => setPauseNoteExpanded((prev) => !prev)}
-                className="btn-secondary inline-flex min-h-[44px] items-center justify-center rounded-full px-3.5 text-xs font-bold"
+                className="btn-secondary inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-bold"
               >
                 {pauseNoteExpanded ? "Tutup Catatan" : "Catatan Jeda"}
               </button>
@@ -1219,45 +1223,37 @@ export function AttendanceTab({
         onHistoryChanged={onRefresh}
       />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch lg:gap-5">
-        <div className="contents lg:col-span-6 lg:flex lg:flex-col lg:gap-5">
-          <div className="order-1 shrink-0 lg:order-none">
-            <CustomMessageCard
-              customMessage={data.customMessage}
-              recipientName={data.recipient.name}
-              channel={data.recipient.channel}
-              onChanged={onRefresh}
-            />
-          </div>
+      {/* Baris Grid 1: Catatan Kecil & Pengaturan Bot (Sejajar Simetris) */}
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 lg:gap-5">
+        <CustomMessageCard
+          customMessage={data.customMessage}
+          recipientName={data.recipient.name}
+          channel={data.recipient.channel}
+          onChanged={onRefresh}
+        />
 
-          <OffDaysCard
-            todayWib={data.todayWib}
-            tomorrowWib={data.tomorrowWib}
-            upcomingOffDays={data.upcomingOffDays}
-            weeklyOffDays={data.weeklyOffDays}
-            onChanged={onRefresh}
-            className="order-3 flex shrink-0 flex-col lg:order-none"
-          />
-        </div>
+        <BotSettingsCard
+          recipient={data.recipient}
+          senderName={data.senderName}
+          schedule={data.schedule}
+          icsConfig={data.icsConfig}
+          partnerBotEnabled={data.partnerBotEnabled}
+          onRecipientUpdated={onRecipientUpdated}
+          onConfigChanged={onRefresh}
+        />
+      </div>
 
-        <div className="contents lg:col-span-6 lg:flex lg:flex-col lg:gap-5 lg:min-h-0">
-          <div className="order-2 shrink-0 lg:order-none">
-            <BotSettingsCard
-              recipient={data.recipient}
-              senderName={data.senderName}
-              schedule={data.schedule}
-              icsConfig={data.icsConfig}
-              partnerBotEnabled={data.partnerBotEnabled}
-              onRecipientUpdated={onRecipientUpdated}
-              onConfigChanged={onRefresh}
-            />
-          </div>
+      {/* Baris Grid 2: Jadwal Libur & Aktivitas Terakhir (Sejajar Simetris, Tinggi Sama di Desktop) */}
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 lg:gap-5">
+        <OffDaysCard
+          todayWib={data.todayWib}
+          tomorrowWib={data.tomorrowWib}
+          upcomingOffDays={data.upcomingOffDays}
+          weeklyOffDays={data.weeklyOffDays}
+          onChanged={onRefresh}
+        />
 
-          <ActivityLogsCard
-            logs={data.logs}
-            className="order-4 flex flex-col lg:order-none lg:flex-1 lg:min-h-0"
-          />
-        </div>
+        <ActivityLogsCard logs={data.logs} />
       </div>
 
       <ManualTriggerModal

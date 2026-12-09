@@ -987,7 +987,7 @@ export function ItineraryTab({
           {/* 1. Mode & Penerima */}
           <section
             aria-labelledby="recipient-mode-heading"
-            className="stationery-card p-4 sm:p-5"
+            className="stationery-card min-w-0 overflow-hidden p-4 sm:p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2
@@ -1076,14 +1076,14 @@ export function ItineraryTab({
                           channel: opt.value,
                         }))
                       }
-                      className={`tactile-squish inline-flex items-center justify-center gap-1.5 rounded-full px-2 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-45 ${
+                      className={`tactile-squish inline-flex min-w-0 items-center justify-center gap-1 rounded-full px-1.5 text-[11px] font-extrabold disabled:cursor-not-allowed disabled:opacity-45 sm:gap-1.5 sm:px-2 sm:text-xs ${
                         isSelected
                           ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
                           : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
                       }`}
                     >
                       <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                      <span>{opt.label}</span>
+                      <span className="truncate">{opt.label}</span>
                     </button>
                   );
                 })}
@@ -1212,7 +1212,7 @@ export function ItineraryTab({
                   </button>
 
                   {eventChannel !== "whatsapp" ? (
-                    <div className="flex min-w-[210px] flex-1 gap-1.5">
+                    <div className="flex w-full gap-1.5 sm:min-w-[210px] sm:flex-1">
                       <input
                         id="manual-email-input"
                         type="email"
@@ -1311,7 +1311,7 @@ export function ItineraryTab({
           {/* 2. Rangkaian Sesi */}
           <section
             aria-labelledby="sessions-builder-heading"
-            className="stationery-card p-4 sm:p-5"
+            className="stationery-card min-w-0 overflow-hidden p-4 sm:p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2
@@ -1575,7 +1575,7 @@ export function ItineraryTab({
           {/* 3. Judul & Opsi Personalisasi */}
           <section
             aria-labelledby="email-personalization-heading"
-            className="stationery-card p-4 sm:p-5"
+            className="stationery-card min-w-0 overflow-hidden p-4 sm:p-5"
           >
             <div>
               <label

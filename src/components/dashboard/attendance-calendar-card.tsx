@@ -287,7 +287,7 @@ export function AttendanceCalendarCard({
                   >
                     <ChevronLeft className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
                   </button>
-                  <span className="font-mono-num min-w-[120px] px-2 text-center text-xs font-extrabold text-[#1E293B]">
+                  <span className="font-mono-num min-w-[106px] px-1.5 text-center text-xs font-extrabold text-[#1E293B] sm:min-w-[120px] sm:px-2">
                     {formatMonthLabel(activeMonth)}
                   </span>
                   <button
@@ -441,9 +441,9 @@ export function AttendanceCalendarCard({
         {/* PANEL KANAN: 3 Counter Bulanan & Detail Tanggal Terpilih */}
         <div className="flex flex-col justify-between gap-4 border-t-2 border-[#1E293B] bg-[#FAFBFD] p-4 sm:p-6 lg:col-span-5 lg:border-t-0 lg:border-l-2">
           <div className="space-y-3.5">
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="rounded-2xl border-2 border-[#1E293B] bg-[#DCFCE7] p-3">
-                <p className="text-[11px] font-bold text-[#166534]">
+            <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
+              <div className="min-w-0 rounded-2xl border-2 border-[#1E293B] bg-[#DCFCE7] p-2.5 sm:p-3">
+                <p className="truncate text-[11px] font-bold leading-tight text-[#166534]">
                   Sudah Absen
                 </p>
                 <p className="font-mono-num mt-1 text-2xl font-extrabold text-[#166534]">
@@ -451,8 +451,8 @@ export function AttendanceCalendarCard({
                 </p>
               </div>
 
-              <div className="rounded-2xl border-2 border-[#1E293B] bg-[#FEE2E2] p-3">
-                <p className="text-[11px] font-bold text-[#991B1B]">
+              <div className="min-w-0 rounded-2xl border-2 border-[#1E293B] bg-[#FEE2E2] p-2.5 sm:p-3">
+                <p className="truncate text-[11px] font-bold leading-tight text-[#991B1B]">
                   Tidak Absen
                 </p>
                 <p className="font-mono-num mt-1 text-2xl font-extrabold text-[#991B1B]">
@@ -460,8 +460,8 @@ export function AttendanceCalendarCard({
                 </p>
               </div>
 
-              <div className="rounded-2xl border-2 border-[#1E293B] bg-[#DBEAFE] p-3">
-                <p className="text-[11px] font-bold text-[#1D4ED8]">
+              <div className="min-w-0 rounded-2xl border-2 border-[#1E293B] bg-[#DBEAFE] p-2.5 sm:p-3">
+                <p className="truncate text-[11px] font-bold leading-tight text-[#1D4ED8]">
                   Libur
                 </p>
                 <p className="font-mono-num mt-1 text-2xl font-extrabold text-[#1D4ED8]">

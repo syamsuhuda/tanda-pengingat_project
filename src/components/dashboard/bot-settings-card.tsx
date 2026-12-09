@@ -492,34 +492,39 @@ export function BotSettingsCard({
   return (
     <section
       aria-labelledby="bot-settings-heading"
-      className="stationery-card p-4 sm:p-6"
+      className="stationery-card flex h-full min-w-0 flex-col overflow-hidden p-4 sm:p-6"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between">
-        <h2
-          id="bot-settings-heading"
-          className="font-display whitespace-nowrap text-lg font-extrabold text-[#1E293B]"
-        >
-          Pengaturan Bot
-        </h2>
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2
+            id="bot-settings-heading"
+            className="font-display text-lg font-extrabold text-[#1E293B]"
+          >
+            Pengaturan Bot
+          </h2>
+          <span className="font-mono-num rounded-full border border-[#1E293B] bg-[#FAFBFD] px-2.5 py-0.5 text-[11px] font-bold text-[#64748B]">
+            WIB
+          </span>
+        </div>
 
         <div
           role="tablist"
           aria-label="Sub-tab pengaturan bot"
-          className="grid w-full grid-cols-3 gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1 sm:w-auto sm:shrink-0"
+          className="grid w-full grid-cols-3 gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1"
         >
           <button
             type="button"
             role="tab"
             aria-selected={subTab === "identity"}
             onClick={() => setSubTab("identity")}
-            className={`tactile-squish inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-extrabold ${
+            className={`tactile-squish inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-extrabold sm:px-3 ${
               subTab === "identity"
                 ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
                 : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
             }`}
           >
             <UserRound className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-            <span>Identitas</span>
+            <span className="truncate">Identitas</span>
           </button>
 
           <button
@@ -527,14 +532,14 @@ export function BotSettingsCard({
             role="tab"
             aria-selected={subTab === "schedule"}
             onClick={() => setSubTab("schedule")}
-            className={`tactile-squish inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-extrabold ${
+            className={`tactile-squish inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-extrabold sm:px-3 ${
               subTab === "schedule"
                 ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
                 : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
             }`}
           >
             <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-            <span>Jam Kirim</span>
+            <span className="truncate">Jam Kirim</span>
           </button>
 
           <button
@@ -542,14 +547,14 @@ export function BotSettingsCard({
             role="tab"
             aria-selected={subTab === "test_wa"}
             onClick={() => setSubTab("test_wa")}
-            className={`tactile-squish inline-flex min-h-[38px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-extrabold ${
+            className={`tactile-squish inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-extrabold sm:px-3 ${
               subTab === "test_wa"
                 ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
                 : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
             }`}
           >
             <MessageCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-            <span>Tes WA</span>
+            <span className="truncate">Tes WA</span>
           </button>
         </div>
       </div>

@@ -198,7 +198,7 @@ export function DashboardShell() {
         className="sticky top-0 z-30 border-b-2 border-[#1E293B] bg-white"
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       >
-        <div className="mx-auto flex max-w-[960px] items-center justify-between gap-2 px-4 py-2.5 sm:gap-3">
+        <div className="mx-auto flex max-w-[1140px] items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
               <CalendarClock
@@ -210,7 +210,7 @@ export function DashboardShell() {
 
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-display truncate text-base font-extrabold leading-tight text-[#1E293B] sm:text-lg">
+                <span className="font-display truncate text-[15px] font-extrabold leading-tight text-[#1E293B] sm:text-lg">
                   Pengingat Jadwal
                 </span>
                 <span
@@ -224,7 +224,7 @@ export function DashboardShell() {
                   <span>{connMeta.label}</span>
                 </span>
               </div>
-              <p className="font-mono-num truncate text-xs font-medium text-[#64748B]">
+              <p className="font-mono-num truncate text-[11px] font-medium text-[#64748B] sm:text-xs">
                 {statusData ? (
                   <>
                     <span className="sm:hidden">
@@ -237,12 +237,73 @@ export function DashboardShell() {
                 ) : (
                   "Waktu WIB"
                 )}
-                <span className="hidden sm:inline"> · Sinkron {syncLabel}</span>
+                <span className="hidden lg:inline"> · Sinkron {syncLabel}</span>
               </p>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          {/* Navigasi Tab Desktop (cepat dijangkau di top bar tanpa mengganggu konten bawah) */}
+          <nav
+            aria-label="Navigasi utama desktop"
+            role="tablist"
+            className="hidden items-center gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1 md:flex"
+          >
+            <button
+              type="button"
+              role="tab"
+              id="tab-attendance-desktop"
+              aria-selected={activeTab === "attendance"}
+              aria-controls="panel-attendance"
+              onClick={() => {
+                setActiveTab("attendance");
+                void triggerRefresh(true, true);
+              }}
+              className={`tactile-squish inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-full border-2 px-3.5 text-xs font-extrabold ${
+                activeTab === "attendance"
+                  ? "border-[#1E293B] bg-[#3B82F6] text-white"
+                  : "border-transparent text-[#64748B] hover:text-[#1E293B]"
+              }`}
+            >
+              <BellRing className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Absen</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              id="tab-schedule-desktop"
+              aria-selected={activeTab === "schedule"}
+              aria-controls="panel-schedule"
+              onClick={() => setActiveTab("schedule")}
+              className={`tactile-squish inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-full border-2 px-3.5 text-xs font-extrabold ${
+                activeTab === "schedule"
+                  ? "border-[#1E293B] bg-[#3B82F6] text-white"
+                  : "border-transparent text-[#64748B] hover:text-[#1E293B]"
+              }`}
+            >
+              <CalendarDays className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Dinas</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              id="tab-itinerary-desktop"
+              aria-selected={activeTab === "itinerary"}
+              aria-controls="panel-itinerary"
+              onClick={() => setActiveTab("itinerary")}
+              className={`tactile-squish inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-full border-2 px-3.5 text-xs font-extrabold ${
+                activeTab === "itinerary"
+                  ? "border-[#1E293B] bg-[#3B82F6] text-white"
+                  : "border-transparent text-[#64748B] hover:text-[#1E293B]"
+              }`}
+            >
+              <CalendarPlus className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              <span>Itinerary</span>
+            </button>
+          </nav>
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => void Promise.all([triggerRefresh(true, true), loadContacts()])}
@@ -274,10 +335,10 @@ export function DashboardShell() {
               disabled={loggingOut}
               aria-label="Keluar dari dashboard"
               title="Keluar"
-              className="tactile-squish inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full border-2 border-[#1E293B] bg-[#FEE2E2] text-xs font-bold text-[#991B1B] hover:bg-[#FECACA] disabled:opacity-50 sm:w-auto sm:px-3.5"
+              className="tactile-squish inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full border-2 border-[#1E293B] bg-[#FEE2E2] text-xs font-bold text-[#991B1B] hover:bg-[#FECACA] disabled:opacity-50 lg:w-auto lg:px-3.5"
             >
               <LogOut className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              <span className="hidden sm:inline">{loggingOut ? "Keluar..." : "Keluar"}</span>
+              <span className="hidden lg:inline">{loggingOut ? "Keluar..." : "Keluar"}</span>
             </button>
           </div>
         </div>
@@ -314,7 +375,7 @@ export function DashboardShell() {
       ) : null}
 
       {/* Main Content Container */}
-      <main className="pb-bottom-nav mx-auto w-full max-w-[960px] overflow-x-hidden px-4 pt-4 sm:pt-5">
+      <main className="pb-bottom-nav mx-auto w-full max-w-[1140px] overflow-x-hidden px-4 pt-4 sm:px-6 sm:pt-5">
         {isInitialLoading && !statusData ? (
           <section
             aria-busy="true"
@@ -435,11 +496,11 @@ export function DashboardShell() {
         ) : null}
       </main>
 
-      {/* Signature laras-app Fixed Bottom Navigation Bar with Elevated Center Circle */}
+      {/* Signature laras-app Fixed Bottom Navigation Bar (Mobile) with Elevated Center Circle */}
       <nav
-        aria-label="Navigasi utama"
+        aria-label="Navigasi utama ponsel"
         role="tablist"
-        className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-[#1E293B] bg-white"
+        className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-[#1E293B] bg-white md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
         <div className="mx-auto grid max-w-[540px] grid-cols-3 items-end gap-2 px-4 pt-1.5 pb-2">
