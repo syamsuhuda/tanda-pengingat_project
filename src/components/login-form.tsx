@@ -32,7 +32,7 @@ export function LoginForm() {
   async function submitPin(rawPin: string) {
     const cleanPin = rawPin.trim();
     if (cleanPin.length < 4) {
-      setErrorMessage("Masukkan PIN minimal 4 karakter ya.");
+      setErrorMessage("Masukkan PIN minimal 4 digit dulu ya.");
       return;
     }
 
@@ -58,7 +58,7 @@ export function LoginForm() {
       router.replace("/");
       router.refresh();
     } catch {
-      setErrorMessage("Koneksi ke server gagal. Periksa jaringan lalu coba lagi.");
+      setErrorMessage("Koneksi lagi putus nih. Cek internet sebentar lalu coba lagi ya.");
       setSubmitting(false);
     }
   }
@@ -84,11 +84,11 @@ export function LoginForm() {
     return (
       <div className="mt-5 space-y-4">
         <div>
-          <h2 className="font-display text-base font-bold text-[var(--ink)]">
-            Pemulihan PIN Pemilik
+          <h2 className="font-display text-base font-extrabold text-[#1E293B]">
+            Reset PIN Pemilik
           </h2>
-          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-            Ikuti 3 langkah verifikasi OTP untuk membuat PIN 6 digit baru.
+          <p className="mt-0.5 text-xs text-[#64748B]">
+            Ikuti 3 langkah verifikasi OTP buat bikin PIN 6 digit baru.
           </p>
         </div>
 
@@ -114,9 +114,9 @@ export function LoginForm() {
       {successMessage ? (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-2xl border border-[var(--success-border)] bg-[var(--success-bg)] p-3.5 text-xs leading-relaxed text-[var(--success-fg)]"
+          className="flex items-start gap-2.5 rounded-2xl border-2 border-[#1E293B] bg-[#DCFCE7] p-3.5 text-xs font-semibold leading-relaxed text-[#166534]"
         >
-          <Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
           <span>{successMessage}</span>
         </div>
       ) : null}
@@ -125,16 +125,16 @@ export function LoginForm() {
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor="dashboard-pin"
-            className="text-sm font-semibold text-[var(--ink)]"
+            className="text-sm font-bold text-[#1E293B]"
           >
             PIN Akses (6 Digit)
           </label>
           <button
             type="button"
             onClick={() => setShowNumpad((prev) => !prev)}
-            className="min-h-[36px] text-xs font-semibold text-[var(--accent)] hover:underline"
+            className="tactile-squish min-h-[38px] rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] px-3 text-xs font-bold text-[#1D4ED8] hover:bg-[#DBEAFE]"
           >
-            {showNumpad ? "Sembunyikan Numpad" : "Pakai Numpad Layar"}
+            {showNumpad ? "Tutup Numpad" : "Numpad Layar"}
           </button>
         </div>
 
@@ -156,38 +156,38 @@ export function LoginForm() {
             disabled={submitting}
             aria-invalid={errorMessage ? "true" : "false"}
             aria-describedby={errorMessage ? "pin-error-text" : "pin-help-text"}
-            className="font-mono-num min-h-[50px] w-full rounded-2xl border border-[var(--border-control)] bg-[var(--surface-elevated)] py-3 pr-12 pl-4 text-base tracking-widest text-[var(--ink)] placeholder:font-sans placeholder:tracking-normal placeholder:text-[var(--ink-muted)] disabled:opacity-60"
+            className="stationery-input font-mono-num min-h-[52px] w-full py-3 pr-14 pl-4 text-base font-bold tracking-widest placeholder:font-sans placeholder:font-medium placeholder:tracking-normal disabled:opacity-60"
           />
           <button
             type="button"
             onClick={() => setShowPin((prev) => !prev)}
             aria-label={showPin ? "Sembunyikan PIN" : "Tampilkan PIN"}
-            className="absolute top-1/2 right-1 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-xl text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
+            className="tactile-squish absolute top-1/2 right-1.5 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-full text-[#64748B] hover:bg-[#EFF6FF] hover:text-[#1E293B]"
           >
             {showPin ? (
-              <EyeOff className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+              <EyeOff className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             ) : (
-              <Eye className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+              <Eye className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             )}
           </button>
         </div>
 
         <PinSixDotIndicator length={pin.length} />
 
-        <p id="pin-help-text" className="mt-2 text-center text-[11px] text-[var(--ink-muted)]">
+        <p id="pin-help-text" className="mt-2.5 text-center text-xs text-[#64748B]">
           Sesi aktif 7 hari di perangkat ini. Batas salah PIN: 5 kali per 15 menit.
         </p>
       </div>
 
       {showNumpad ? (
-        <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-2.5">
+        <div className="grid grid-cols-3 gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-2.5">
           {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((digit) => (
             <button
               key={digit}
               type="button"
               disabled={submitting || pin.length >= 6}
               onClick={() => appendDigit(digit)}
-              className="font-mono-num min-h-[46px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] text-base font-semibold text-[var(--ink)] transition-all hover:bg-[var(--surface-muted)] active:scale-[0.95] disabled:opacity-50"
+              className="tactile-squish font-mono-num min-h-[48px] rounded-xl border-2 border-[#1E293B] bg-white text-base font-extrabold text-[#1E293B] hover:bg-[#DBEAFE] disabled:opacity-50"
             >
               {digit}
             </button>
@@ -196,7 +196,7 @@ export function LoginForm() {
             type="button"
             disabled={submitting || pin.length === 0}
             onClick={() => setPin("")}
-            className="min-h-[46px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] text-xs font-semibold text-[var(--ink-muted)] transition-all hover:bg-[var(--surface-muted)] active:scale-[0.95] disabled:opacity-40"
+            className="tactile-squish min-h-[48px] rounded-xl border-2 border-[#1E293B] bg-[#FEE2E2] text-xs font-bold text-[#991B1B] hover:bg-[#FECACA] disabled:opacity-40"
           >
             Hapus
           </button>
@@ -204,7 +204,7 @@ export function LoginForm() {
             type="button"
             disabled={submitting || pin.length >= 6}
             onClick={() => appendDigit("0")}
-            className="font-mono-num min-h-[46px] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] text-base font-semibold text-[var(--ink)] transition-all hover:bg-[var(--surface-muted)] active:scale-[0.95] disabled:opacity-50"
+            className="tactile-squish font-mono-num min-h-[48px] rounded-xl border-2 border-[#1E293B] bg-white text-base font-extrabold text-[#1E293B] hover:bg-[#DBEAFE] disabled:opacity-50"
           >
             0
           </button>
@@ -213,9 +213,9 @@ export function LoginForm() {
             disabled={submitting || pin.length === 0}
             onClick={backspaceDigit}
             aria-label="Hapus satu digit"
-            className="inline-flex min-h-[46px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--ink)] transition-all hover:bg-[var(--surface-muted)] active:scale-[0.95] disabled:opacity-40"
+            className="tactile-squish inline-flex min-h-[48px] items-center justify-center rounded-xl border-2 border-[#1E293B] bg-white text-[#1E293B] hover:bg-[#DBEAFE] disabled:opacity-40"
           >
-            <Delete className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+            <Delete className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           </button>
         </div>
       ) : null}
@@ -224,9 +224,9 @@ export function LoginForm() {
         <div
           id="pin-error-text"
           role="alert"
-          className="flex items-start gap-2.5 rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3.5 text-sm text-[var(--danger-fg)]"
+          className="flex items-start gap-2.5 rounded-2xl border-2 border-[#1E293B] bg-[#FEE2E2] p-3.5 text-sm font-semibold text-[#991B1B]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
           <span>{errorMessage}</span>
         </div>
       ) : null}
@@ -234,10 +234,10 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={submitting}
-        className="btn-primary-accent inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition-colors active:scale-[0.98] disabled:opacity-60"
+        className="btn-hero inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-extrabold disabled:opacity-60"
       >
-        <Lock className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-        <span>{submitting ? "Memeriksa PIN..." : "Masuk ke Dashboard"}</span>
+        <Lock className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+        <span>{submitting ? "Mengecek PIN..." : "Masuk ke Dashboard"}</span>
       </button>
 
       <div className="text-center">
@@ -248,9 +248,9 @@ export function LoginForm() {
             setErrorMessage(null);
             setSuccessMessage(null);
           }}
-          className="min-h-[44px] px-3 text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--accent)] hover:underline"
+          className="tactile-squish min-h-[44px] rounded-full px-4 text-xs font-bold text-[#64748B] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]"
         >
-          Lupa PIN?
+          Lupa PIN? Reset lewat OTP
         </button>
       </div>
     </form>

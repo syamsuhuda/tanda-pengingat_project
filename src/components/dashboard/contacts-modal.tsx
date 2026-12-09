@@ -120,7 +120,7 @@ export function ContactsModal({
         type: "success",
         text:
           body.message ??
-          (editingId ? "Kontak berhasil diperbarui." : "Kontak baru berhasil ditambahkan."),
+          (editingId ? "Kontak udah diperbarui!" : "Kontak baru udah kesimpan!"),
       });
       resetForm();
       await onChanged();
@@ -157,7 +157,7 @@ export function ContactsModal({
       setConfirmDeleteId(null);
       setFeedback({
         type: "success",
-        text: body.message ?? "Kontak berhasil dihapus.",
+        text: body.message ?? "Kontak udah dihapus.",
       });
       await onChanged();
     } catch {
@@ -172,7 +172,7 @@ export function ContactsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
@@ -184,18 +184,17 @@ export function ContactsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="contacts-modal-title"
-        className="flex max-h-[90dvh] w-full max-w-2xl flex-col rounded-t-3xl border border-[var(--border-subtle)] bg-[var(--surface)] shadow-2xl sm:rounded-2xl"
-        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:rounded-[24px]"
       >
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b-2 border-[#1E293B] bg-white px-5 py-4">
           <div>
             <h2
               id="contacts-modal-title"
-              className="font-display text-xl font-semibold text-[var(--ink)]"
+              className="font-display text-lg font-extrabold text-[#1E293B]"
             >
               Kelola Kontak Undangan
             </h2>
-            <p className="text-xs text-[var(--ink-muted)]">
+            <p className="text-xs font-medium text-[#64748B]">
               Simpan kontak teman, keluarga, rekan kerja, atau komunitas per grup.
             </p>
           </div>
@@ -203,26 +202,29 @@ export function ContactsModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup modal kelola kontak"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
+            className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
           >
-            <X className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
           </button>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+        <div
+          className="custom-scrollbar flex-1 space-y-5 overflow-y-auto overscroll-contain p-5"
+          style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
+        >
           <form
             onSubmit={handleSubmit}
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)] p-4"
+            className="rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-[var(--ink)]">
+              <h3 className="text-sm font-extrabold text-[#1E293B]">
                 {editingId ? "Edit Kontak" : "Tambah Kontak Baru"}
               </h3>
               {editingId ? (
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="text-xs font-semibold text-[var(--accent)] hover:underline"
+                  className="text-xs font-bold text-[#1D4ED8] hover:underline"
                 >
                   Batal Edit
                 </button>
@@ -233,7 +235,7 @@ export function ContactsModal({
               <div>
                 <label
                   htmlFor="contact-name"
-                  className="block text-xs font-semibold text-[var(--ink)]"
+                  className="block text-xs font-bold text-[#1E293B]"
                 >
                   Nama
                 </label>
@@ -246,14 +248,14 @@ export function ContactsModal({
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   placeholder="Nama panggilan"
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+                  className="stationery-input mt-1 min-h-[44px] w-full px-3 text-base sm:text-sm"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="contact-email"
-                  className="block text-xs font-semibold text-[var(--ink)]"
+                  className="block text-xs font-bold text-[#1E293B]"
                 >
                   Email
                 </label>
@@ -265,16 +267,16 @@ export function ContactsModal({
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   placeholder="nama@email.com"
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+                  className="stationery-input mt-1 min-h-[44px] w-full px-3 text-base sm:text-sm"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="contact-whatsapp"
-                  className="block text-xs font-semibold text-[var(--ink)]"
+                  className="block text-xs font-bold text-[#1E293B]"
                 >
-                  WhatsApp <span className="font-normal text-[var(--ink-muted)]">(Opsional)</span>
+                  WhatsApp <span className="font-medium text-[#64748B]">(Opsional)</span>
                 </label>
                 <input
                   id="contact-whatsapp"
@@ -284,14 +286,14 @@ export function ContactsModal({
                   value={whatsapp}
                   onChange={(event) => setWhatsapp(event.target.value)}
                   placeholder="08xxxxxxxxxx"
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+                  className="stationery-input font-mono-num mt-1 min-h-[44px] w-full px-3 text-base sm:text-sm"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="contact-group"
-                  className="block text-xs font-semibold text-[var(--ink)]"
+                  className="block text-xs font-bold text-[#1E293B]"
                 >
                   Nama Grup
                 </label>
@@ -304,27 +306,25 @@ export function ContactsModal({
                   value={group}
                   onChange={(event) => setGroup(event.target.value)}
                   placeholder="Kantor, Kuliah, Umum"
-                  className="mt-1 min-h-[44px] w-full rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+                  className="stationery-input mt-1 min-h-[44px] w-full px-3 text-base sm:text-sm"
                 />
                 <datalist id="contact-group-suggestions">
                   {Array.from(
                     new Set(["Umum", "Teman", "Keluarga", "Rekan Kerja", "Komunitas", ...groups]),
-                  ).map(
-                    (g) => (
-                      <option key={g} value={g} />
-                    ),
-                  )}
+                  ).map((g) => (
+                    <option key={g} value={g} />
+                  ))}
                 </datalist>
               </div>
             </div>
 
-            <div className="mt-3 flex justify-end">
+            <div className="mt-3.5 flex justify-end">
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-60"
+                className="btn-hero inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-5 text-sm font-extrabold disabled:opacity-60"
               >
-                <Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                <Plus className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
                 <span>
                   {submitting
                     ? "Menyimpan..."
@@ -339,15 +339,16 @@ export function ContactsModal({
           {feedback ? (
             <div
               role={feedback.type === "error" ? "alert" : "status"}
-              className={`flex items-start gap-2 rounded-lg border px-3.5 py-2.5 text-sm ${feedback.type === "error"
-                  ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-                  : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]"
-                }`}
+              className={`flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2.5 text-sm font-bold ${
+                feedback.type === "error"
+                  ? "bg-[#FEE2E2] text-[#991B1B]"
+                  : "bg-[#DCFCE7] text-[#166534]"
+              }`}
             >
               {feedback.type === "error" ? (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
               ) : (
-                <Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
               )}
               <span>{feedback.text}</span>
             </div>
@@ -355,7 +356,7 @@ export function ContactsModal({
 
           <div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <h3 className="text-sm font-semibold text-[var(--ink)]">
+              <h3 className="text-sm font-extrabold text-[#1E293B]">
                 Daftar Tersimpan ({contacts.length})
               </h3>
               <div className="sm:w-64">
@@ -368,19 +369,19 @@ export function ContactsModal({
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   placeholder="Cari nama, email, atau grup..."
-                  className="min-h-[44px] w-full rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:min-h-[40px] sm:text-sm"
+                  className="stationery-input min-h-[44px] w-full px-3 text-base sm:min-h-[40px] sm:text-sm"
                 />
               </div>
             </div>
 
             {filteredContacts.length === 0 ? (
-              <div className="mt-3 rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--surface-muted)] p-5 text-center text-sm text-[var(--ink-muted)]">
+              <div className="stationery-dashed-box mt-3 p-5 text-center text-sm font-medium text-[#64748B]">
                 {contacts.length === 0
-                  ? "Belum ada kontak tersimpan. Tambahkan kontak pertama Anda lewat form di atas."
-                  : "Tidak ada kontak yang cocok dengan pencarian Anda."}
+                  ? "Belum ada kontak tersimpan nih. Tambahin kontak pertamamu lewat form di atas yuk."
+                  : "Nggak ada kontak yang cocok sama pencarianmu."}
               </div>
             ) : (
-              <ul className="mt-3 divide-y divide-[var(--border-subtle)] rounded-lg border border-[var(--border-subtle)]">
+              <ul className="mt-3 divide-y-2 divide-[#1E293B] overflow-hidden rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD]">
                 {filteredContacts.map((contact) => (
                   <li
                     key={contact.id}
@@ -388,12 +389,12 @@ export function ContactsModal({
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-[var(--ink)]">{contact.name}</span>
-                        <span className="rounded bg-[var(--surface-muted)] px-2 py-0.5 text-xs font-medium text-[var(--ink-muted)]">
+                        <span className="font-extrabold text-[#1E293B]">{contact.name}</span>
+                        <span className="rounded-full border border-[#1E293B] bg-[#DBEAFE] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
                           {contact.group}
                         </span>
                       </div>
-                      <p className="truncate text-xs text-[var(--ink-muted)]">{contact.email}</p>
+                      <p className="truncate text-xs font-medium text-[#64748B]">{contact.email}</p>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
@@ -401,9 +402,9 @@ export function ContactsModal({
                         type="button"
                         onClick={() => startEdit(contact)}
                         aria-label={`Edit ${contact.name}`}
-                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--border-control)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                        className="btn-secondary inline-flex h-11 w-11 items-center justify-center rounded-full"
                       >
-                        <Pencil className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                        <Pencil className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                       </button>
 
                       {confirmDeleteId === contact.id ? (
@@ -412,14 +413,14 @@ export function ContactsModal({
                             type="button"
                             disabled={deletingId === contact.id}
                             onClick={() => void handleDelete(contact.id)}
-                            className="min-h-[44px] rounded-lg bg-red-600 px-3 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+                            className="btn-danger-pill min-h-[44px] rounded-full px-3.5 text-xs font-extrabold disabled:opacity-50"
                           >
                             {deletingId === contact.id ? "Menghapus..." : "Hapus"}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="min-h-[44px] rounded-lg border border-[var(--border-control)] px-2.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                            className="btn-secondary min-h-[44px] rounded-full px-3 text-xs font-bold"
                           >
                             Batal
                           </button>
@@ -429,9 +430,9 @@ export function ContactsModal({
                           type="button"
                           onClick={() => setConfirmDeleteId(contact.id)}
                           aria-label={`Hapus ${contact.name}`}
-                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)] hover:opacity-85"
+                          className="btn-danger-pill inline-flex h-11 w-11 items-center justify-center rounded-full"
                         >
-                          <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                          <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                         </button>
                       )}
                     </div>

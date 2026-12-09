@@ -212,7 +212,6 @@ export function ItineraryTab({
     }));
   }
 
-  // Sinkronkan defaultSenderName HANYA untuk draft mode date yang belum diubah manual.
   useEffect(() => {
     setDrafts((prev) => {
       const d = prev.date;
@@ -240,7 +239,6 @@ export function ItineraryTab({
     });
   }, [defaultSenderName, partnerName]);
 
-  // Sinkronkan pesan pembuka mode date jika partnerName berubah dan user belum edit manual.
   useEffect(() => {
     setDrafts((prev) => {
       const d = prev.date;
@@ -702,7 +700,7 @@ export function ItineraryTab({
     }
 
     if (submittedMode === "event" && !draft.senderName.trim()) {
-      const msg = "Isi nama pengirim terlebih dahulu sebelum mengirim undangan acara.";
+      const msg = "Isi nama pengirim dulu sebelum kirim undangan acara ya.";
       setEventSenderError(msg);
       setModeFeedback(submittedMode, { type: "error", text: msg });
       eventSenderInputRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -743,7 +741,7 @@ export function ItineraryTab({
       if (draft.channel === "whatsapp" && !hasWaTargets) {
         setModeFeedback(submittedMode, {
           type: "error",
-          text: "Pilih minimal satu grup WhatsApp atau kontak yang memiliki nomor WhatsApp.",
+          text: "Pilih minimal satu grup WhatsApp atau kontak yang punya nomor WhatsApp.",
         });
         return;
       }
@@ -779,7 +777,7 @@ export function ItineraryTab({
         updateDraft(submittedMode, (prev) => ({ ...prev, activeSessionIndex: i }));
         setModeFeedback(submittedMode, {
           type: "error",
-          text: `Nama kegiatan pada Sesi ${i + 1} belum diisi.`,
+          text: `Nama kegiatan di Sesi ${i + 1} belum diisi nih.`,
         });
         return;
       }
@@ -787,7 +785,7 @@ export function ItineraryTab({
         updateDraft(submittedMode, (prev) => ({ ...prev, activeSessionIndex: i }));
         setModeFeedback(submittedMode, {
           type: "error",
-          text: `Jam selesai pada Sesi ${i + 1} tidak boleh sama dengan jam mulai.`,
+          text: `Jam selesai di Sesi ${i + 1} nggak boleh sama dengan jam mulai.`,
         });
         return;
       }
@@ -892,14 +890,13 @@ export function ItineraryTab({
               .join(", ")
           : "";
 
-      // Auto-reset bersih untuk draft mode yang baru saja terkirim.
       updateDraft(submittedMode, () =>
         createInitialDraft(submittedMode, todayWib, defaultSenderName, partnerName),
       );
 
       setModeFeedback(submittedMode, {
         type: "success",
-        text: `${body.message ?? "Undangan terkirim!"}${acceptedList ? ` Email: ${acceptedList}.` : ""}${files ? ` Lampiran: ${files}.` : ""}${groupSuccessSummary ? ` Grup WA: ${groupSuccessSummary}.` : ""}`,
+        text: `${body.message ?? "Undangan udah terkirim!"}${acceptedList ? ` Email: ${acceptedList}.` : ""}${files ? ` Lampiran: ${files}.` : ""}${groupSuccessSummary ? ` Grup WA: ${groupSuccessSummary}.` : ""}`,
       });
       await onSentSuccess();
     } catch {
@@ -920,16 +917,16 @@ export function ItineraryTab({
   const feedbackBanner = feedback ? (
     <div
       role={feedback.type === "error" ? "alert" : "status"}
-      className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
+      className={`flex items-start gap-2.5 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2.5 text-xs font-bold leading-relaxed ${
         feedback.type === "error"
-          ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-          : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]"
+          ? "bg-[#FEE2E2] text-[#991B1B]"
+          : "bg-[#DCFCE7] text-[#166534]"
       }`}
     >
       {feedback.type === "error" ? (
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
       ) : (
-        <Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+        <Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
       )}
       <span>{feedback.text}</span>
     </div>
@@ -939,8 +936,8 @@ export function ItineraryTab({
     <div className="space-y-2.5">
       {feedbackBanner}
       {submitting && currentWaTargetCount > 1 ? (
-        <p className="text-center text-[11px] font-medium text-[var(--ink-muted)]">
-          Mengirim bertahap dengan jeda aman...
+        <p className="text-center text-xs font-semibold text-[#64748B]">
+          Lagi kirim bertahap dengan jeda aman...
         </p>
       ) : null}
       <div className="flex items-center gap-2">
@@ -948,9 +945,9 @@ export function ItineraryTab({
           type="button"
           onClick={() => void submitItinerary()}
           disabled={submitting || exceedsRecipientLimit}
-          className="btn-primary-accent inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-colors active:scale-[0.99] disabled:opacity-60"
+          className="btn-hero inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full px-5 text-sm font-extrabold disabled:opacity-60"
         >
-          <Send className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+          <Send className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
           <span>
             {submitting
               ? currentWaTargetCount > 1
@@ -965,7 +962,7 @@ export function ItineraryTab({
           onClick={() => handleResetDraft(mode)}
           disabled={submitting}
           title="Reset draft mode ini"
-          className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)] disabled:opacity-50"
+          className="btn-secondary inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold disabled:opacity-50"
         >
           <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
           <span>Reset</span>
@@ -977,29 +974,29 @@ export function ItineraryTab({
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl">
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-[#1E293B] sm:text-3xl">
           Undangan &amp; Itinerary
         </h1>
-        <p className="mt-0.5 text-sm text-[var(--ink-muted)]">
-          Susun jadwal ringkas per sesi dan kirim undangan kalender siap klik.
+        <p className="mt-0.5 text-sm font-medium text-[#64748B]">
+          Susun rencana ringkas per sesi dan kirim undangan kalender siap klik.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
         <form onSubmit={handleFormSubmit} className="space-y-4 lg:col-span-7" noValidate>
-          {/* 1. Bar Mode & Penerima yang Padat */}
+          {/* 1. Mode & Penerima */}
           <section
             aria-labelledby="recipient-mode-heading"
-            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 shadow-xs sm:p-5"
+            className="stationery-card p-4 sm:p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2
                 id="recipient-mode-heading"
-                className="font-display text-base font-semibold text-[var(--ink)]"
+                className="font-display text-base font-extrabold text-[#1E293B]"
               >
                 Mode &amp; Penerima
               </h2>
-              <span className="font-mono-num text-xs font-semibold text-[var(--ink-muted)]">
+              <span className="font-mono-num rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] px-3 py-0.5 text-xs font-extrabold text-[#1D4ED8]">
                 {mode === "date"
                   ? "Pasangan aktif"
                   : eventChannel === "whatsapp"
@@ -1013,24 +1010,20 @@ export function ItineraryTab({
             <div
               role="radiogroup"
               aria-label="Mode penerima undangan"
-              className="mt-2.5 grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1"
+              className="mt-3 grid grid-cols-2 gap-1.5 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1"
             >
               <button
                 type="button"
                 role="radio"
                 aria-checked={mode === "date"}
                 onClick={() => handleModeChange("date")}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-semibold whitespace-nowrap transition-colors sm:gap-2 sm:px-3 sm:text-sm ${
+                className={`tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-3 text-xs font-extrabold whitespace-nowrap sm:text-sm ${
                   mode === "date"
-                    ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--border-subtle)]"
-                    : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                    ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
+                    : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
                 }`}
               >
-                <Heart
-                  className={`h-4 w-4 shrink-0 ${mode === "date" ? "text-[var(--accent)]" : ""}`}
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
+                <Heart className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>Date Itinerary</span>
               </button>
 
@@ -1039,29 +1032,25 @@ export function ItineraryTab({
                 role="radio"
                 aria-checked={mode === "event"}
                 onClick={() => handleModeChange("event")}
-                className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-semibold whitespace-nowrap transition-colors sm:gap-2 sm:px-3 sm:text-sm ${
+                className={`tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-3 text-xs font-extrabold whitespace-nowrap sm:text-sm ${
                   mode === "event"
-                    ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--border-subtle)]"
-                    : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                    ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
+                    : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
                 }`}
               >
-                <CalendarDays
-                  className={`h-4 w-4 shrink-0 ${mode === "event" ? "text-[var(--accent)]" : ""}`}
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
+                <CalendarDays className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>Acara &amp; Kegiatan</span>
               </button>
             </div>
 
-            <div className="mt-3">
-              <span className="block text-xs font-semibold text-[var(--ink)]">
+            <div className="mt-3.5">
+              <span className="block text-xs font-bold text-[#1E293B]">
                 Kanal Pengiriman
               </span>
               <div
                 role="radiogroup"
                 aria-label="Kanal pengiriman undangan"
-                className="mt-1 grid min-h-[42px] grid-cols-3 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] p-1"
+                className="mt-1.5 grid min-h-[44px] grid-cols-3 gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1"
               >
                 {(
                   [
@@ -1087,41 +1076,37 @@ export function ItineraryTab({
                           channel: opt.value,
                         }))
                       }
-                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                      className={`tactile-squish inline-flex items-center justify-center gap-1.5 rounded-full px-2 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-45 ${
                         isSelected
-                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--border-subtle)]"
-                          : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                          ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
+                          : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
                       }`}
                     >
-                      <Icon
-                        className={`h-3.5 w-3.5 shrink-0 ${isSelected ? "text-[var(--accent)]" : ""}`}
-                        strokeWidth={2}
-                        aria-hidden="true"
-                      />
+                      <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                       <span>{opt.label}</span>
                     </button>
                   );
                 })}
               </div>
               {mode === "date" && !partnerWhatsapp ? (
-                <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-                  Isi nomor WhatsApp pasangan di Kontrol Absen &gt; Pengaturan Bot untuk mengirim via WhatsApp.
+                <p className="mt-1.5 text-[11px] font-medium text-[#64748B]">
+                  Isi nomor WhatsApp pasangan di Absen &gt; Pengaturan Bot buat kirim lewat WhatsApp.
                 </p>
               ) : null}
             </div>
 
             {mode === "date" ? (
-              <div className="mt-3 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3.5 py-2.5">
+              <div className="mt-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] px-3.5 py-2.5">
                   <div className="flex min-w-0 items-center gap-2">
-                    <Lock className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
-                    <p className="truncate text-xs font-semibold text-[var(--ink)] sm:text-sm">
+                    <Lock className="h-4 w-4 shrink-0 text-[#3B82F6]" strokeWidth={2} aria-hidden="true" />
+                    <p className="truncate text-xs font-extrabold text-[#1E293B] sm:text-sm">
                       {partnerName}{" "}
-                      <span className="font-normal text-[var(--ink-muted)]">({partnerEmail})</span>
+                      <span className="font-medium text-[#64748B]">({partnerEmail})</span>
                     </p>
                   </div>
-                  <span className="rounded-md bg-[var(--surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
-                    Sinkron Kontrol Absen
+                  <span className="rounded-full border border-[#1E293B] bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-bold text-[#166534]">
+                    Sinkron Absen
                   </span>
                 </div>
 
@@ -1129,7 +1114,7 @@ export function ItineraryTab({
                   <div className="flex items-center justify-between gap-2">
                     <label
                       htmlFor="date-sender-name-primary"
-                      className="block text-xs font-semibold text-[var(--ink)]"
+                      className="block text-xs font-bold text-[#1E293B]"
                     >
                       Nama Pengirim
                     </label>
@@ -1142,7 +1127,7 @@ export function ItineraryTab({
                             senderDirty: false,
                           })
                         }
-                        className="text-xs font-semibold text-[var(--accent)] hover:underline"
+                        className="text-xs font-bold text-[#1D4ED8] hover:underline"
                       >
                         Default ({defaultSenderName})
                       </button>
@@ -1160,21 +1145,21 @@ export function ItineraryTab({
                       })
                     }
                     placeholder={defaultSenderName}
-                    className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+                    className="stationery-input mt-1 min-h-[44px] w-full px-3.5 text-base sm:text-sm"
                   />
-                  <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
-                    Otomatis memakai nama pengirim pasangan; bisa diubah khusus untuk undangan ini.
+                  <p className="mt-1 text-[11px] font-medium text-[#64748B]">
+                    Otomatis pakai nama pengirim pasangan, tapi bisa diubah khusus buat undangan ini.
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="mt-3 space-y-3">
+              <div className="mt-3.5 space-y-3">
                 <div>
                   <label
                     htmlFor="event-sender-name-primary"
-                    className="block text-xs font-semibold text-[var(--ink)]"
+                    className="block text-xs font-bold text-[#1E293B]"
                   >
-                    Nama Pengirim <span className="text-[var(--danger-fg)]">*</span>
+                    Nama Pengirim <span className="text-[#991B1B]">*</span>
                   </label>
                   <input
                     ref={eventSenderInputRef}
@@ -1191,19 +1176,17 @@ export function ItineraryTab({
                         senderDirty: true,
                       });
                     }}
-                    placeholder="Tulis namamu / nama penyelenggara, mis. Syamsu"
-                    className={`mt-1 min-h-[44px] w-full rounded-xl border bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm ${
-                      eventSenderError
-                        ? "border-[var(--danger-border)] ring-1 ring-[var(--danger-border)]"
-                        : "border-[var(--border-control)]"
+                    placeholder="Tulis namamu atau nama penyelenggara"
+                    className={`stationery-input mt-1 min-h-[44px] w-full px-3.5 text-base sm:text-sm ${
+                      eventSenderError ? "border-[#991B1B] bg-[#FEE2E2]/40" : ""
                     }`}
                   />
                   {eventSenderError ? (
-                    <p role="alert" className="mt-1 text-xs font-medium text-[var(--danger-fg)]">
+                    <p role="alert" className="mt-1 text-xs font-bold text-[#991B1B]">
                       {eventSenderError}
                     </p>
                   ) : (
-                    <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+                    <p className="mt-1 text-[11px] font-medium text-[#64748B]">
                       Nama ini tampil sebagai pengirim undangan di Gmail &amp; Google Calendar penerima.
                     </p>
                   )}
@@ -1213,18 +1196,18 @@ export function ItineraryTab({
                   <button
                     type="button"
                     onClick={() => setContactPickerOpen(true)}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                    className="btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-extrabold"
                   >
-                    <Users className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.9} aria-hidden="true" />
+                    <Users className="h-4 w-4 text-[#3B82F6]" strokeWidth={2} aria-hidden="true" />
                     <span>Pilih dari Kontak ({drafts.event.selectedContactIds.length})</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setContactsModalOpen(true)}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
+                    className="btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-3.5 text-xs font-bold"
                   >
-                    <UserPlus className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                    <UserPlus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                     <span>Kelola</span>
                   </button>
 
@@ -1248,12 +1231,12 @@ export function ItineraryTab({
                           }
                         }}
                         placeholder="Ketik email + Enter"
-                        className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+                        className="stationery-input min-h-[44px] min-w-0 flex-1 px-3 text-base sm:text-sm"
                       />
                       <button
                         type="button"
                         onClick={() => addManualEmailChip(drafts.event.manualEmailInput)}
-                        className="min-h-[44px] shrink-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                        className="btn-secondary min-h-[44px] shrink-0 rounded-full px-4 text-xs font-extrabold"
                       >
                         Tambah
                       </button>
@@ -1262,7 +1245,7 @@ export function ItineraryTab({
                 </div>
 
                 {drafts.event.manualEmailError && eventChannel !== "whatsapp" ? (
-                  <p role="alert" className="text-xs font-medium text-[var(--danger-fg)]">
+                  <p role="alert" className="text-xs font-bold text-[#991B1B]">
                     {drafts.event.manualEmailError}
                   </p>
                 ) : null}
@@ -1276,16 +1259,16 @@ export function ItineraryTab({
                       return (
                         <span
                           key={id}
-                          className="inline-flex max-w-full items-center gap-1 rounded-lg border border-[var(--accent)] bg-[var(--accent-tint)] py-1 pr-1 pl-2.5 text-xs font-semibold text-[var(--ink)]"
+                          className="inline-flex max-w-full items-center gap-1 rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] py-1 pr-1 pl-3 text-xs font-bold text-[#1D4ED8]"
                         >
                           <span className="max-w-[180px] truncate sm:max-w-none">{c.name}</span>
                           <button
                             type="button"
                             onClick={() => toggleContact(id)}
                             aria-label={`Hapus ${c.name}`}
-                            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded hover:bg-[var(--surface)] sm:h-6 sm:w-6"
+                            className="tactile-squish inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-white"
                           >
-                            <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                            <X className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
                           </button>
                         </span>
                       );
@@ -1294,16 +1277,16 @@ export function ItineraryTab({
                       ? drafts.event.manualEmails.map((email) => (
                           <span
                             key={email}
-                            className="inline-flex max-w-full items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface-elevated)] py-1 pr-1 pl-2.5 text-xs font-medium text-[var(--ink)]"
+                            className="inline-flex max-w-full items-center gap-1 rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] py-1 pr-1 pl-3 text-xs font-bold text-[#1E293B]"
                           >
                             <span className="max-w-[180px] truncate sm:max-w-none">{email}</span>
                             <button
                               type="button"
                               onClick={() => removeManualEmail(email)}
                               aria-label={`Hapus ${email}`}
-                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded hover:bg-[var(--surface)] sm:h-6 sm:w-6"
+                              className="tactile-squish inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-[#EFF6FF]"
                             >
-                              <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                              <X className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
                             </button>
                           </span>
                         ))
@@ -1325,24 +1308,24 @@ export function ItineraryTab({
             )}
           </section>
 
-          {/* 2. Master-Detail Session Builder (Anti-Memanjang) */}
+          {/* 2. Rangkaian Sesi */}
           <section
             aria-labelledby="sessions-builder-heading"
-            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 shadow-xs sm:p-5"
+            className="stationery-card p-4 sm:p-5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2
                 id="sessions-builder-heading"
-                className="font-display text-base font-semibold text-[var(--ink)]"
+                className="font-display text-base font-extrabold text-[#1E293B]"
               >
                 Rangkaian Sesi ({activeDraft.sessions.length})
               </h2>
-              <span className="font-mono-num text-xs text-[var(--ink-muted)]">
-                Zona Waktu WIB
+              <span className="font-mono-num rounded-full border border-[#1E293B] bg-[#EFF6FF] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
+                Zona WIB
               </span>
             </div>
 
-            {/* Session Strip Horizontal Scrollable */}
+            {/* Session Strip */}
             <div className="custom-scrollbar mt-3 flex snap-x snap-mandatory items-center gap-2 overflow-x-auto pb-1">
               {activeDraft.sessions.map((session, idx) => {
                 const isSelected = idx === safeSessionIndex;
@@ -1356,17 +1339,17 @@ export function ItineraryTab({
                         activeSessionIndex: idx,
                       }))
                     }
-                    className={`inline-flex min-h-[44px] shrink-0 snap-start items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                    className={`tactile-squish inline-flex min-h-[44px] shrink-0 snap-start items-center gap-2 rounded-full border-2 border-[#1E293B] px-3.5 text-xs font-extrabold ${
                       isSelected
-                        ? "border-[var(--accent)] bg-[var(--accent-tint)] text-[var(--ink)]"
-                        : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                        ? "bg-[#3B82F6] text-white"
+                        : "bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
                     }`}
                   >
                     <span
-                      className={`font-mono-num inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
+                      className={`font-mono-num inline-flex h-5 w-5 items-center justify-center rounded-full border text-[11px] font-extrabold ${
                         isSelected
-                          ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                          : "bg-[var(--surface)] text-[var(--ink)]"
+                          ? "border-white bg-white text-[#1D4ED8]"
+                          : "border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]"
                       }`}
                     >
                       {idx + 1}
@@ -1374,7 +1357,7 @@ export function ItineraryTab({
                     <span className="max-w-[120px] truncate">
                       {session.title.trim() || `Sesi ${idx + 1}`}
                     </span>
-                    <span className="font-mono-num text-[11px] opacity-80">
+                    <span className="font-mono-num text-[11px] opacity-85">
                       {session.startTime}
                     </span>
                   </button>
@@ -1385,60 +1368,60 @@ export function ItineraryTab({
                 type="button"
                 onClick={addNextSession}
                 disabled={activeDraft.sessions.length >= 15}
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-dashed border-[var(--accent)] bg-[var(--accent-tint)] px-3.5 text-xs font-bold text-[var(--accent)] hover:opacity-90 disabled:opacity-45"
+                className="tactile-squish inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border-2 border-dashed border-[#3B82F6] bg-[#EFF6FF] px-4 text-xs font-extrabold text-[#1D4ED8] hover:bg-[#DBEAFE] disabled:opacity-45"
               >
                 <Plus className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
                 <span>Sesi</span>
               </button>
             </div>
 
-            {/* Single Active Session Editor */}
+            {/* Active Session Editor */}
             {activeSession ? (
-              <div className="mt-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5 sm:p-4">
+              <div className="mt-3 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] p-3.5 sm:p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-bold text-[var(--ink)]">
+                    <span className="text-xs font-extrabold text-[#1E293B]">
                       Edit Sesi {safeSessionIndex + 1} dari {activeDraft.sessions.length}
                     </span>
                     {activeSessionRange ? (
-                      <span className="rounded-md bg-[var(--surface)] px-2 py-0.5 font-mono-num text-[11px] font-semibold text-[var(--ink-muted)]">
+                      <span className="font-mono-num rounded-full border border-[#1E293B] bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
                         {formatDurationIndonesian(activeSessionRange.durationMinutes)}
                       </span>
                     ) : null}
                     {activeSessionRange?.crossesMidnight ? (
-                      <span className="rounded-md bg-[var(--warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warning-fg)]">
+                      <span className="rounded-full border border-[#1E293B] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#92400E]">
                         +1 hari
                       </span>
                     ) : null}
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => moveActiveSession(-1)}
                       disabled={safeSessionIndex === 0}
                       aria-label="Geser sesi ke kiri"
-                      className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-muted)] disabled:opacity-35"
+                      className="btn-secondary inline-flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-35"
                     >
-                      <ArrowLeft className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                      <ArrowLeft className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => moveActiveSession(1)}
                       disabled={safeSessionIndex === activeDraft.sessions.length - 1}
                       aria-label="Geser sesi ke kanan"
-                      className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-muted)] disabled:opacity-35"
+                      className="btn-secondary inline-flex h-10 w-10 items-center justify-center rounded-full disabled:opacity-35"
                     >
-                      <ArrowRight className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                      <ArrowRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                     </button>
                     {activeDraft.sessions.length > 1 ? (
                       <button
                         type="button"
                         onClick={removeActiveSession}
                         aria-label={`Hapus Sesi ${safeSessionIndex + 1}`}
-                        className="inline-flex min-h-[38px] min-w-[38px] items-center justify-center rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)] hover:opacity-85"
+                        className="btn-danger-pill inline-flex h-10 w-10 items-center justify-center rounded-full"
                       >
-                        <Trash2 className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                        <Trash2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                       </button>
                     ) : null}
                   </div>
@@ -1448,7 +1431,7 @@ export function ItineraryTab({
                   <div>
                     <label
                       htmlFor={`session-title-${activeSession.draftId}`}
-                      className="block text-xs font-semibold text-[var(--ink)]"
+                      className="block text-xs font-bold text-[#1E293B]"
                     >
                       Nama Kegiatan *
                     </label>
@@ -1462,7 +1445,7 @@ export function ItineraryTab({
                         updateSession(activeSession.draftId, { title: event.target.value })
                       }
                       placeholder="Contoh: Ngopi sore / Makan malam / Meeting tim"
-                      className="mt-1 min-h-[44px] w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+                      className="stationery-input mt-1 min-h-[44px] w-full min-w-0 px-3 text-base sm:text-sm"
                     />
                   </div>
 
@@ -1470,7 +1453,7 @@ export function ItineraryTab({
                     <div className="min-[420px]:col-span-2 sm:col-span-1">
                       <label
                         htmlFor={`session-date-${activeSession.draftId}`}
-                        className="block text-xs font-semibold text-[var(--ink)]"
+                        className="block text-xs font-bold text-[#1E293B]"
                       >
                         Tanggal (WIB)
                       </label>
@@ -1482,13 +1465,13 @@ export function ItineraryTab({
                         onChange={(event) =>
                           updateSession(activeSession.draftId, { date: event.target.value })
                         }
-                        className="font-mono-num mt-1 min-h-[44px] w-full min-w-0 max-w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] sm:text-sm"
+                        className="stationery-input font-mono-num mt-1 min-h-[46px] w-full min-w-0 max-w-full px-3 text-base font-bold sm:text-sm"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor={`session-start-${activeSession.draftId}`}
-                        className="block text-xs font-semibold text-[var(--ink)]"
+                        className="block text-xs font-bold text-[#1E293B]"
                       >
                         Mulai (24 Jam)
                       </label>
@@ -1505,7 +1488,7 @@ export function ItineraryTab({
                     <div>
                       <label
                         htmlFor={`session-end-${activeSession.draftId}`}
-                        className="block text-xs font-semibold text-[var(--ink)]"
+                        className="block text-xs font-bold text-[#1E293B]"
                       >
                         Selesai (24 Jam)
                       </label>
@@ -1525,7 +1508,7 @@ export function ItineraryTab({
                     <div>
                       <label
                         htmlFor={`session-location-${activeSession.draftId}`}
-                        className="block text-xs font-semibold text-[var(--ink)]"
+                        className="block text-xs font-bold text-[#1E293B]"
                       >
                         Lokasi (opsional)
                       </label>
@@ -1540,13 +1523,13 @@ export function ItineraryTab({
                           })
                         }
                         placeholder="Nama kafe / kantor / titik temu"
-                        className="mt-1 min-h-[44px] w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+                        className="stationery-input mt-1 min-h-[44px] w-full min-w-0 px-3 text-base sm:text-sm"
                       />
                     </div>
                     <div>
                       <label
                         htmlFor={`session-maps-${activeSession.draftId}`}
-                        className="block text-xs font-semibold text-[var(--ink)]"
+                        className="block text-xs font-bold text-[#1E293B]"
                       >
                         Link Google Maps (opsional)
                       </label>
@@ -1558,7 +1541,7 @@ export function ItineraryTab({
                           updateSession(activeSession.draftId, { mapsUrl: event.target.value })
                         }
                         placeholder="https://maps.google.com/..."
-                        className="mt-1 min-h-[44px] w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+                        className="stationery-input mt-1 min-h-[44px] w-full min-w-0 px-3 text-base sm:text-sm"
                       />
                     </div>
                   </div>
@@ -1566,7 +1549,7 @@ export function ItineraryTab({
                   <div>
                     <label
                       htmlFor={`session-notes-${activeSession.draftId}`}
-                      className="block text-xs font-semibold text-[var(--ink)]"
+                      className="block text-xs font-bold text-[#1E293B]"
                     >
                       Catatan Sesi (opsional)
                     </label>
@@ -1581,7 +1564,7 @@ export function ItineraryTab({
                         })
                       }
                       placeholder="Dress code, titik kumpul, atau catatan singkat lainnya..."
-                      className="mt-1 w-full min-w-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3 py-2 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+                      className="stationery-input mt-1 w-full min-w-0 px-3 py-2 text-base sm:text-sm"
                     />
                   </div>
                 </div>
@@ -1589,15 +1572,15 @@ export function ItineraryTab({
             ) : null}
           </section>
 
-          {/* 3. Judul Undangan + Progressive Disclosure Personalisasi & Kalender */}
+          {/* 3. Judul & Opsi Personalisasi */}
           <section
             aria-labelledby="email-personalization-heading"
-            className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 shadow-xs sm:p-5"
+            className="stationery-card p-4 sm:p-5"
           >
             <div>
               <label
                 htmlFor="itinerary-subject"
-                className="block text-xs font-semibold text-[var(--ink)]"
+                className="block text-xs font-bold text-[#1E293B]"
               >
                 Judul Undangan / Subjek Email
               </label>
@@ -1614,13 +1597,13 @@ export function ItineraryTab({
                     ? "Contoh: Weekend Date di Jakarta Selatan"
                     : "Contoh: Kumpul Akhir Pekan"
                 }
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+                className="stationery-input mt-1 min-h-[44px] w-full px-3.5 text-base sm:text-sm"
               />
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3.5 py-2.5">
-              <p className="text-xs text-[var(--ink-muted)]">
-                <strong className="font-semibold text-[var(--ink)]">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] px-3.5 py-2.5">
+              <p className="text-xs font-medium text-[#64748B]">
+                <strong className="font-extrabold text-[#1E293B]">
                   {activeDraft.categoryLabel.trim() || DEFAULT_CATEGORY_BY_MODE[mode]}
                 </strong>
                 {" · "}
@@ -1634,10 +1617,10 @@ export function ItineraryTab({
                 id="email-personalization-heading"
                 aria-expanded={personalizationOpen}
                 onClick={() => setPersonalizationOpen((prev) => !prev)}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-3 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                className="btn-secondary inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-xs font-extrabold"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
-                <span>{personalizationOpen ? "Tutup Opsi" : "Ubah Tampilan & Kalender"}</span>
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#3B82F6]" strokeWidth={2} aria-hidden="true" />
+                <span>{personalizationOpen ? "Tutup Opsi" : "Ubah Tampilan"}</span>
                 {personalizationOpen ? (
                   <ChevronUp className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
                 ) : (
@@ -1647,7 +1630,7 @@ export function ItineraryTab({
             </div>
 
             {personalizationOpen ? (
-              <div className="mt-3 space-y-4 border-t border-[var(--border-subtle)] pt-3.5">
+              <div className="mt-3.5 space-y-4 border-t-2 border-[#1E293B] pt-3.5">
                 <div
                   className={`grid grid-cols-1 gap-3 ${
                     activeDraft.sessions.length > 1 ? "sm:grid-cols-2" : ""
@@ -1656,7 +1639,7 @@ export function ItineraryTab({
                   <div>
                     <label
                       htmlFor="itinerary-alarm-select"
-                      className="block text-xs font-semibold text-[var(--ink)]"
+                      className="block text-xs font-bold text-[#1E293B]"
                     >
                       Pengingat Kalender
                     </label>
@@ -1669,7 +1652,7 @@ export function ItineraryTab({
                           alarmMinutes: Number(event.target.value) as AlarmMinutes,
                         }))
                       }
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-base text-[var(--ink)] sm:text-sm"
+                      className="stationery-input mt-1 min-h-[44px] w-full px-3 text-base font-semibold sm:text-sm"
                     >
                       <option value={15}>15 menit sebelum</option>
                       <option value={30}>30 menit sebelum</option>
@@ -1681,7 +1664,7 @@ export function ItineraryTab({
                     <div>
                       <label
                         htmlFor="ics-mode-select"
-                        className="block text-xs font-semibold text-[var(--ink)]"
+                        className="block text-xs font-bold text-[#1E293B]"
                       >
                         Mode Lampiran Kalender ({activeDraft.sessions.length} sesi)
                       </label>
@@ -1694,7 +1677,7 @@ export function ItineraryTab({
                             icsMode: event.target.value as IcsBundleMode,
                           }))
                         }
-                        className="mt-1 min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-base text-[var(--ink)] sm:text-sm"
+                        className="stationery-input mt-1 min-h-[44px] w-full px-3 text-base font-semibold sm:text-sm"
                       >
                         <option value="combined">Semua sesi dalam 1 file .ics</option>
                         <option value="separate">Terpisah 1 file .ics per sesi</option>
@@ -1704,7 +1687,7 @@ export function ItineraryTab({
                 </div>
 
                 <div>
-                  <span className="block text-xs font-semibold text-[var(--ink)]">
+                  <span className="block text-xs font-bold text-[#1E293B]">
                     Kategori Kegiatan (Badge Email)
                   </span>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -1721,10 +1704,10 @@ export function ItineraryTab({
                               categoryIsCustom: false,
                             })
                           }
-                          className={`min-h-[38px] rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                          className={`tactile-squish min-h-[38px] rounded-full border-2 border-[#1E293B] px-3.5 text-xs font-bold ${
                             active
-                              ? "border-[var(--accent)] bg-[var(--accent-tint)] text-[var(--accent)]"
-                              : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                              ? "bg-[#3B82F6] text-white"
+                              : "bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
                           }`}
                         >
                           {preset}
@@ -1736,10 +1719,10 @@ export function ItineraryTab({
                       onClick={() =>
                         updateDraft(mode, (prev) => ({ ...prev, categoryIsCustom: true }))
                       }
-                      className={`min-h-[38px] rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                      className={`tactile-squish min-h-[38px] rounded-full border-2 border-[#1E293B] px-3.5 text-xs font-bold ${
                         activeDraft.categoryIsCustom
-                          ? "border-[var(--accent)] bg-[var(--accent-tint)] text-[var(--accent)]"
-                          : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                          ? "bg-[#3B82F6] text-white"
+                          : "bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
                       }`}
                     >
                       Tulis Sendiri
@@ -1756,28 +1739,28 @@ export function ItineraryTab({
                         patchActiveDraftAutoIntro(mode, { categoryLabel: event.target.value })
                       }
                       placeholder="Contoh: Syukuran Rumah, Rapat Tim, Roadtrip..."
-                      className="mt-2 min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] sm:text-sm"
+                      className="stationery-input mt-2 min-h-[44px] w-full px-3.5 text-base sm:text-sm"
                     />
                   ) : null}
                 </div>
 
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="block text-xs font-semibold text-[var(--ink)]">
+                    <span className="block text-xs font-bold text-[#1E293B]">
                       Gaya Bahasa &amp; Pesan Pembuka
                     </span>
                     {activeDraft.introEditedManually ? (
                       <div className="flex items-center gap-2">
-                        <span className="rounded-md bg-[var(--surface-elevated)] px-2 py-0.5 text-[11px] font-semibold text-[var(--ink-muted)]">
+                        <span className="rounded-full border border-[#1E293B] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#92400E]">
                           Diedit manual
                         </span>
                         <button
                           type="button"
                           onClick={handleResetIntroToPreset}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-bold text-[#1D4ED8] hover:underline"
                         >
                           <RotateCcw className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
-                          <span>Reset ke preset</span>
+                          <span>Reset preset</span>
                         </button>
                       </div>
                     ) : null}
@@ -1791,10 +1774,10 @@ export function ItineraryTab({
                           key={toneVal}
                           type="button"
                           onClick={() => handleSelectTone(toneVal)}
-                          className={`min-h-[38px] rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                          className={`tactile-squish min-h-[38px] rounded-full border-2 border-[#1E293B] px-3.5 text-xs font-bold ${
                             active
-                              ? "border-[var(--accent)] bg-[var(--accent-tint)] text-[var(--accent)]"
-                              : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                              ? "bg-[#3B82F6] text-white"
+                              : "bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
                           }`}
                         >
                           {TONE_LABELS[toneVal]}
@@ -1816,9 +1799,9 @@ export function ItineraryTab({
                       }))
                     }
                     placeholder="Tulis pesan pembuka undangan di sini..."
-                    className="mt-2 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 py-2 text-base leading-relaxed text-[var(--ink)] sm:text-sm"
+                    className="stationery-input mt-2 w-full px-3.5 py-2.5 text-base leading-relaxed sm:text-sm"
                   />
-                  <p className="mt-0.5 text-right font-mono-num text-[11px] text-[var(--ink-muted)]">
+                  <p className="font-mono-num mt-1 text-right text-[11px] font-semibold text-[#64748B]">
                     {activeDraft.introMessage.length} / 600
                   </p>
                 </div>
@@ -1827,20 +1810,20 @@ export function ItineraryTab({
           </section>
 
           {/* Bar Aksi Mobile (< lg) */}
-          <div className="space-y-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 shadow-xs lg:hidden">
+          <div className="stationery-card space-y-2.5 p-4 lg:hidden">
             {actionControls}
             <button
               type="button"
               onClick={() => setMobilePreviewOpen(true)}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+              className="btn-secondary inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-4 text-xs font-extrabold"
             >
-              <Ticket className="h-4 w-4 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
+              <Ticket className="h-4 w-4 text-[#3B82F6]" strokeWidth={2} aria-hidden="true" />
               <span>Lihat Pratinjau Tiket ({activeDraft.sessions.length} sesi)</span>
             </button>
           </div>
         </form>
 
-        {/* Kolom Kanan Desktop: Sticky Live Preview + Pinned Footer CTA */}
+        {/* Kolom Kanan Desktop: Sticky Live Preview */}
         <div className="hidden lg:col-span-5 lg:block">
           <ItineraryPreview
             mode={mode}
@@ -1864,10 +1847,10 @@ export function ItineraryTab({
         </div>
       </div>
 
-      {/* Modal Pemilih Kontak Tersimpan (mode Acara & Kegiatan) */}
+      {/* Bottom Sheet / Modal Pemilih Kontak */}
       {contactPickerOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
           role="presentation"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
@@ -1879,15 +1862,14 @@ export function ItineraryTab({
             role="dialog"
             aria-modal="true"
             aria-label="Pilih penerima dari daftar kontak"
-            className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-[var(--border-subtle)] bg-[var(--surface)] shadow-xl sm:rounded-2xl"
-            style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+            className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:rounded-[24px]"
           >
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-3.5">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b-2 border-[#1E293B] bg-white px-5 py-4">
               <div>
-                <h3 className="font-display text-base font-bold text-[var(--ink)]">
+                <h3 className="font-display text-base font-extrabold text-[#1E293B]">
                   Pilih Kontak Penerima
                 </h3>
-                <p className="text-xs text-[var(--ink-muted)]">
+                <p className="font-mono-num text-xs font-semibold text-[#64748B]">
                   {uniqueEventCount} / {MAX_RECIPIENTS} penerima dipilih
                 </p>
               </div>
@@ -1895,16 +1877,16 @@ export function ItineraryTab({
                 type="button"
                 onClick={() => setContactPickerOpen(false)}
                 aria-label="Tutup pemilih kontak"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--ink-muted)] hover:bg-[var(--surface-muted)]"
+                className="tactile-squish inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
               >
-                <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="custom-scrollbar flex-1 space-y-3 overflow-y-auto p-5">
+            <div className="custom-scrollbar flex-1 space-y-3 overflow-y-auto overscroll-contain p-5">
               {contacts.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4 text-xs text-[var(--ink-muted)]">
-                  Belum ada kontak tersimpan. Klik <strong>Kelola Kontak</strong> untuk menambah daftar kontak.
+                <div className="stationery-dashed-box p-4 text-xs font-medium text-[#64748B]">
+                  Belum ada kontak tersimpan nih. Klik <strong className="text-[#1E293B]">Kelola Kontak</strong> buat tambahin daftar kontak.
                 </div>
               ) : (
                 <>
@@ -1913,10 +1895,10 @@ export function ItineraryTab({
                       <button
                         type="button"
                         onClick={() => setActiveGroupFilter("ALL")}
-                        className={`min-h-[34px] rounded-lg px-2.5 text-xs font-semibold ${
+                        className={`tactile-squish min-h-[36px] rounded-full border-2 border-[#1E293B] px-3 text-xs font-bold ${
                           activeGroupFilter === "ALL"
-                            ? "bg-[var(--ink)] text-[var(--bg)]"
-                            : "bg-[var(--surface-elevated)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                            ? "bg-[#3B82F6] text-white"
+                            : "bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
                         }`}
                       >
                         Semua ({contacts.length})
@@ -1926,10 +1908,10 @@ export function ItineraryTab({
                           key={grp}
                           type="button"
                           onClick={() => setActiveGroupFilter(grp)}
-                          className={`min-h-[34px] rounded-lg px-2.5 text-xs font-semibold ${
+                          className={`tactile-squish min-h-[36px] rounded-full border-2 border-[#1E293B] px-3 text-xs font-bold ${
                             activeGroupFilter === grp
-                              ? "bg-[var(--ink)] text-[var(--bg)]"
-                              : "bg-[var(--surface-elevated)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                              ? "bg-[#3B82F6] text-white"
+                              : "bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
                           }`}
                         >
                           {grp}
@@ -1941,17 +1923,17 @@ export function ItineraryTab({
                       <button
                         type="button"
                         onClick={selectAllVisibleGroup}
-                        className="font-semibold text-[var(--accent)] hover:underline"
+                        className="font-bold text-[#1D4ED8] hover:underline"
                       >
                         Pilih Semua
                       </button>
-                      <span className="text-[var(--ink-muted)]" aria-hidden="true">
+                      <span className="text-[#64748B]" aria-hidden="true">
                         /
                       </span>
                       <button
                         type="button"
                         onClick={clearVisibleGroupSelection}
-                        className="font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] hover:underline"
+                        className="font-bold text-[#64748B] hover:text-[#1E293B] hover:underline"
                       >
                         Reset
                       </button>
@@ -1964,23 +1946,21 @@ export function ItineraryTab({
                       return (
                         <label
                           key={contact.id}
-                          className={`flex min-h-[46px] cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-sm transition-colors ${
-                            checked
-                              ? "border-[var(--accent)] bg-[var(--accent-tint)]"
-                              : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:bg-[var(--surface-muted)]"
+                          className={`tactile-squish flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-2xl border-2 border-[#1E293B] px-3 py-2 text-sm ${
+                            checked ? "bg-[#DBEAFE]" : "bg-[#FAFBFD] hover:bg-[#EFF6FF]"
                           }`}
                         >
                           <input
                             type="checkbox"
                             checked={checked}
                             onChange={() => toggleContact(contact.id)}
-                            className="h-4 w-4 shrink-0 accent-[var(--accent)]"
+                            className="h-4 w-4 shrink-0 accent-[#3B82F6]"
                           />
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-xs font-bold text-[var(--ink)]">
+                            <span className="block truncate text-xs font-extrabold text-[#1E293B]">
                               {contact.name}
                             </span>
-                            <span className="block truncate text-[11px] text-[var(--ink-muted)]">
+                            <span className="block truncate text-[11px] font-medium text-[#64748B]">
                               {contact.email} · {contact.group}
                             </span>
                           </span>
@@ -1992,23 +1972,26 @@ export function ItineraryTab({
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-5 py-3">
+            <div
+              className="flex items-center justify-between gap-2 border-t-2 border-[#1E293B] bg-[#FAFBFD] px-5 py-3"
+              style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom, 0px))" }}
+            >
               <button
                 type="button"
                 onClick={() => {
                   setContactPickerOpen(false);
                   setContactsModalOpen(true);
                 }}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                className="btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-bold"
               >
-                <UserPlus className="h-4 w-4" strokeWidth={1.9} aria-hidden="true" />
+                <UserPlus className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                 <span>Kelola Kontak</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setContactPickerOpen(false)}
-                className="btn-primary-accent min-h-[44px] rounded-xl px-5 text-xs font-bold"
+                className="btn-hero min-h-[44px] rounded-full px-5 text-xs font-extrabold"
               >
                 Selesai ({drafts.event.selectedContactIds.length})
               </button>
@@ -2020,7 +2003,7 @@ export function ItineraryTab({
       {/* Bottom Sheet Pratinjau Mobile */}
       {mobilePreviewOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 lg:hidden"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 lg:hidden"
           role="presentation"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
@@ -2032,43 +2015,47 @@ export function ItineraryTab({
             role="dialog"
             aria-modal="true"
             aria-label="Pratinjau tiket undangan"
-            className="max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border-t border-[var(--border-subtle)] bg-[var(--bg)] p-4"
-            style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}
+            className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[24px] border-t-2 border-x-2 border-[#1E293B] bg-[#FAFBFD]"
           >
-            <div className="mb-3 flex items-center justify-between">
-              <span className="font-display text-base font-bold text-[var(--ink)]">
+            <div className="sticky top-0 z-10 flex items-center justify-between border-b-2 border-[#1E293B] bg-white px-5 py-3.5">
+              <span className="font-display text-base font-extrabold text-[#1E293B]">
                 Pratinjau Tiket
               </span>
               <button
                 type="button"
                 onClick={() => setMobilePreviewOpen(false)}
                 aria-label="Tutup pratinjau tiket"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--ink-muted)] hover:bg-[var(--surface-muted)]"
+                className="tactile-squish inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
               >
-                <X className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+                <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
               </button>
             </div>
-            <ItineraryPreview
-              mode={mode}
-              senderName={activeDraft.senderName}
-              categoryLabel={activeDraft.categoryLabel}
-              introMessage={activeDraft.introMessage}
-              recipientCount={effectiveRecipientCount}
-              recipientSummary={recipientSummary}
-              mentionBadges={mentionBadges}
-              partnerName={partnerName}
-              subject={activeDraft.subject || activeDraft.sessions[0]?.title || ""}
-              alarmMinutes={activeDraft.alarmMinutes}
-              icsMode={activeDraft.icsMode}
-              sessions={activeDraft.sessions}
-              activeSessionIndex={safeSessionIndex}
-              onSelectSession={(idx) => {
-                updateDraft(mode, (prev) => ({ ...prev, activeSessionIndex: idx }));
-                setMobilePreviewOpen(false);
-              }}
-              sticky={false}
-              footerActions={actionControls}
-            />
+            <div
+              className="custom-scrollbar flex-1 overflow-y-auto overscroll-contain p-4"
+              style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}
+            >
+              <ItineraryPreview
+                mode={mode}
+                senderName={activeDraft.senderName}
+                categoryLabel={activeDraft.categoryLabel}
+                introMessage={activeDraft.introMessage}
+                recipientCount={effectiveRecipientCount}
+                recipientSummary={recipientSummary}
+                mentionBadges={mentionBadges}
+                partnerName={partnerName}
+                subject={activeDraft.subject || activeDraft.sessions[0]?.title || ""}
+                alarmMinutes={activeDraft.alarmMinutes}
+                icsMode={activeDraft.icsMode}
+                sessions={activeDraft.sessions}
+                activeSessionIndex={safeSessionIndex}
+                onSelectSession={(idx) => {
+                  updateDraft(mode, (prev) => ({ ...prev, activeSessionIndex: idx }));
+                  setMobilePreviewOpen(false);
+                }}
+                sticky={false}
+                footerActions={actionControls}
+              />
+            </div>
           </div>
         </div>
       ) : null}

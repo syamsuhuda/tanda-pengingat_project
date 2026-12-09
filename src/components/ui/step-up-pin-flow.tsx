@@ -93,7 +93,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
           setConfirmNewPin("");
           setFeedback({
             type: "error",
-            text: "Waktu sesi verifikasi (5 menit) telah habis. Silakan minta dan verifikasi kode OTP baru.",
+            text: "Waktu sesi verifikasi (5 menit) habis. Minta kode OTP baru dulu ya.",
           });
           return 0;
         }
@@ -125,7 +125,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
         }
         setFeedback({
           type: "error",
-          text: body.message ?? "Gagal mengirim kode OTP.",
+          text: body.message ?? "Gagal kirim kode OTP.",
         });
         return;
       }
@@ -139,12 +139,12 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
         type: "success",
         text:
           body.message ??
-          "Kode OTP 6 digit telah dikirim ke email pemilik terdaftar.",
+          "Kode OTP 6 digit udah dikirim ke email pemilik.",
       });
     } catch {
       setFeedback({
         type: "error",
-        text: "Koneksi gagal saat mengirim kode OTP.",
+        text: "Koneksi gagal waktu kirim kode OTP.",
       });
     } finally {
       setBusyAction(null);
@@ -158,7 +158,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
     if (!/^\d{6}$/.test(otp)) {
       setFeedback({
         type: "error",
-        text: "Masukkan kode OTP tepat 6 digit angka.",
+        text: "Masukkan kode OTP tepat 6 digit angka ya.",
       });
       return;
     }
@@ -185,7 +185,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
         }
         setFeedback({
           type: "error",
-          text: body.message ?? "Kode OTP tidak valid.",
+          text: body.message ?? "Kode OTP nggak cocok.",
         });
         return;
       }
@@ -201,7 +201,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
     } catch {
       setFeedback({
         type: "error",
-        text: "Koneksi gagal saat memverifikasi kode OTP.",
+        text: "Koneksi gagal waktu verifikasi OTP.",
       });
     } finally {
       setBusyAction(null);
@@ -214,7 +214,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
     setFeedback(null);
 
     if (isChangePin && currentPin.trim().length < 4) {
-      setFeedback({ type: "error", text: "Masukkan PIN saat ini minimal 4 karakter." });
+      setFeedback({ type: "error", text: "Masukkan PIN saat ini minimal 4 karakter ya." });
       return;
     }
     if (!/^\d{6}$/.test(newPin)) {
@@ -222,13 +222,13 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
       return;
     }
     if (newPin !== confirmNewPin) {
-      setFeedback({ type: "error", text: "Konfirmasi PIN baru tidak cocok." });
+      setFeedback({ type: "error", text: "Konfirmasi PIN baru belum cocok." });
       return;
     }
     if (isChangePin && newPin === currentPin.trim()) {
       setFeedback({
         type: "error",
-        text: "PIN baru tidak boleh sama dengan PIN saat ini.",
+        text: "PIN baru nggak boleh sama dengan PIN yang lama.",
       });
       return;
     }
@@ -275,8 +275,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
         return;
       }
 
-      const successText =
-        body.message ?? "PIN 6 digit baru berhasil disimpan.";
+      const successText = body.message ?? "PIN 6 digit baru udah kesimpan!";
       setStep(1);
       setOtp("");
       setVerificationToken(null);
@@ -315,10 +314,9 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
 
   return (
     <div className="space-y-4">
-      {/* 3-Step Mini Stepper */}
       <ol
         aria-label="Tahapan verifikasi PIN"
-        className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1.5"
+        className="grid grid-cols-3 gap-1.5 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-1.5"
       >
         {stepsMeta.map((item) => {
           const isCompleted = step > item.num;
@@ -326,21 +324,21 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
           return (
             <li
               key={item.num}
-              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-lg px-1.5 text-[11px] font-semibold transition-colors sm:text-xs ${
+              className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border-2 px-1.5 text-[11px] font-bold transition-colors sm:text-xs ${
                 isActive
-                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--border-subtle)]"
+                  ? "border-[#1E293B] bg-white text-[#1E293B]"
                   : isCompleted
-                    ? "bg-[var(--success-bg)] text-[var(--success-fg)]"
-                    : "text-[var(--ink-muted)]"
+                    ? "border-[#1E293B] bg-[#DCFCE7] text-[#166534]"
+                    : "border-transparent text-[#64748B]"
               }`}
             >
               <span
-                className={`font-mono-num inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                className={`font-mono-num inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-extrabold ${
                   isCompleted
-                    ? "bg-emerald-600 text-white"
+                    ? "border-[#1E293B] bg-[#166534] text-white"
                     : isActive
-                      ? "bg-[var(--accent)] text-[var(--accent-fg)]"
-                      : "bg-[var(--surface)] text-[var(--ink-muted)]"
+                      ? "border-[#1E293B] bg-[#3B82F6] text-white"
+                      : "border-[#CBD5E1] bg-white text-[#64748B]"
                 }`}
               >
                 {isCompleted ? (
@@ -358,34 +356,33 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
       {feedback ? (
         <div
           role={feedback.type === "error" ? "alert" : "status"}
-          className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed ${
+          className={`flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2.5 text-xs font-semibold leading-relaxed ${
             feedback.type === "error"
-              ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-              : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]"
+              ? "bg-[#FEE2E2] text-[#991B1B]"
+              : "bg-[#DCFCE7] text-[#166534]"
           }`}
         >
           {feedback.type === "error" ? (
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
           ) : (
-            <Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
           )}
           <span>{feedback.text}</span>
         </div>
       ) : null}
 
-      {/* TAHAP 1: Minta OTP (Form PIN baru belum dirender) */}
       {step === 1 ? (
         <div className="space-y-3.5">
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5">
+          <div className="rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-3.5">
             <div className="flex items-start gap-2.5">
               <Mail
-                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]"
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]"
                 strokeWidth={2}
                 aria-hidden="true"
               />
-              <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
-                Demi keamanan, verifikasi kode OTP 6 digit dari email pemilik terlebih dahulu sebelum{" "}
-                {isChangePin ? "mengganti PIN akses." : "mereset PIN akses."}
+              <p className="text-xs font-medium leading-relaxed text-[#1E293B]">
+                Biar aman, kita verifikasi kode OTP 6 digit dari email pemilik dulu sebelum{" "}
+                {isChangePin ? "ganti PIN akses." : "reset PIN akses."}
               </p>
             </div>
           </div>
@@ -394,7 +391,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
             type="button"
             onClick={() => void handleRequestOtp()}
             disabled={busyAction !== null || cooldownSeconds > 0}
-            className="btn-primary-accent inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-colors disabled:opacity-60"
+            className="btn-hero inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-4 text-sm font-extrabold disabled:opacity-60"
           >
             <Mail className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             <span>
@@ -402,7 +399,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
                 ? "Mengirim kode..."
                 : cooldownSeconds > 0
                   ? `Tunggu ${cooldownSeconds} detik`
-                  : "Kirim Kode OTP ke Email Pemilik"}
+                  : "Kirim Kode OTP ke Email"}
             </span>
           </button>
 
@@ -410,7 +407,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
             <button
               type="button"
               onClick={onCancel}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
+              className="btn-secondary inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold"
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               <span>Kembali ke Login</span>
@@ -419,13 +416,12 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
         </div>
       ) : null}
 
-      {/* TAHAP 2: Verifikasi Kode OTP (Form PIN baru masih disembunyikan) */}
       {step === 2 ? (
         <form onSubmit={handleVerifyOtp} className="space-y-3.5" noValidate>
           <div>
             <label
               htmlFor={`stepup-otp-${purpose}`}
-              className="block text-xs font-semibold text-[var(--ink)]"
+              className="block text-xs font-bold text-[#1E293B]"
             >
               Kode OTP 6 Digit
             </label>
@@ -443,7 +439,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
               }}
               placeholder="000000"
               disabled={busyAction !== null}
-              className="font-mono-num mt-1.5 min-h-[48px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-center text-base font-bold tracking-[0.28em] text-[var(--ink)] placeholder:tracking-normal placeholder:text-[var(--ink-muted)] sm:text-lg"
+              className="stationery-input font-mono-num mt-1.5 min-h-[50px] w-full px-4 text-center text-lg font-extrabold tracking-[0.28em] placeholder:tracking-normal"
             />
             <PinSixDotIndicator length={otp.length} />
           </div>
@@ -451,11 +447,11 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
           <button
             type="submit"
             disabled={busyAction !== null || otp.length !== 6}
-            className="btn-primary-accent inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-colors disabled:opacity-60"
+            className="btn-hero inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full px-4 text-sm font-extrabold disabled:opacity-60"
           >
             <ShieldCheck className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             <span>
-              {busyAction === "verify" ? "Memverifikasi kode..." : "Verifikasi Kode OTP"}
+              {busyAction === "verify" ? "Mengecek kode..." : "Verifikasi Kode OTP"}
             </span>
           </button>
 
@@ -464,17 +460,17 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
               type="button"
               onClick={onCancel ?? resetToStep1}
               disabled={busyAction !== null}
-              className="inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]"
+              className="tactile-squish inline-flex min-h-[44px] items-center gap-1 rounded-full px-3 text-xs font-bold text-[#64748B] hover:bg-[#EFF6FF] hover:text-[#1E293B]"
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-              <span>{onCancel ? "Batal / Kembali" : "Batal"}</span>
+              <span>{onCancel ? "Kembali" : "Batal"}</span>
             </button>
 
             <button
               type="button"
               onClick={() => void handleRequestOtp()}
               disabled={busyAction !== null || cooldownSeconds > 0}
-              className="min-h-[44px] text-xs font-semibold text-[var(--accent)] hover:underline disabled:opacity-50"
+              className="tactile-squish min-h-[44px] rounded-full px-3 text-xs font-bold text-[#1D4ED8] hover:bg-[#EFF6FF] disabled:opacity-50"
             >
               {cooldownSeconds > 0
                 ? `Kirim ulang (${cooldownSeconds}d)`
@@ -484,10 +480,9 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
         </form>
       ) : null}
 
-      {/* TAHAP 3: Form PIN Baru (Hanya dirender setelah server menerbitkan verificationToken) */}
       {step === 3 && verificationToken ? (
         <form onSubmit={handleCommitPin} className="space-y-3.5" noValidate>
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] px-3 py-2 text-xs font-semibold text-[var(--success-fg)]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#DCFCE7] px-3.5 py-2 text-xs font-bold text-[#166534]">
             <span className="inline-flex items-center gap-1.5">
               <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
               <span>OTP Terverifikasi</span>
@@ -498,20 +493,20 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[var(--ink-muted)]">
+            <span className="text-xs font-medium text-[#64748B]">
               {isChangePin
-                ? "Sesi perangkat lain akan otomatis dikeluarkan."
-                : "Buat PIN 6 digit angka baru kamu."}
+                ? "Sesi di perangkat lain bakal otomatis keluar."
+                : "Bikin PIN 6 digit angka baru kamu."}
             </span>
             <button
               type="button"
               onClick={() => setShowPins((prev) => !prev)}
-              className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface-elevated)] px-2.5 text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)]"
+              className="btn-secondary inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-full px-3 text-xs font-bold"
             >
               {showPins ? (
-                <EyeOff className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
+                <EyeOff className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               ) : (
-                <Eye className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
+                <Eye className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               )}
               <span>{showPins ? "Sembunyikan" : "Lihat"}</span>
             </button>
@@ -521,7 +516,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
             <div>
               <label
                 htmlFor="stepup-current-pin"
-                className="block text-xs font-semibold text-[var(--ink)]"
+                className="block text-xs font-bold text-[#1E293B]"
               >
                 PIN Saat Ini
               </label>
@@ -537,7 +532,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
                   if (feedback) setFeedback(null);
                 }}
                 placeholder="Masukkan PIN saat ini..."
-                className="font-mono-num mt-1 min-h-[46px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base tracking-widest text-[var(--ink)] placeholder:font-sans placeholder:tracking-normal placeholder:text-[var(--ink-muted)] sm:text-sm"
+                className="stationery-input font-mono-num mt-1 min-h-[46px] w-full px-3.5 text-base font-bold tracking-widest placeholder:font-sans placeholder:font-medium placeholder:tracking-normal sm:text-sm"
               />
             </div>
           ) : null}
@@ -546,7 +541,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
             <div>
               <label
                 htmlFor={`stepup-new-pin-${purpose}`}
-                className="block text-xs font-semibold text-[var(--ink)]"
+                className="block text-xs font-bold text-[#1E293B]"
               >
                 PIN Baru (6 Digit)
               </label>
@@ -562,7 +557,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
                   if (feedback) setFeedback(null);
                 }}
                 placeholder="6 digit angka"
-                className="font-mono-num mt-1 min-h-[46px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base tracking-widest text-[var(--ink)] placeholder:font-sans placeholder:tracking-normal placeholder:text-[var(--ink-muted)] sm:text-sm"
+                className="stationery-input font-mono-num mt-1 min-h-[46px] w-full px-3.5 text-base font-bold tracking-widest placeholder:font-sans placeholder:font-medium placeholder:tracking-normal sm:text-sm"
               />
               <PinSixDotIndicator length={newPin.length} />
             </div>
@@ -570,7 +565,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
             <div>
               <label
                 htmlFor={`stepup-confirm-pin-${purpose}`}
-                className="block text-xs font-semibold text-[var(--ink)]"
+                className="block text-xs font-bold text-[#1E293B]"
               >
                 Konfirmasi PIN Baru
               </label>
@@ -586,7 +581,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
                   if (feedback) setFeedback(null);
                 }}
                 placeholder="Ulangi 6 digit PIN"
-                className="font-mono-num mt-1 min-h-[46px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base tracking-widest text-[var(--ink)] placeholder:font-sans placeholder:tracking-normal placeholder:text-[var(--ink-muted)] sm:text-sm"
+                className="stationery-input font-mono-num mt-1 min-h-[46px] w-full px-3.5 text-base font-bold tracking-widest placeholder:font-sans placeholder:font-medium placeholder:tracking-normal sm:text-sm"
               />
               <PinSixDotIndicator length={confirmNewPin.length} />
             </div>
@@ -596,14 +591,14 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
             <button
               type="submit"
               disabled={busyAction !== null}
-              className="btn-primary-accent inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-colors disabled:opacity-60"
+              className="btn-hero inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-full px-4 text-sm font-extrabold disabled:opacity-60"
             >
               <KeyRound className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               <span>
                 {busyAction === "save"
                   ? "Menyimpan..."
                   : isChangePin
-                    ? "Perbarui PIN"
+                    ? "Simpan PIN Baru"
                     : "Simpan PIN Baru"}
               </span>
             </button>
@@ -612,7 +607,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
               type="button"
               onClick={onCancel ?? resetToStep1}
               disabled={busyAction !== null}
-              className="min-h-[46px] shrink-0 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-xs font-semibold text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)]"
+              className="btn-secondary min-h-[46px] shrink-0 rounded-full px-4 text-xs font-bold"
             >
               Batal
             </button>

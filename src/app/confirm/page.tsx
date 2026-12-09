@@ -4,7 +4,6 @@ import {
   ConfirmAttendanceCard,
   type ConfirmInitialState,
 } from "@/components/confirm-attendance-card";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { verifyAttendanceToken } from "@/lib/security";
 import { getActiveRecipient, getAttendanceStatus } from "@/lib/store";
 import {
@@ -77,20 +76,24 @@ export default async function ConfirmPage({ searchParams }: ConfirmPageProps) {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg)]">
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between px-4 py-4 sm:px-6">
-        <div className="flex items-center gap-2.5 text-[var(--ink)]">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--accent-tint)] text-[var(--accent)]">
-            <CalendarClock className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+    <div className="flex min-h-dvh flex-col">
+      <header className="border-b-2 border-[#1E293B] bg-white">
+        <div className="mx-auto flex w-full max-w-[540px] items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-2.5 text-[#1E293B]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
+              <CalendarClock className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
+            </div>
+            <span className="font-display text-lg font-extrabold tracking-tight">
+              Pengingat Jadwal
+            </span>
           </div>
-          <span className="font-display text-lg font-bold tracking-tight">
-            Pengingat Jadwal
+          <span className="font-mono-num rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] px-3 py-1 text-xs font-bold text-[#1D4ED8]">
+            WIB
           </span>
         </div>
-        <ThemeToggle />
       </header>
 
-      <main className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-4 py-6 sm:px-6">
+      <main className="mx-auto flex w-full max-w-[500px] flex-1 flex-col justify-center px-4 py-8">
         <ConfirmAttendanceCard
           initialState={initialState}
           dateWib={dateParam}
@@ -104,7 +107,7 @@ export default async function ConfirmPage({ searchParams }: ConfirmPageProps) {
         />
       </main>
 
-      <footer className="mx-auto w-full max-w-3xl px-4 py-5 text-center text-xs text-[var(--ink-muted)] sm:px-6">
+      <footer className="mx-auto w-full max-w-[540px] px-4 py-5 text-center text-xs font-medium text-[#64748B]">
         Pengingat Absen Harian · Waktu WIB
       </footer>
     </div>

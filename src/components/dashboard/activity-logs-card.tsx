@@ -28,9 +28,9 @@ function getLogCategory(type: ActivityLogType): "attendance" | "dispatch" | "sys
 }
 
 const DOT_COLOR_BY_CAT = {
-  attendance: "bg-emerald-400",
-  dispatch: "bg-sky-400",
-  system: "bg-slate-400",
+  attendance: "bg-[#166534]",
+  dispatch: "bg-[#3B82F6]",
+  system: "bg-[#64748B]",
 } as const;
 
 const RESULT_BADGE: Record<
@@ -39,19 +39,19 @@ const RESULT_BADGE: Record<
 > = {
   success: {
     label: "OK",
-    className: "bg-[var(--success-bg)] text-[var(--success-fg)]",
+    className: "border-[#1E293B] bg-[#DCFCE7] text-[#166534]",
   },
   skipped: {
     label: "Lewat",
-    className: "bg-[var(--surface-muted)] text-[var(--ink-muted)]",
+    className: "border-[#CBD5E1] bg-white text-[#64748B]",
   },
   partial: {
     label: "Sebagian",
-    className: "bg-[var(--warning-bg)] text-[var(--warning-fg)]",
+    className: "border-[#1E293B] bg-[#FEF3C7] text-[#92400E]",
   },
   error: {
     label: "Gagal",
-    className: "bg-[var(--danger-bg)] text-[var(--danger-fg)]",
+    className: "border-[#1E293B] bg-[#FEE2E2] text-[#991B1B]",
   },
 };
 
@@ -71,23 +71,23 @@ export function ActivityLogsCard({ logs, className = "" }: ActivityLogsCardProps
   return (
     <section
       aria-labelledby="activity-logs-heading"
-      className={`flex flex-col rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 shadow-xs sm:p-6 ${className}`}
+      className={`stationery-card flex flex-col p-4 sm:p-6 ${className}`}
     >
       <div className="flex shrink-0 flex-col gap-2.5 sm:flex-row sm:flex-nowrap sm:items-center sm:justify-between sm:gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <h2
             id="activity-logs-heading"
-            className="font-display whitespace-nowrap text-base font-semibold text-[var(--ink)] sm:text-lg"
+            className="font-display whitespace-nowrap text-base font-extrabold text-[#1E293B] sm:text-lg"
           >
-            Log Aktivitas Terakhir
+            Aktivitas Terakhir
           </h2>
-          <span className="font-mono-num inline-flex min-w-[2.25rem] shrink-0 items-center justify-center rounded-md bg-[var(--surface-elevated)] px-1.5 py-0.5 text-xs font-semibold tabular-nums text-[var(--ink-muted)]">
-            ({filteredLogs.length})
+          <span className="font-mono-num inline-flex min-w-[2.25rem] shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] px-2 py-0.5 text-xs font-extrabold text-[#1D4ED8]">
+            {filteredLogs.length}
           </span>
         </div>
 
         <div
-          className="grid w-full grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1 sm:flex sm:w-auto sm:shrink-0"
+          className="grid w-full grid-cols-3 gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1 sm:flex sm:w-auto sm:shrink-0"
           role="group"
           aria-label="Filter log aktivitas"
         >
@@ -102,10 +102,10 @@ export function ActivityLogsCard({ logs, className = "" }: ActivityLogsCardProps
               key={item.key}
               type="button"
               onClick={() => setFilter(item.key)}
-              className={`min-h-[34px] whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold transition-colors sm:min-h-[30px] ${
+              className={`tactile-squish min-h-[36px] whitespace-nowrap rounded-full px-3 text-xs font-extrabold ${
                 filter === item.key
-                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--border-subtle)]"
-                  : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                  ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
+                  : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
               }`}
             >
               {item.label}
@@ -115,16 +115,16 @@ export function ActivityLogsCard({ logs, className = "" }: ActivityLogsCardProps
       </div>
 
       {filteredLogs.length === 0 ? (
-        <div className="mt-4 flex min-h-[180px] flex-1 items-center justify-center rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-5 text-center text-xs text-[var(--ink-muted)] lg:min-h-[260px]">
+        <div className="stationery-dashed-box mt-4 flex min-h-[180px] flex-1 items-center justify-center p-5 text-center text-xs font-medium text-[#64748B] lg:min-h-[260px]">
           {logs.length === 0
-            ? "Belum ada aktivitas tercatat. Riwayat cron, konfirmasi, dan undangan akan muncul di sini."
-            : "Belum ada aktivitas pada filter ini."}
+            ? "Belum ada aktivitas tercatat nih. Riwayat cron, konfirmasi, dan undangan bakal muncul di sini."
+            : "Belum ada aktivitas di filter ini."}
         </div>
       ) : (
         <div className="relative mt-4 lg:flex-1 lg:min-h-[260px]">
           <ul
             ref={scrollContainerRef}
-            className="custom-scrollbar max-h-[380px] space-y-2 overflow-y-auto overscroll-y-contain pr-1.5 lg:max-h-none lg:absolute lg:inset-0"
+            className="custom-scrollbar max-h-[380px] space-y-2 overflow-y-auto overscroll-y-contain pr-1.5 lg:absolute lg:inset-0 lg:max-h-none"
           >
             {filteredLogs.map((entry) => {
               const category = getLogCategory(entry.type);
@@ -132,23 +132,23 @@ export function ActivityLogsCard({ logs, className = "" }: ActivityLogsCardProps
               return (
                 <li
                   key={entry.id}
-                  className="relative rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 pl-7"
+                  className="relative rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] p-3 pl-7"
                 >
                   <span
                     aria-hidden="true"
-                    className={`absolute top-3.5 left-3 h-2 w-2 rounded-full ${DOT_COLOR_BY_CAT[category]}`}
+                    className={`absolute top-4 left-3 h-2.5 w-2.5 rounded-full ${DOT_COLOR_BY_CAT[category]}`}
                   />
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono-num text-[11px] text-[var(--ink-muted)]">
+                    <span className="font-mono-num text-[11px] font-bold text-[#64748B]">
                       {formatIsoToWibDateTime(entry.timestamp)}
                     </span>
                     <span
-                      className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${badge.className}`}
+                      className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${badge.className}`}
                     >
                       {badge.label}
                     </span>
                   </div>
-                  <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--ink)]">
+                  <p className="mt-1 line-clamp-2 text-xs font-semibold leading-relaxed text-[#1E293B]">
                     {entry.summary}
                   </p>
                 </li>

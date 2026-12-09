@@ -61,7 +61,7 @@ export function CustomMessageCard({
       if (!response.ok || !body.ok) {
         setFeedback({
           type: "error",
-          text: body.message ?? "Gagal menyimpan pesan khusus.",
+          text: body.message ?? "Gagal menyimpan catatan kecil.",
         });
         return;
       }
@@ -69,13 +69,13 @@ export function CustomMessageCard({
       setIsDirty(false);
       setFeedback({
         type: "success",
-        text: body.message ?? "Pesan khusus disimpan.",
+        text: body.message ?? "Catatan udah kesimpan!",
       });
       await onChanged();
     } catch {
       setFeedback({
         type: "error",
-        text: "Koneksi gagal saat menyimpan pesan khusus.",
+        text: "Koneksi gagal saat menyimpan catatan.",
       });
     } finally {
       setSaving(false);
@@ -100,7 +100,7 @@ export function CustomMessageCard({
       if (!response.ok || !body.ok) {
         setFeedback({
           type: "error",
-          text: body.message ?? "Gagal menghapus pesan khusus.",
+          text: body.message ?? "Gagal menghapus catatan.",
         });
         return;
       }
@@ -110,13 +110,13 @@ export function CustomMessageCard({
       setIsDirty(false);
       setFeedback({
         type: "success",
-        text: body.message ?? "Pesan khusus dihapus.",
+        text: body.message ?? "Catatan udah dihapus.",
       });
       await onChanged();
     } catch {
       setFeedback({
         type: "error",
-        text: "Koneksi gagal saat menghapus pesan khusus.",
+        text: "Koneksi gagal saat menghapus catatan.",
       });
     } finally {
       setClearing(false);
@@ -126,27 +126,27 @@ export function CustomMessageCard({
   return (
     <section
       aria-labelledby="custom-message-heading"
-      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 shadow-xs sm:p-6"
+      className="stationery-card p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2
             id="custom-message-heading"
-            className="font-display text-lg font-semibold text-[var(--ink)]"
+            className="font-display text-lg font-extrabold text-[#1E293B]"
           >
             Catatan Kecil untuk {recipientName}
           </h2>
-          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+          <p className="mt-0.5 text-xs font-medium text-[#64748B]">
             {channel === "whatsapp"
-              ? "Disisipkan ke dalam pengingat WhatsApp otomatis."
+              ? "Bakal nyelip manis di pengingat WhatsApp otomatis."
               : channel === "both"
-                ? "Disisipkan ke dalam pengingat otomatis (Email & WhatsApp)."
-                : "Disisipkan ke dalam pengingat otomatis (Email / WhatsApp)."}
+                ? "Bakal nyelip manis di pengingat Email & WhatsApp."
+                : "Bakal nyelip manis di pengingat otomatis."}
           </p>
         </div>
 
         {customMessage ? (
-          <span className="inline-flex items-center gap-1 rounded-md border border-[var(--success-border)] bg-[var(--success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--success-fg)]">
+          <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#1E293B] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#92400E]">
             <MessageSquareHeart className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             <span>{customMessage.scope === "today_only" ? "Hari ini" : "Aktif terus"}</span>
           </span>
@@ -163,14 +163,14 @@ export function CustomMessageCard({
               setIsDirty(true);
               if (feedback) setFeedback(null);
             }}
-            className="min-h-[40px] rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--border-control)] hover:bg-[var(--surface-muted)] sm:min-h-[34px] sm:px-2.5 sm:py-1"
+            className="tactile-squish min-h-[40px] rounded-full border-2 border-[#1E293B] bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-bold text-[#92400E] hover:bg-[#FDE68A]"
           >
             {preset}
           </button>
         ))}
       </div>
 
-      <form onSubmit={handleSave} className="mt-3 space-y-3">
+      <form onSubmit={handleSave} className="mt-3.5 space-y-3">
         <div>
           <label htmlFor="custom-message-textarea" className="sr-only">
             Isi pesan pribadi
@@ -185,10 +185,10 @@ export function CustomMessageCard({
               setIsDirty(true);
             }}
             placeholder="Tulis pesan penyemangat atau pilih preset di atas..."
-            className="w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+            className="stationery-input w-full px-3.5 py-2.5 text-base sm:text-sm"
           />
-          <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
-            <span>{isDirty ? "Belum disimpan" : "Tersimpan"}</span>
+          <div className="mt-1.5 flex items-center justify-between text-xs font-semibold text-[#64748B]">
+            <span>{isDirty ? "Belum disimpan" : "Udah kesimpan"}</span>
             <span className="font-mono-num">{messageText.length}/500</span>
           </div>
         </div>
@@ -198,10 +198,10 @@ export function CustomMessageCard({
           <div className="grid grid-cols-2 gap-2">
             <label
               htmlFor="scope-today-only"
-              className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+              className={`tactile-squish flex min-h-[44px] items-center justify-center gap-2 rounded-full border-2 border-[#1E293B] px-3 text-xs font-bold ${
                 scope === "today_only"
-                  ? "border-[var(--accent)] bg-[var(--accent-tint)] text-[var(--ink)]"
-                  : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-muted)]"
+                  ? "bg-[#DBEAFE] text-[#1D4ED8]"
+                  : "bg-[#FAFBFD] text-[#64748B] hover:text-[#1E293B]"
               }`}
             >
               <input
@@ -214,17 +214,17 @@ export function CustomMessageCard({
                   setScope("today_only");
                   setIsDirty(true);
                 }}
-                className="h-4 w-4 accent-[var(--accent)]"
+                className="h-4 w-4 accent-[#3B82F6]"
               />
               <span>Hanya hari ini</span>
             </label>
 
             <label
               htmlFor="scope-always"
-              className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+              className={`tactile-squish flex min-h-[44px] items-center justify-center gap-2 rounded-full border-2 border-[#1E293B] px-3 text-xs font-bold ${
                 scope === "always"
-                  ? "border-[var(--accent)] bg-[var(--accent-tint)] text-[var(--ink)]"
-                  : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-muted)]"
+                  ? "bg-[#DBEAFE] text-[#1D4ED8]"
+                  : "bg-[#FAFBFD] text-[#64748B] hover:text-[#1E293B]"
               }`}
             >
               <input
@@ -237,7 +237,7 @@ export function CustomMessageCard({
                   setScope("always");
                   setIsDirty(true);
                 }}
-                className="h-4 w-4 accent-[var(--accent)]"
+                className="h-4 w-4 accent-[#3B82F6]"
               />
               <span>Pakai terus</span>
             </label>
@@ -247,16 +247,16 @@ export function CustomMessageCard({
         {feedback ? (
           <div
             role={feedback.type === "error" ? "alert" : "status"}
-            className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
+            className={`flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2.5 text-xs font-bold ${
               feedback.type === "error"
-                ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-                : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]"
+                ? "bg-[#FEE2E2] text-[#991B1B]"
+                : "bg-[#DCFCE7] text-[#166534]"
             }`}
           >
             {feedback.type === "error" ? (
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
             ) : (
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
             )}
             <span>{feedback.text}</span>
           </div>
@@ -266,7 +266,7 @@ export function CustomMessageCard({
           <button
             type="submit"
             disabled={saving || clearing}
-            className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-[var(--ink)] px-4 text-sm font-semibold text-[var(--bg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-60 sm:flex-none"
+            className="btn-hero inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full px-5 text-sm font-extrabold disabled:opacity-60 sm:flex-none"
           >
             {saving ? "Menyimpan..." : "Simpan Catatan"}
           </button>
@@ -276,9 +276,9 @@ export function CustomMessageCard({
               type="button"
               disabled={saving || clearing}
               onClick={() => void handleClear()}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 text-xs font-semibold text-[var(--danger-fg)] hover:opacity-90 active:scale-[0.98] disabled:opacity-50"
+              className="btn-danger-pill inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-extrabold disabled:opacity-50"
             >
-              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
+              <Trash2 className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               <span>{clearing ? "Hapus..." : "Hapus"}</span>
             </button>
           ) : null}

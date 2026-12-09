@@ -55,7 +55,6 @@ export function ManualTriggerModal({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  // Inisialisasi ulang modal hanya saat transisi tertutup -> terbuka agar ketikan, centang, dan feedback tidak pernah ter-reset oleh polling/submit.
   useEffect(() => {
     if (open && !wasOpenRef.current) {
       setFeedback(null);
@@ -105,7 +104,7 @@ export function ManualTriggerModal({
     if (isAlreadyConfirmed && !forceSend) {
       setFeedback({
         type: "error",
-        text: "Hari ini sudah tercatat absen. Centang konfirmasi kirim ulang jika tetap ingin mengirim.",
+        text: "Hari ini udah tercatat absen. Centang konfirmasi kirim ulang kalau tetap mau kirim ya.",
       });
       return;
     }
@@ -145,7 +144,7 @@ export function ManualTriggerModal({
 
       setFeedback({
         type: "success",
-        text: body.message ?? `Pengingat terkirim ke ${recipientName}.`,
+        text: body.message ?? `Pengingat udah terkirim ke ${recipientName}!`,
       });
       await onSent();
       setTimeout(() => {
@@ -163,7 +162,7 @@ export function ManualTriggerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget && !submitting) {
@@ -175,18 +174,17 @@ export function ManualTriggerModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="manual-trigger-title"
-        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-2xl sm:p-6"
-        style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
+        className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:rounded-[24px]"
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[#1E293B] bg-white px-5 py-4">
           <div>
             <h2
               id="manual-trigger-title"
-              className="font-display text-xl font-semibold text-[var(--ink)]"
+              className="font-display text-lg font-extrabold text-[#1E293B]"
             >
               Kirim Pengingat ke {recipientName}
             </h2>
-            <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+            <p className="font-mono-num mt-0.5 text-xs font-semibold text-[#64748B]">
               {recipientEmail} · {todayWib}
             </p>
           </div>
@@ -196,18 +194,22 @@ export function ManualTriggerModal({
             onClick={onClose}
             disabled={submitting}
             aria-label="Tutup modal kirim pengingat"
-            className="-mt-1 -mr-1 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--ink-muted)] hover:bg-[var(--surface-muted)] hover:text-[var(--ink)] disabled:opacity-50"
+            className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF] disabled:opacity-50"
           >
-            <X className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />
+            <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+        <form
+          onSubmit={handleSubmit}
+          className="custom-scrollbar flex-1 space-y-4 overflow-y-auto overscroll-contain p-5"
+          style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
+        >
           <div>
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="modal-manual-note"
-                className="text-sm font-semibold text-[var(--ink)]"
+                className="text-xs font-extrabold text-[#1E293B]"
               >
                 Catatan pribadi (opsional)
               </label>
@@ -218,7 +220,7 @@ export function ManualTriggerModal({
                     setNote("");
                     setNoteTouched(true);
                   }}
-                  className="text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] hover:underline"
+                  className="text-xs font-bold text-[#1D4ED8] hover:underline"
                 >
                   Kosongkan
                 </button>
@@ -234,15 +236,15 @@ export function ManualTriggerModal({
                 setNoteTouched(true);
               }}
               placeholder="Contoh: Jangan lupa absen sebelum rapat jam 10 ya."
-              className="mt-1.5 w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:text-sm"
+              className="stationery-input mt-1.5 w-full px-3.5 py-2.5 text-base sm:text-sm"
             />
           </div>
 
           <div className="space-y-2">
-            <span className="block text-xs font-semibold text-[var(--ink)]">
+            <span className="block text-xs font-extrabold text-[#1E293B]">
               Pilih Kanal Pengiriman
             </span>
-            <div role="radiogroup" aria-label="Pilih kanal pengiriman" className="space-y-1.5">
+            <div role="radiogroup" aria-label="Pilih kanal pengiriman" className="space-y-2">
               {(
                 [
                   {
@@ -283,40 +285,40 @@ export function ManualTriggerModal({
                     aria-checked={isSelected}
                     disabled={opt.disabled}
                     onClick={() => setChannel(opt.value)}
-                    className={`flex w-full items-start gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`tactile-squish flex w-full items-start gap-3 rounded-2xl border-2 border-[#1E293B] px-3.5 py-3 text-left disabled:cursor-not-allowed disabled:opacity-50 ${
                       isSelected
-                        ? "border-[var(--accent)] bg-[var(--accent-tint)]/45"
-                        : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:border-[var(--border-control)]"
+                        ? "bg-[#DBEAFE]"
+                        : "bg-[#FAFBFD] hover:bg-[#EFF6FF]"
                     }`}
                   >
                     <Icon
                       className={`mt-0.5 h-4 w-4 shrink-0 ${
-                        isSelected ? "text-[var(--accent)]" : "text-[var(--ink-muted)]"
+                        isSelected ? "text-[#1D4ED8]" : "text-[#64748B]"
                       }`}
                       strokeWidth={2}
                       aria-hidden="true"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-bold text-[var(--ink)]">{opt.title}</span>
+                        <span className="text-xs font-extrabold text-[#1E293B]">{opt.title}</span>
                         {isDefault ? (
-                          <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ink-muted)]">
+                          <span className="rounded-full border border-[#1E293B] bg-white px-2 py-0.5 text-[10px] font-bold text-[#1E293B]">
                             Default
                           </span>
                         ) : null}
                         {opt.showWaBadge && waGatewayOk !== null ? (
                           <span
-                            className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                            className={`rounded-full border border-[#1E293B] px-2 py-0.5 text-[10px] font-extrabold ${
                               waGatewayOk
-                                ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]"
-                                : "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-fg)]"
+                                ? "bg-[#DCFCE7] text-[#166534]"
+                                : "bg-[#FEF3C7] text-[#92400E]"
                             }`}
                           >
                             {waGatewayOk ? "Terhubung" : waGatewayLabel ?? "Terputus"}
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-0.5 truncate text-[11px] text-[var(--ink-muted)]">
+                      <p className="mt-0.5 truncate text-[11px] font-medium text-[#64748B]">
                         {opt.subtitle}
                       </p>
                     </div>
@@ -326,12 +328,12 @@ export function ManualTriggerModal({
             </div>
 
             {!recipientWhatsapp ? (
-              <p className="text-[11px] text-[var(--warning-fg)]">
-                Isi nomor WhatsApp di Pengaturan Bot &gt; Penerima untuk mengaktifkan opsi WhatsApp.
+              <p className="text-xs font-semibold text-[#92400E]">
+                Isi nomor WhatsApp di Pengaturan Bot &gt; Identitas biar bisa kirim lewat WA.
               </p>
             ) : waGatewayOk === false ? (
-              <p className="text-[11px] text-[var(--warning-fg)]">
-                Perhatian: WA Gateway saat ini sedang terputus; pengiriman WhatsApp berisiko gagal.
+              <p className="text-xs font-semibold text-[#92400E]">
+                Perhatian: WA Gateway lagi terputus, pengiriman WhatsApp berisiko gagal.
               </p>
             ) : null}
           </div>
@@ -339,18 +341,18 @@ export function ManualTriggerModal({
           {channel !== "whatsapp" ? (
             <label
               htmlFor="modal-include-ics"
-              className="flex min-h-[44px] items-start gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3.5 py-2.5 text-sm text-[var(--ink)]"
+              className="flex min-h-[44px] items-start gap-3 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] px-3.5 py-3 text-sm font-semibold text-[#1E293B]"
             >
               <input
                 id="modal-include-ics"
                 type="checkbox"
                 checked={includeIcs}
                 onChange={(event) => setIncludeIcs(event.target.checked)}
-                className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]"
+                className="mt-0.5 h-5 w-5 shrink-0 accent-[#3B82F6]"
               />
               <div>
-                <span>Sertakan undangan kalender &amp; tombol Google Calendar</span>
-                <span className="font-mono-num mt-0.5 block text-[11px] text-[var(--ink-muted)]">
+                <span className="text-xs font-extrabold">Sertakan undangan kalender (.ics)</span>
+                <span className="font-mono-num mt-0.5 block text-[11px] font-medium text-[#64748B]">
                   Mulai +{icsConfig.startOffsetMinutes}m · Durasi {icsConfig.durationMinutes}m · Alarm{" "}
                   {icsConfig.alarmBeforeMinutes === 0
                     ? "saat mulai"
@@ -364,7 +366,7 @@ export function ManualTriggerModal({
             <button
               type="button"
               onClick={() => setOverrideSenderOpen((prev) => !prev)}
-              className="text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] hover:underline"
+              className="text-xs font-bold text-[#1D4ED8] hover:underline"
             >
               {overrideSenderOpen
                 ? "Tutup ubah nama pengirim"
@@ -386,7 +388,7 @@ export function ManualTriggerModal({
                     setSenderTouched(true);
                   }}
                   placeholder="Ketik nama pengirim khusus..."
-                  className="min-h-[44px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-base text-[var(--ink)] sm:text-sm"
+                  className="stationery-input min-h-[44px] w-full px-3.5 text-base sm:text-sm"
                 />
               </div>
             ) : null}
@@ -395,17 +397,17 @@ export function ManualTriggerModal({
           {isAlreadyConfirmed ? (
             <label
               htmlFor="modal-force-send"
-              className="flex min-h-[44px] items-start gap-3 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3.5 py-2.5 text-xs leading-relaxed font-medium text-[var(--warning-fg)]"
+              className="flex min-h-[44px] items-start gap-3 rounded-2xl border-2 border-[#1E293B] bg-[#FEF3C7] px-3.5 py-3 text-xs font-bold leading-relaxed text-[#92400E]"
             >
               <input
                 id="modal-force-send"
                 type="checkbox"
                 checked={forceSend}
                 onChange={(event) => setForceSend(event.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#3B82F6]"
               />
               <span>
-                Hari ini sudah tercatat absen. Saya tetap ingin mengirim pengingat ulang sekarang.
+                Hari ini udah tercatat absen. Tetap kirim pengingat ulang sekarang.
               </span>
             </label>
           ) : null}
@@ -413,16 +415,16 @@ export function ManualTriggerModal({
           {feedback ? (
             <div
               role={feedback.type === "error" ? "alert" : "status"}
-              className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm ${
+              className={`flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2.5 text-sm font-bold ${
                 feedback.type === "error"
-                  ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-                  : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]"
+                  ? "bg-[#FEE2E2] text-[#991B1B]"
+                  : "bg-[#DCFCE7] text-[#166534]"
               }`}
             >
               {feedback.type === "error" ? (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
               ) : (
-                <Mail className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+                <Mail className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
               )}
               <span>{feedback.text}</span>
             </div>
@@ -433,14 +435,14 @@ export function ManualTriggerModal({
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="min-h-[44px] rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
+              className="btn-secondary min-h-[44px] rounded-full px-5 text-sm font-bold disabled:opacity-50"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="btn-primary-accent inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition-colors active:scale-[0.98] disabled:opacity-60"
+              className="btn-hero inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm font-extrabold disabled:opacity-60"
             >
               {submitting ? (
                 <>

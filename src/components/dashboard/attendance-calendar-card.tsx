@@ -91,33 +91,27 @@ const STATUS_BADGE_META: Record<
 > = {
   attended: {
     label: "Sudah Absen",
-    className:
-      "border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+    className: "border-[#1E293B] bg-[#DCFCE7] text-[#166534]",
   },
   missed: {
     label: "Tidak Absen",
-    className:
-      "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300",
+    className: "border-[#1E293B] bg-[#FEE2E2] text-[#991B1B]",
   },
   today_pending: {
     label: "Menunggu Hari Ini",
-    className:
-      "border-sky-500/45 bg-sky-500/15 text-sky-700 dark:text-sky-300",
+    className: "border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]",
   },
   holiday: {
     label: "Hari Libur",
-    className:
-      "border-slate-400/35 bg-slate-500/10 text-slate-700 dark:text-slate-300",
+    className: "border-[#1E293B] bg-[#EFF6FF] text-[#1D4ED8]",
   },
   future: {
     label: "Belum Berlangsung",
-    className:
-      "border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--ink-muted)]",
+    className: "border-[#CBD5E1] bg-white text-[#64748B]",
   },
   before_tracking: {
     label: "Sebelum Pencatatan",
-    className:
-      "border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--ink-muted)]",
+    className: "border-[#CBD5E1] bg-white text-[#64748B]",
   },
 };
 
@@ -259,43 +253,41 @@ export function AttendanceCalendarCard({
   return (
     <section
       aria-labelledby="attendance-calendar-heading"
-      className="overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] shadow-xs"
+      className="stationery-card overflow-hidden"
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 lg:items-stretch">
         {/* PANEL KIRI: Kalender 1 Bulan */}
-        <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-7">
+        <div className="flex flex-col justify-between p-4 sm:p-6 lg:col-span-7">
           <div>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <CalendarDays
-                    className="h-4 w-4 shrink-0 text-[var(--accent)]"
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
+                    <CalendarDays className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  </span>
                   <h2
                     id="attendance-calendar-heading"
-                    className="font-display whitespace-nowrap text-lg font-semibold text-[var(--ink)]"
+                    className="font-display whitespace-nowrap text-lg font-extrabold text-[#1E293B]"
                   >
                     Riwayat Absen
                   </h2>
                 </div>
-                <p className="mt-0.5 truncate text-xs text-[var(--ink-muted)]">
-                  Rekap harian untuk {recipientName} (WIB)
+                <p className="mt-1 truncate text-xs font-medium text-[#64748B]">
+                  Rekap harian {recipientName} (WIB)
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 sm:flex-nowrap sm:shrink-0">
-                <div className="inline-flex items-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] p-0.5">
+              <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:shrink-0">
+                <div className="inline-flex items-center rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-0.5">
                   <button
                     type="button"
                     aria-label="Bulan sebelumnya"
                     onClick={() => handleSelectMonth(shiftMonth(activeMonth, -1))}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink)] transition-colors hover:bg-[var(--surface)]"
+                    className="tactile-squish inline-flex h-9 w-9 items-center justify-center rounded-full text-[#1E293B] hover:bg-white"
                   >
-                    <ChevronLeft className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                    <ChevronLeft className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
                   </button>
-                  <span className="min-w-[122px] px-2 text-center text-xs font-bold tabular-nums text-[var(--ink)]">
+                  <span className="font-mono-num min-w-[120px] px-2 text-center text-xs font-extrabold text-[#1E293B]">
                     {formatMonthLabel(activeMonth)}
                   </span>
                   <button
@@ -303,9 +295,9 @@ export function AttendanceCalendarCard({
                     aria-label="Bulan berikutnya"
                     disabled={!canGoNext}
                     onClick={() => handleSelectMonth(shiftMonth(activeMonth, 1))}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink)] transition-colors hover:bg-[var(--surface)] disabled:opacity-35"
+                    className="tactile-squish inline-flex h-9 w-9 items-center justify-center rounded-full text-[#1E293B] hover:bg-white disabled:opacity-35"
                   >
-                    <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                    <ChevronRight className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
                   </button>
                 </div>
 
@@ -313,7 +305,7 @@ export function AttendanceCalendarCard({
                   type="button"
                   disabled={isCurrentMonth}
                   onClick={() => handleSelectMonth(currentMonthWib)}
-                  className="inline-flex min-h-[36px] shrink-0 items-center justify-center whitespace-nowrap rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-2.5 text-[11px] font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] disabled:opacity-45"
+                  className="btn-secondary inline-flex min-h-[40px] shrink-0 items-center justify-center whitespace-nowrap rounded-full px-3.5 text-xs font-bold disabled:opacity-45"
                 >
                   Bulan Ini
                 </button>
@@ -323,14 +315,14 @@ export function AttendanceCalendarCard({
             {errorMsg ? (
               <div
                 role="alert"
-                className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3.5 py-3 text-xs text-[var(--danger-fg)]"
+                className="mt-4 flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#FEE2E2] px-3.5 py-3 text-xs font-semibold text-[#991B1B]"
               >
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                 <span>{errorMsg}</span>
               </div>
             ) : (
               <div className="mt-4">
-                <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-[var(--ink-muted)] sm:gap-2">
+                <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-extrabold text-[#64748B] sm:gap-2">
                   {WEEKDAY_HEADERS.map((label) => (
                     <div key={label} className="py-1">
                       {label}
@@ -343,7 +335,7 @@ export function AttendanceCalendarCard({
                     {Array.from({ length: 42 }, (_, idx) => (
                       <div
                         key={idx}
-                        className="h-10 animate-pulse rounded-xl bg-[var(--surface-elevated)] sm:h-11"
+                        className="h-11 animate-pulse rounded-xl border-2 border-[#CBD5E1] bg-[#EFF6FF]"
                       />
                     ))}
                   </div>
@@ -353,7 +345,7 @@ export function AttendanceCalendarCard({
                       <div
                         key={`prev-${idx}`}
                         aria-hidden="true"
-                        className="flex h-10 items-center justify-center rounded-xl text-xs font-medium tabular-nums text-[var(--ink-muted)] opacity-25 sm:h-11"
+                        className="font-mono-num flex h-11 items-center justify-center rounded-xl text-xs font-semibold text-[#64748B]/35"
                       >
                         {prevDay}
                       </div>
@@ -364,26 +356,26 @@ export function AttendanceCalendarCard({
 
                       const cellStyle =
                         item.status === "attended"
-                          ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 dark:border-emerald-500/40 dark:text-emerald-300"
+                          ? "border-[#1E293B] bg-[#DCFCE7] text-[#166534] hover:bg-[#BBF7D0]"
                           : item.status === "missed"
-                            ? "border-rose-500/45 bg-rose-500/15 text-rose-700 hover:bg-rose-500/20 dark:border-rose-500/45 dark:text-rose-300"
+                            ? "border-[#1E293B] bg-[#FEE2E2] text-[#991B1B] hover:bg-[#FECACA]"
                             : item.status === "today_pending"
-                              ? "border-sky-500/60 bg-sky-500/15 text-sky-700 hover:bg-sky-500/20 dark:border-sky-400/60 dark:text-sky-200"
+                              ? "border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8] hover:bg-[#BFDBFE]"
                               : item.status === "holiday"
-                                ? "border-slate-400/35 bg-slate-500/10 text-slate-600 hover:bg-slate-500/15 dark:border-slate-500/30 dark:text-slate-400"
-                                : "border-[var(--border-subtle)]/70 bg-transparent text-[var(--ink-muted)] opacity-45 hover:opacity-75";
+                                ? "border-[#CBD5E1] bg-[#EFF6FF] text-[#1D4ED8] hover:border-[#1E293B]"
+                                : "border-[#CBD5E1]/70 bg-[#FAFBFD] text-[#64748B] opacity-65 hover:opacity-100";
 
                       const dotColor =
                         item.status === "attended"
-                          ? "bg-emerald-500"
+                          ? "bg-[#166534]"
                           : item.status === "missed"
-                            ? "bg-rose-500"
+                            ? "bg-[#991B1B]"
                             : item.status === "today_pending"
-                              ? "bg-sky-500"
+                              ? "bg-[#1D4ED8]"
                               : item.status === "holiday"
-                                ? "bg-slate-400"
+                                ? "bg-[#3B82F6]"
                                 : item.holidayLabel
-                                  ? "bg-slate-400/70"
+                                  ? "bg-[#94A3B8]"
                                   : "";
 
                       return (
@@ -396,9 +388,9 @@ export function AttendanceCalendarCard({
                           }}
                           aria-label={`${formatWibDateIndonesian(item.dateWib)} - ${STATUS_BADGE_META[item.status].label}`}
                           aria-pressed={isSelected}
-                          className={`relative flex h-10 flex-col items-center justify-center rounded-xl border text-xs font-semibold tabular-nums transition-all sm:h-11 sm:text-sm ${cellStyle} ${
+                          className={`tactile-squish font-mono-num relative flex h-11 flex-col items-center justify-center rounded-xl border-2 text-xs font-extrabold sm:text-sm ${cellStyle} ${
                             isSelected
-                              ? "ring-2 ring-sky-500 ring-offset-1 ring-offset-[var(--surface)] dark:ring-sky-400"
+                              ? "ring-2 ring-[#3B82F6] ring-offset-2 ring-offset-white"
                               : ""
                           }`}
                         >
@@ -419,7 +411,7 @@ export function AttendanceCalendarCard({
                       <div
                         key={`next-${idx}`}
                         aria-hidden="true"
-                        className="flex h-10 items-center justify-center rounded-xl text-xs font-medium tabular-nums text-[var(--ink-muted)] opacity-25 sm:h-11"
+                        className="font-mono-num flex h-11 items-center justify-center rounded-xl text-xs font-semibold text-[#64748B]/35"
                       >
                         {nextDay}
                       </div>
@@ -430,89 +422,85 @@ export function AttendanceCalendarCard({
             )}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--border-subtle)] pt-4 text-[11px] font-medium text-[var(--ink-muted)]">
+          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t-2 border-[#1E293B] pt-3.5 text-xs font-semibold text-[#64748B]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span className="h-2.5 w-2.5 rounded-full border border-[#1E293B] bg-[#DCFCE7]" aria-hidden="true" />
               <span>Sudah absen</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
+              <span className="h-2.5 w-2.5 rounded-full border border-[#1E293B] bg-[#FEE2E2]" aria-hidden="true" />
               <span>Tidak absen</span>
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-sky-500" aria-hidden="true" />
-              <span>Hari ini</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-slate-400" aria-hidden="true" />
-              <span>Libur</span>
+              <span className="h-2.5 w-2.5 rounded-full border border-[#1E293B] bg-[#DBEAFE]" aria-hidden="true" />
+              <span>Hari ini / Libur</span>
             </span>
           </div>
         </div>
 
-        {/* PANEL KANAN: Statistik & Detail Tanggal Terpilih */}
-        <div className="flex flex-col justify-between gap-5 border-t border-[var(--border-subtle)] p-5 sm:p-6 lg:col-span-5 lg:border-t-0 lg:border-l">
-          <div className="space-y-4">
+        {/* PANEL KANAN: 3 Counter Bulanan & Detail Tanggal Terpilih */}
+        <div className="flex flex-col justify-between gap-4 border-t-2 border-[#1E293B] bg-[#FAFBFD] p-4 sm:p-6 lg:col-span-5 lg:border-t-0 lg:border-l-2">
+          <div className="space-y-3.5">
             <div className="grid grid-cols-3 gap-2.5">
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
-                <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+              <div className="rounded-2xl border-2 border-[#1E293B] bg-[#DCFCE7] p-3">
+                <p className="text-[11px] font-bold text-[#166534]">
                   Sudah Absen
                 </p>
-                <p className="mt-1 font-display text-2xl font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+                <p className="font-mono-num mt-1 text-2xl font-extrabold text-[#166534]">
                   {summary.attended}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3">
-                <p className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+              <div className="rounded-2xl border-2 border-[#1E293B] bg-[#FEE2E2] p-3">
+                <p className="text-[11px] font-bold text-[#991B1B]">
                   Tidak Absen
                 </p>
-                <p className="mt-1 font-display text-2xl font-bold tabular-nums text-rose-700 dark:text-rose-300">
+                <p className="font-mono-num mt-1 text-2xl font-extrabold text-[#991B1B]">
                   {summary.missed}
                 </p>
               </div>
 
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3">
-                <p className="text-[11px] font-semibold text-[var(--ink-muted)]">
+              <div className="rounded-2xl border-2 border-[#1E293B] bg-[#DBEAFE] p-3">
+                <p className="text-[11px] font-bold text-[#1D4ED8]">
                   Libur
                 </p>
-                <p className="mt-1 font-display text-2xl font-bold tabular-nums text-[var(--ink)]">
+                <p className="font-mono-num mt-1 text-2xl font-extrabold text-[#1D4ED8]">
                   {summary.holiday}
                 </p>
               </div>
             </div>
 
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/65 p-3.5">
+            <div className="rounded-2xl border-2 border-[#1E293B] bg-white p-3.5">
               <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-[var(--ink)]">Tingkat Kehadiran</span>
-                <span className="font-mono-num font-bold tabular-nums text-[var(--ink)]">
-                  {summary.ratePercent !== null ? `${summary.ratePercent}%` : "—"}
+                <span className="font-extrabold text-[#1E293B]">Tingkat Kehadiran</span>
+                <span className="font-mono-num font-extrabold text-[#1D4ED8]">
+                  {summary.ratePercent !== null ? `${summary.ratePercent}%` : "-"}
                 </span>
               </div>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--surface)]">
+              <div className="mt-2 h-3 w-full overflow-hidden rounded-full border-2 border-[#1E293B] bg-[#EFF6FF]">
                 <div
-                  className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                  className="h-full rounded-full bg-[#3B82F6] transition-all duration-300"
                   style={{ width: `${summary.ratePercent ?? 0}%` }}
                 />
               </div>
-              <p className="mt-2 text-[11px] text-[var(--ink-muted)]">
+              <p className="mt-2 text-xs font-medium text-[#64748B]">
                 {summary.activeDays > 0
                   ? `${summary.attended} dari ${summary.activeDays} hari aktif bulan ini`
-                  : "Belum ada hari aktif yang selesai pada bulan ini."}
+                  : "Belum ada hari aktif yang selesai bulan ini."}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-1 flex-col justify-between gap-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/70 p-4">
+          <div className="flex flex-1 flex-col justify-between gap-4 rounded-2xl border-2 border-[#1E293B] bg-white p-4">
             {selectedDayItem ? (
               <>
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--ink-muted)]">
+                    <span className="text-xs font-extrabold text-[#64748B]">
                       Detail Tanggal
                     </span>
                     <span
-                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                      className={`inline-flex items-center rounded-full border-2 px-2.5 py-0.5 text-[11px] font-extrabold ${
                         STATUS_BADGE_META[selectedDayItem.status].className
                       }`}
                     >
@@ -520,41 +508,41 @@ export function AttendanceCalendarCard({
                     </span>
                   </div>
 
-                  <p className="font-display text-base font-bold text-[var(--ink)]">
+                  <p className="font-display text-base font-extrabold text-[#1E293B]">
                     {formatWibDateIndonesian(selectedDayItem.dateWib)}
                   </p>
 
-                  <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
+                  <p className="text-xs font-medium leading-relaxed text-[#64748B]">
                     {selectedDayItem.status === "attended"
                       ? selectedDayItem.confirmedAtWib
-                        ? `Sudah dikonfirmasi pukul ${selectedDayItem.confirmedAtWib} ${
+                        ? `Udah dikonfirmasi jam ${selectedDayItem.confirmedAtWib} ${
                             selectedDayItem.source === "whatsapp"
-                              ? "melalui WhatsApp."
+                              ? "lewat WhatsApp."
                               : selectedDayItem.source === "email"
-                                ? "melalui Email."
+                                ? "lewat Email."
                                 : selectedDayItem.source === "manual"
-                                  ? "melalui dashboard."
+                                  ? "lewat dashboard."
                                   : "lewat link konfirmasi."
                           }`
-                        : "Sudah tercatat absen pada tanggal ini."
+                        : "Udah tercatat absen di tanggal ini."
                       : selectedDayItem.status === "missed"
-                        ? "Belum ada catatan absen pada tanggal ini."
+                        ? "Belum ada catatan absen di tanggal ini."
                         : selectedDayItem.status === "holiday"
                           ? selectedDayItem.holidayLabel
                             ? `Termasuk ${selectedDayItem.holidayLabel.toLowerCase()}.`
                             : "Termasuk jadwal hari libur."
                           : selectedDayItem.status === "today_pending"
-                            ? "Hari ini masih berjalan dan menunggu konfirmasi absen."
+                            ? "Hari ini lagi jalan dan nunggu konfirmasi absen."
                             : selectedDayItem.status === "future"
                               ? selectedDayItem.holidayLabel
-                                ? `Tanggal belum berlangsung (${selectedDayItem.holidayLabel.toLowerCase()}).`
-                                : "Tanggal ini belum berlangsung."
-                              : "Tanggal ini berada sebelum pencatatan riwayat dimulai."}
+                                ? `Tanggal belum datang (${selectedDayItem.holidayLabel.toLowerCase()}).`
+                                : "Tanggal ini belum datang."
+                              : "Tanggal ini sebelum pencatatan riwayat dimulai."}
                   </p>
                 </div>
 
                 {actionError ? (
-                  <p role="alert" className="text-xs font-medium text-[var(--danger-fg)]">
+                  <p role="alert" className="text-xs font-bold text-[#991B1B]">
                     {actionError}
                   </p>
                 ) : null}
@@ -567,7 +555,7 @@ export function AttendanceCalendarCard({
                       onClick={() =>
                         void handleManualCorrection(selectedDayItem.dateWib, "mark_missed")
                       }
-                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 text-xs font-bold text-rose-700 transition-colors hover:bg-rose-500/15 disabled:opacity-55 dark:text-rose-300"
+                      className="btn-danger-pill inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold disabled:opacity-55"
                     >
                       {mutatingDate === selectedDayItem.dateWib ? (
                         <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} aria-hidden="true" />
@@ -589,7 +577,7 @@ export function AttendanceCalendarCard({
                       onClick={() =>
                         void handleManualCorrection(selectedDayItem.dateWib, "mark_attended")
                       }
-                      className="inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-bold text-white transition-colors hover:bg-emerald-700 disabled:opacity-55"
+                      className="btn-success-pill inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold disabled:opacity-55"
                     >
                       {mutatingDate === selectedDayItem.dateWib ? (
                         <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2} aria-hidden="true" />
@@ -604,14 +592,14 @@ export function AttendanceCalendarCard({
                     </button>
                   )
                 ) : (
-                  <div className="rounded-lg border border-dashed border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2 text-center text-[11px] text-[var(--ink-muted)]">
-                    Koreksi status tersedia mulai tanggal berlaku.
+                  <div className="stationery-dashed-box px-3 py-2.5 text-center text-xs font-medium text-[#64748B]">
+                    Koreksi status baru bisa dipakai pas tanggalnya tiba.
                   </div>
                 )}
               </>
             ) : (
-              <div className="flex flex-1 items-center justify-center text-xs text-[var(--ink-muted)]">
-                Memuat detail tanggal...
+              <div className="flex flex-1 items-center justify-center text-xs font-medium text-[#64748B]">
+                Lagi muat detail tanggal...
               </div>
             )}
           </div>

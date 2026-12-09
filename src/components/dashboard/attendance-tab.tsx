@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  Activity,
   AlertCircle,
   AlertTriangle,
   Ban,
@@ -10,7 +11,6 @@ import {
   CalendarOff,
   Check,
   CheckCircle2,
-  ChevronDown,
   Clock,
   Copy,
   Mail,
@@ -21,6 +21,7 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -87,38 +88,31 @@ const TIMELINE_META: Record<
 > = {
   sent: {
     label: "Terkirim",
-    className:
-      "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]",
+    className: "border-[#1E293B] bg-[#DCFCE7] text-[#166534]",
   },
   waiting: {
     label: "Menunggu",
-    className:
-      "border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--ink-muted)]",
+    className: "border-[#1E293B] bg-[#EFF6FF] text-[#1D4ED8]",
   },
   missed: {
     label: "Terlewat",
-    className:
-      "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]",
+    className: "border-[#1E293B] bg-[#FEE2E2] text-[#991B1B]",
   },
   cancelled: {
     label: "Dibatalkan",
-    className:
-      "border-[var(--border-subtle)] bg-[var(--surface)] text-[var(--ink-muted)]",
+    className: "border-[#CBD5E1] bg-white text-[#64748B]",
   },
   paused: {
     label: "Dijeda",
-    className:
-      "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-fg)]",
+    className: "border-[#1E293B] bg-[#FEF3C7] text-[#92400E]",
   },
   off_day: {
     label: "Libur",
-    className:
-      "border-[var(--off-border)] bg-[var(--off-bg)] text-[var(--off-fg)]",
+    className: "border-[#1E293B] bg-[#DCFCE7] text-[#166534]",
   },
   disabled: {
     label: "Nonaktif",
-    className:
-      "border-[var(--border-subtle)] bg-[var(--surface-muted)] text-[var(--ink-muted)]",
+    className: "border-[#CBD5E1] bg-[#F1F5F9] text-[#64748B]",
   },
 };
 
@@ -242,8 +236,8 @@ export function AttendanceTab({
           state: "offline",
           label: "Koneksi Terputus",
           severity: "error",
-          summary: "Browser offline atau server gagal dihubungi 2 kali berturut-turut.",
-          detail: "Periksa koneksi internet lalu tekan Cek Ulang Sekarang.",
+          summary: "Browser lagi offline atau server belum nyambung.",
+          detail: "Cek koneksi internet lalu tekan Cek Koneksi ya.",
         }
       : baseBotHealth;
 
@@ -267,7 +261,7 @@ export function AttendanceTab({
       if (!checkRes.ok || !body.ok || !body.data?.botHealth) {
         setStatusFeedback({
           type: "error",
-          text: body.message ?? "Gagal memeriksa kesehatan sistem.",
+          text: body.message ?? "Gagal ngecek kesehatan sistem.",
         });
         return;
       }
@@ -275,13 +269,13 @@ export function AttendanceTab({
       setLiveBotHealthOverride(body.data.botHealth);
       setStatusFeedback({
         type: body.data.botHealth.severity === "error" ? "error" : "success",
-        text: body.message ?? "Pemeriksaan kesehatan sistem selesai.",
+        text: body.message ?? "Cek kesehatan sistem selesai!",
       });
       await onRefresh();
     } catch {
       setStatusFeedback({
         type: "error",
-        text: "Koneksi gagal saat memeriksa kesehatan sistem.",
+        text: "Koneksi gagal waktu ngecek kesehatan sistem.",
       });
     } finally {
       setHealthCheckBusy(false);
@@ -312,15 +306,15 @@ export function AttendanceTab({
       return isTomorrowOff ? data.nextActiveInfo.label : "Pengingat berhenti sampai besok";
     }
     if (pauseDraft) {
-      return "Dijeda manual";
+      return "Bot lagi dijeda manual";
     }
     if (!nextWaitingStage) {
-      return "Semua jadwal hari ini selesai";
+      return "Semua jadwal hari ini beres";
     }
     const targetMinutes = hmTimeToMinutes(data.schedule[nextWaitingStage.stage].time);
     const diff = targetMinutes - nowWibMinutes;
     if (diff <= 0) {
-      return "Dalam jendela kirim";
+      return "Masuk jam kirim";
     }
     const hours = Math.floor(diff / 60);
     const mins = diff % 60;
@@ -355,20 +349,20 @@ export function AttendanceTab({
       if (!response.ok || !body.ok) {
         setStatusFeedback({
           type: "error",
-          text: body.message ?? "Gagal mencatat konfirmasi manual.",
+          text: body.message ?? "Gagal nyatet absen manual.",
         });
         return;
       }
 
       setStatusFeedback({
         type: "success",
-        text: body.message ?? "Absen hari ini berhasil ditandai.",
+        text: body.message ?? "Sip, absen hari ini udah ditandai!",
       });
       await onRefresh();
     } catch {
       setStatusFeedback({
         type: "error",
-        text: "Koneksi gagal saat menyimpan konfirmasi manual.",
+        text: "Koneksi gagal waktu nyimpan absen manual.",
       });
     } finally {
       setConfirmingManual(false);
@@ -415,20 +409,20 @@ export function AttendanceTab({
       if (!response.ok || !body.ok) {
         setStatusFeedback({
           type: "error",
-          text: body.message ?? "Gagal memperbarui status libur.",
+          text: body.message ?? "Gagal ubah status libur.",
         });
         return;
       }
 
       setStatusFeedback({
         type: "success",
-        text: body.message ?? "Status libur diperbarui.",
+        text: body.message ?? "Status libur udah kesimpan!",
       });
       await onRefresh();
     } catch {
       setStatusFeedback({
         type: "error",
-        text: "Koneksi gagal saat memperbarui tanggal libur.",
+        text: "Koneksi gagal waktu ubah tanggal libur.",
       });
     } finally {
       setQuickOffBusy(null);
@@ -459,7 +453,7 @@ export function AttendanceTab({
       setClearSentLocks(false);
       setStatusFeedback({
         type: "success",
-        text: body.message ?? "Status absen hari ini direset.",
+        text: body.message ?? "Status absen hari ini udah direset.",
       });
       await onRefresh();
     } catch {
@@ -491,7 +485,7 @@ export function AttendanceTab({
         setPauseDraft(data.pauseConfig.paused);
         setStatusFeedback({
           type: "error",
-          text: body.message ?? "Gagal memperbarui Mode Jeda Bot.",
+          text: body.message ?? "Gagal ubah Mode Jeda Bot.",
         });
         return;
       }
@@ -499,7 +493,7 @@ export function AttendanceTab({
       setPauseNoteDirty(false);
       setStatusFeedback({
         type: "success",
-        text: nextPaused ? "Bot dijeda sementara." : "Bot diaktifkan kembali.",
+        text: nextPaused ? "Bot udah dijeda sementara." : "Bot aktif lagi nih!",
       });
       await onRefresh();
     } catch {
@@ -536,7 +530,7 @@ export function AttendanceTab({
 
       setStatusFeedback({
         type: "success",
-        text: body.message ?? "Evaluasi jadwal selesai.",
+        text: body.message ?? "Evaluasi jadwal selesai!",
       });
       await onRefresh();
     } catch {
@@ -553,14 +547,6 @@ export function AttendanceTab({
     typeof window !== "undefined"
       ? `${window.location.origin}/api/cron/attendance`
       : "https://<domain-vercel-anda>/api/cron/attendance";
-
-  const heroBorderClass = pauseDraft
-    ? "border-[var(--warning-border)]"
-    : isConfirmed
-      ? "border-[var(--success-border)]"
-      : isTodayOff
-        ? "border-[var(--off-border)]"
-        : "border-[var(--border-subtle)]";
 
   const activeChannel = data.recipient.channel ?? "email";
   const usesWa = activeChannel === "whatsapp" || activeChannel === "both";
@@ -588,47 +574,51 @@ export function AttendanceTab({
     return "Bot Aktif · Sistem Sehat";
   })();
 
-  const pillStyles =
-    effectiveBotHealth.severity === "error"
-      ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-      : effectiveBotHealth.severity === "warning" || hasChannelIssue
-        ? "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-fg)]"
-        : effectiveBotHealth.state === "holiday"
-          ? "border-[var(--off-border)] bg-[var(--off-bg)] text-[var(--off-fg)]"
-          : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]";
+  const statusHighlightClass = isConfirmed
+    ? "bg-[#DCFCE7] text-[#166534]"
+    : isTodayOff
+      ? "bg-[#DBEAFE] text-[#1D4ED8]"
+      : pauseDraft
+        ? "bg-[#FEF3C7] text-[#92400E]"
+        : "bg-[#DBEAFE] text-[#1E293B]";
 
-  const pillDotClass =
+  const schedulerBadgeClass =
     effectiveBotHealth.severity === "error"
-      ? "bg-rose-500"
+      ? "bg-[#FEE2E2] text-[#991B1B]"
       : effectiveBotHealth.severity === "warning" || hasChannelIssue
-        ? "bg-amber-500"
-        : effectiveBotHealth.state === "holiday"
-          ? "bg-sky-500"
-          : "bg-emerald-500 animate-pulse";
+        ? "bg-[#FEF3C7] text-[#92400E]"
+        : "bg-[#DCFCE7] text-[#166534]";
+
+  const schedulerDotClass =
+    effectiveBotHealth.severity === "error"
+      ? "bg-[#991B1B]"
+      : effectiveBotHealth.severity === "warning" || hasChannelIssue
+        ? "bg-[#92400E]"
+        : "bg-[#166534] animate-status-dot";
 
   const channelBadgeLabel =
     activeChannel === "both"
-      ? "Kanal: Email + WA"
+      ? "Email + WA"
       : activeChannel === "whatsapp"
-        ? "Kanal: WhatsApp"
-        : "Kanal: Email";
+        ? "WhatsApp"
+        : "Email";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {data.pinMigrationRecommended ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-3 text-xs leading-relaxed text-[var(--warning-fg)]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#FEF3C7] px-4 py-3 text-xs font-semibold leading-relaxed text-[#92400E]"
         >
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
             <span>
-              Saat ini kamu masih memakai PIN bawaan lama. Disarankan memperbarui ke <strong>PIN 6 digit</strong> melalui tombol{" "}
+              Kamu masih pakai PIN bawaan lama nih. Yuk ganti ke <strong>PIN 6 digit</strong> lewat{" "}
               {onOpenSecurityModal ? (
                 <button
                   type="button"
                   onClick={onOpenSecurityModal}
-                  className="font-bold underline"
+                  className="font-extrabold underline"
                 >
                   Keamanan &amp; Ubah PIN
                 </button>
@@ -641,567 +631,585 @@ export function AttendanceTab({
         </div>
       ) : null}
 
+      {/* HERO CARD: Status Hari Ini dengan Candy-Stripe Stationery Ribbon */}
       <section
         aria-labelledby="today-status-heading"
-        className={`rounded-2xl border bg-[var(--surface)] p-4 shadow-xs sm:p-5 ${heroBorderClass}`}
+        className="stationery-card overflow-hidden"
       >
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch lg:gap-5">
-          <div className="flex h-full flex-col justify-between gap-4 lg:col-span-7">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setHealthDialogOpen((prev) => !prev)}
-                aria-expanded={healthDialogOpen}
-                title="Klik untuk melihat Diagnosa Kesehatan Bot"
-                className={`inline-flex min-h-[30px] items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-bold transition-opacity hover:opacity-90 ${pillStyles}`}
-              >
-                <span className={`h-2 w-2 shrink-0 rounded-full ${pillDotClass}`} aria-hidden="true" />
-                <span>{primaryBadgeLabel}</span>
-                <ChevronDown className="h-3.5 w-3.5 opacity-75" strokeWidth={2} aria-hidden="true" />
-              </button>
+        <div className="candy-stripe-ribbon" aria-hidden="true" />
 
-              <span className="whitespace-nowrap rounded-md bg-[var(--surface-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--ink)]">
-                Untuk {data.recipient.name}
-              </span>
-
-              <span className="whitespace-nowrap rounded-md border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-muted)]">
-                {channelBadgeLabel}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-3.5">
-              {isConfirmed ? (
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--success-bg)] text-[var(--success-fg)]">
-                  <CheckCircle2 className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
-                </div>
-              ) : isTodayOff ? (
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--off-bg)] text-[var(--off-fg)]">
-                  <CalendarOff className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
-                </div>
-              ) : (
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--warning-bg)] text-[var(--warning-fg)]">
-                  <Clock className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
-                </div>
-              )}
-
-              <div>
-                <h1
-                  id="today-status-heading"
-                  className="font-display text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl"
-                >
-                  {isConfirmed
-                    ? "Sudah Absen"
-                    : isTodayOff
-                      ? "Hari Ini Libur"
-                      : "Belum Absen"}
-                </h1>
-                <p className="text-xs leading-relaxed text-[var(--ink-muted)] sm:text-sm">
-                  {data.attendance ? (
-                    <>
-                      Tercatat pukul{" "}
-                      <strong className="font-mono-num text-[var(--ink)]">
-                        {formatIsoToWibTime(data.attendance.confirmedAt)}
-                      </strong>{" "}
-                      (
-                      {(() => {
-                        const source =
-                          data.attendance.source ??
-                          (data.attendance.confirmedBy === "dashboard_manual"
-                            ? "manual"
-                            : data.attendance.confirmedBy === "whatsapp"
-                              ? "whatsapp"
-                              : data.attendance.confirmedBy === "email"
-                                ? "email"
-                                : "link");
-                        if (source === "whatsapp") return "melalui WhatsApp";
-                        if (source === "email") return "melalui Email";
-                        if (source === "manual") return "manual dashboard";
-                        return "lewat link konfirmasi";
-                      })()}
-                      ).
-                    </>
-                  ) : isTodayOff ? (
-                    <>
-                      Pengingat otomatis off hari ini
-                      {todayOffStatus.reasonLabel || todayOffStatus.note
-                        ? ` (${todayOffStatus.reasonLabel ?? todayOffStatus.note})`
-                        : ""}
-                      .
-                    </>
-                  ) : todayOffStatus.overriddenActive ? (
-                    "Aktif khusus hari ini (override libur rutin). Menunggu konfirmasi absen."
-                  ) : pauseDraft ? (
-                    <>
-                      Pengiriman otomatis dijeda sementara{data.pauseConfig.note ? ` (${data.pauseConfig.note})` : ""}.
-                    </>
-                  ) : (
-                    "Menunggu konfirmasi absen hari ini."
-                  )}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)]/65 px-3.5 py-2.5 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="flex items-center gap-1" aria-hidden="true">
-                  {data.timeline.map((item) => {
-                    const isNext =
-                      !isConfirmed &&
-                      !isTodayOff &&
-                      !pauseDraft &&
-                      nextWaitingStage?.stage === item.stage;
-                    const segClass =
-                      item.status === "sent"
-                        ? "bg-emerald-500"
-                        : isNext
-                          ? "bg-[var(--accent)]"
-                          : item.status === "missed"
-                            ? "bg-rose-500"
-                            : "bg-[var(--ink-muted)]/35";
-                    return (
-                      <span
-                        key={item.stage}
-                        className={`h-1.5 w-3.5 rounded-full ${segClass}`}
-                      />
-                    );
-                  })}
+        <div className="p-4 sm:p-6">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch lg:gap-5">
+            {/* Kolom Kiri: Status Utama Hari Ini */}
+            <div className="flex h-full flex-col justify-between gap-4 lg:col-span-6">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] px-3 py-1 text-xs font-bold text-[#1D4ED8]">
+                  Untuk {data.recipient.name}
                 </span>
-                <span className="font-mono-num font-semibold text-[var(--ink)]">
-                  {isConfirmed
-                    ? "Selesai hari ini"
-                    : isTodayOff
-                      ? "Jadwal libur aktif"
-                      : `${sentStagesCount}/${enabledStagesCount} terkirim`}
+                <span className="inline-flex items-center rounded-full border-2 border-[#1E293B] bg-white px-3 py-1 text-xs font-bold text-[#1E293B]">
+                  Kanal: {channelBadgeLabel}
                 </span>
               </div>
 
-              <span className="hidden h-3.5 w-px bg-[var(--border-subtle)] sm:inline-block" aria-hidden="true" />
+              <div className={`rounded-2xl border-2 border-[#1E293B] p-4 sm:p-5 ${statusHighlightClass}`}>
+                <div className="flex items-start gap-3.5">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-white text-[#1E293B]">
+                    {isConfirmed ? (
+                      <CheckCircle2 className="h-6 w-6 text-[#166534]" strokeWidth={2.2} aria-hidden="true" />
+                    ) : isTodayOff ? (
+                      <CalendarOff className="h-6 w-6 text-[#1D4ED8]" strokeWidth={2.2} aria-hidden="true" />
+                    ) : pauseDraft ? (
+                      <PauseCircle className="h-6 w-6 text-[#92400E]" strokeWidth={2.2} aria-hidden="true" />
+                    ) : (
+                      <Clock className="h-6 w-6 text-[#3B82F6]" strokeWidth={2.2} aria-hidden="true" />
+                    )}
+                  </div>
 
-              <span className="font-mono-num text-[var(--ink-muted)]">
-                {nextScheduleCountdownText}
-              </span>
+                  <div className="min-w-0">
+                    <h1
+                      id="today-status-heading"
+                      className="font-display text-[28px] font-extrabold leading-tight tracking-tight text-[#1E293B] sm:text-[34px]"
+                    >
+                      {isConfirmed
+                        ? "Sudah Absen"
+                        : isTodayOff
+                          ? "Hari Ini Libur"
+                          : "Belum Absen"}
+                    </h1>
+                    <p className="mt-1 text-xs font-semibold leading-relaxed text-[#1E293B]/85 sm:text-sm">
+                      {data.attendance ? (
+                        <>
+                          Tercatat jam{" "}
+                          <strong className="font-mono-num text-[#1E293B]">
+                            {formatIsoToWibTime(data.attendance.confirmedAt)}
+                          </strong>{" "}
+                          (
+                          {(() => {
+                            const source =
+                              data.attendance.source ??
+                              (data.attendance.confirmedBy === "dashboard_manual"
+                                ? "manual"
+                                : data.attendance.confirmedBy === "whatsapp"
+                                  ? "whatsapp"
+                                  : data.attendance.confirmedBy === "email"
+                                    ? "email"
+                                    : "link");
+                            if (source === "whatsapp") return "lewat WhatsApp";
+                            if (source === "email") return "lewat Email";
+                            if (source === "manual") return "manual dashboard";
+                            return "lewat link konfirmasi";
+                          })()}
+                          ).
+                        </>
+                      ) : isTodayOff ? (
+                        <>
+                          Pengingat otomatis off hari ini
+                          {todayOffStatus.reasonLabel || todayOffStatus.note
+                            ? ` (${todayOffStatus.reasonLabel ?? todayOffStatus.note})`
+                            : ""}
+                          .
+                        </>
+                      ) : todayOffStatus.overriddenActive ? (
+                        "Aktif khusus hari ini (override libur rutin). Lagi nunggu konfirmasi absen."
+                      ) : pauseDraft ? (
+                        <>
+                          Pengingat otomatis lagi dijeda sementara
+                          {data.pauseConfig.note ? ` (${data.pauseConfig.note})` : ""}.
+                        </>
+                      ) : (
+                        "Lagi nunggu konfirmasi absen hari ini."
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </div>
 
-              <span className="hidden h-3.5 w-px bg-[var(--border-subtle)] sm:inline-block" aria-hidden="true" />
-
-              <button
-                type="button"
-                onClick={scrollToCustomMessage}
-                className="inline-flex items-center gap-1.5 font-medium transition-colors hover:underline"
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    data.customMessage ? "bg-[var(--accent)]" : "bg-[var(--ink-muted)]/45"
-                  }`}
-                  aria-hidden="true"
-                />
-                {data.customMessage ? (
-                  <span className="text-[var(--ink)]">
-                    Catatan aktif{" "}
-                    <span className="text-[var(--ink-muted)]">
-                      ({data.customMessage.scope === "always" ? "Pakai terus" : "Hari ini"})
-                    </span>
+              {/* Strip Progress & Info Catatan */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] px-3.5 py-2.5 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="flex items-center gap-1" aria-hidden="true">
+                    {data.timeline.map((item) => {
+                      const isNext =
+                        !isConfirmed &&
+                        !isTodayOff &&
+                        !pauseDraft &&
+                        nextWaitingStage?.stage === item.stage;
+                      const segClass =
+                        item.status === "sent"
+                          ? "bg-[#166534]"
+                          : isNext
+                            ? "bg-[#3B82F6]"
+                            : item.status === "missed"
+                              ? "bg-[#991B1B]"
+                              : "bg-[#CBD5E1]";
+                      return (
+                        <span
+                          key={item.stage}
+                          className={`h-2 w-4 rounded-full border border-[#1E293B] ${segClass}`}
+                        />
+                      );
+                    })}
                   </span>
-                ) : (
-                  <span className="text-[var(--ink-muted)]">Tanpa catatan</span>
-                )}
-              </button>
-            </div>
-          </div>
+                  <span className="font-mono-num font-extrabold text-[#1E293B]">
+                    {isConfirmed
+                      ? "Beres hari ini"
+                      : isTodayOff
+                        ? "Lagi libur"
+                        : `${sentStagesCount}/${enabledStagesCount} terkirim`}
+                  </span>
+                </div>
 
-          <div className="flex flex-col justify-between space-y-2 lg:col-span-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[var(--ink-muted)]">
-                Rangkaian Pengingat Hari Ini
-              </span>
-              {!isConfirmed && !isTodayOff && !pauseDraft && nextWaitingStage ? (
-                <span className="font-mono-num inline-flex items-center gap-1.5 rounded-md border border-[var(--off-border)] bg-[var(--accent-tint)] px-2 py-0.5 text-[11px] font-bold text-[var(--accent)]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-                  <span>Berikutnya: {nextWaitingStage.scheduledTimeWib}</span>
+                <span className="hidden h-3.5 w-0.5 bg-[#CBD5E1] sm:inline-block" aria-hidden="true" />
+
+                <span className="font-mono-num font-semibold text-[#64748B]">
+                  {nextScheduleCountdownText}
                 </span>
-              ) : null}
+
+                <span className="hidden h-3.5 w-0.5 bg-[#CBD5E1] sm:inline-block" aria-hidden="true" />
+
+                <button
+                  type="button"
+                  onClick={scrollToCustomMessage}
+                  className="tactile-squish inline-flex items-center gap-1.5 font-bold text-[#1D4ED8] hover:underline"
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full border border-[#1E293B] ${
+                      data.customMessage ? "bg-[#3B82F6]" : "bg-[#CBD5E1]"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {data.customMessage ? (
+                    <span>
+                      Catatan aktif ({data.customMessage.scope === "always" ? "Terus" : "Hari ini"})
+                    </span>
+                  ) : (
+                    <span className="text-[#64748B]">Belum ada catatan</span>
+                  )}
+                </button>
+              </div>
             </div>
 
-            <div className="grid flex-1 grid-cols-1 items-stretch gap-2.5 sm:grid-cols-3">
-              {data.timeline.map((item) => {
-                const badge = TIMELINE_META[item.status];
-                const isNextStage =
-                  !isConfirmed &&
-                  !isTodayOff &&
-                  !pauseDraft &&
-                  nextWaitingStage?.stage === item.stage;
-                const hasIcs = data.icsConfig.enabledStages[item.stage];
+            {/* Kolom Kanan: Rangkaian Pengingat Hari Ini */}
+            <div className="flex flex-col justify-between space-y-2.5 lg:col-span-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[#1E293B]">
+                  Rangkaian Pengingat Hari Ini
+                </span>
+                {!isConfirmed && !isTodayOff && !pauseDraft && nextWaitingStage ? (
+                  <span className="font-mono-num inline-flex items-center gap-1.5 rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#1D4ED8]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" aria-hidden="true" />
+                    <span>Berikutnya: {nextWaitingStage.scheduledTimeWib}</span>
+                  </span>
+                ) : null}
+              </div>
 
-                return (
-                  <div
-                    key={item.stage}
-                    className={`flex h-full min-w-0 flex-col justify-between rounded-2xl border p-3 ${
-                      isNextStage
-                        ? "border-[var(--accent)]/60 bg-[var(--accent-tint)]/45"
-                        : "border-[var(--border-subtle)] bg-[var(--surface-elevated)]"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <p className="font-mono-num flex items-center gap-1.5 whitespace-nowrap text-xs font-bold text-[var(--ink)]">
-                        {isNextStage ? (
-                          <span
-                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]"
-                            aria-hidden="true"
-                          />
-                        ) : null}
-                        <span>{item.scheduledTimeWib}</span>
-                      </p>
-                      <p className="mt-0.5 truncate whitespace-nowrap text-xs text-[var(--ink-muted)]">
-                        {item.stage === "morning"
-                          ? "Pagi"
-                          : item.stage === "afternoon"
-                            ? "Cek Siang / Sore"
-                            : "Urgent + Alert"}
-                      </p>
-                    </div>
+              <div className="grid flex-1 grid-cols-1 items-stretch gap-2.5 sm:grid-cols-3">
+                {data.timeline.map((item) => {
+                  const badge = TIMELINE_META[item.status];
+                  const isNextStage =
+                    !isConfirmed &&
+                    !isTodayOff &&
+                    !pauseDraft &&
+                    nextWaitingStage?.stage === item.stage;
+                  const hasIcs = data.icsConfig.enabledStages[item.stage];
 
-                    <div className="mt-2 flex min-h-[24px] flex-wrap items-center gap-1.5">
-                      {(() => {
-                        const activeChannel = data.recipient.channel ?? "email";
-                        const usesWa = activeChannel === "whatsapp" || activeChannel === "both";
-                        const waIssue =
-                          usesWa &&
-                          (!data.recipient.whatsapp || (waGatewayStatus !== null && !waGatewayStatus.ok));
-                        const waIssueTitle = !data.recipient.whatsapp
-                          ? "Nomor WA belum diisi"
-                          : "WA Gateway sedang terputus";
-
-                        if (activeChannel === "whatsapp") {
-                          return (
+                  return (
+                    <div
+                      key={item.stage}
+                      className={`flex h-full min-w-0 flex-col justify-between rounded-2xl border-2 border-[#1E293B] p-3 ${
+                        isNextStage ? "bg-[#EFF6FF]" : "bg-[#FAFBFD]"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="font-mono-num flex items-center gap-1.5 whitespace-nowrap text-sm font-extrabold text-[#1E293B]">
+                          {isNextStage ? (
                             <span
-                              title={waIssue ? waIssueTitle : "Pengingat dikirim via WhatsApp"}
-                              className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
-                            >
-                              <MessageCircle className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
-                              <span>WhatsApp</span>
-                              {waIssue ? (
-                                <span
-                                  className="ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"
-                                  aria-label={waIssueTitle}
-                                />
-                              ) : null}
-                            </span>
-                          );
-                        }
+                              className="h-2 w-2 shrink-0 rounded-full bg-[#3B82F6]"
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          <span>{item.scheduledTimeWib}</span>
+                        </p>
+                        <p className="mt-0.5 truncate whitespace-nowrap text-xs font-semibold text-[#64748B]">
+                          {item.stage === "morning"
+                            ? "Pagi"
+                            : item.stage === "afternoon"
+                              ? "Siang / Sore"
+                              : "Urgent + Alert"}
+                        </p>
+                      </div>
 
-                        if (activeChannel === "both") {
-                          return (
-                            <>
-                              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
-                                <Mail className="h-3 w-3 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-                                <span>Email</span>
-                              </span>
+                      <div className="mt-2.5 flex min-h-[24px] flex-wrap items-center gap-1">
+                        {(() => {
+                          const waIssue =
+                            usesWa &&
+                            (!data.recipient.whatsapp || (waGatewayStatus !== null && !waGatewayStatus.ok));
+                          const waIssueTitle = !data.recipient.whatsapp
+                            ? "Nomor WA belum diisi"
+                            : "WA Gateway sedang terputus";
+
+                          if (activeChannel === "whatsapp") {
+                            return (
                               <span
-                                title={waIssue ? waIssueTitle : "WhatsApp aktif"}
-                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400"
+                                title={waIssue ? waIssueTitle : "Pengingat dikirim via WhatsApp"}
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1E293B] bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#166534]"
                               >
                                 <MessageCircle className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
                                 <span>WA</span>
                                 {waIssue ? (
                                   <span
-                                    className="ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"
+                                    className="ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#92400E]"
                                     aria-label={waIssueTitle}
                                   />
                                 ) : null}
                               </span>
-                              {hasIcs ? (
-                                <span
-                                  title="Lampiran kalender .ics pada email"
-                                  className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-md bg-[var(--accent-tint)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]"
-                                >
-                                  <Calendar className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                                  <span>.ics</span>
-                                </span>
-                              ) : null}
-                            </>
-                          );
-                        }
+                            );
+                          }
 
-                        return hasIcs ? (
-                          <>
-                            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
-                              <Mail className="h-3 w-3 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+                          if (activeChannel === "both") {
+                            return (
+                              <>
+                                <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1E293B] bg-white px-2 py-0.5 text-[10px] font-bold text-[#1E293B]">
+                                  <Mail className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                                  <span>Email</span>
+                                </span>
+                                <span
+                                  title={waIssue ? waIssueTitle : "WhatsApp aktif"}
+                                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1E293B] bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#166534]"
+                                >
+                                  <MessageCircle className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                                  <span>WA</span>
+                                  {waIssue ? (
+                                    <span
+                                      className="ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#92400E]"
+                                      aria-label={waIssueTitle}
+                                    />
+                                  ) : null}
+                                </span>
+                                {hasIcs ? (
+                                  <span
+                                    title="Lampiran kalender .ics pada email"
+                                    className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border border-[#1E293B] bg-[#DBEAFE] px-1.5 py-0.5 text-[10px] font-bold text-[#1D4ED8]"
+                                  >
+                                    <Calendar className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                                    <span>.ics</span>
+                                  </span>
+                                ) : null}
+                              </>
+                            );
+                          }
+
+                          return hasIcs ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1E293B] bg-white px-2 py-0.5 text-[10px] font-bold text-[#1E293B]">
+                                <Mail className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                                <span>Email</span>
+                              </span>
+                              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1E293B] bg-[#DBEAFE] px-2 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
+                                <Calendar className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                                <span>.ics</span>
+                              </span>
+                            </>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1E293B] bg-white px-2 py-0.5 text-[10px] font-bold text-[#1E293B]">
+                              <Mail className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                               <span>Email</span>
                             </span>
-                            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-[var(--accent-tint)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)]">
-                              <Calendar className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
-                              <span>+ Kalender</span>
-                            </span>
-                          </>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
-                            <Mail className="h-3 w-3 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-                            <span>Email</span>
-                          </span>
-                        );
-                      })()}
-                    </div>
+                          );
+                        })()}
+                      </div>
 
-                    <div className="mt-auto flex items-center pt-2.5">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${badge.className}`}
-                      >
-                        {item.status === "sent" ? (
-                          <Check className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />
-                        ) : item.status === "missed" ? (
-                          <AlertTriangle className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />
-                        ) : item.status === "paused" ? (
-                          <PauseCircle className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
-                        ) : item.status === "off_day" ? (
-                          <CalendarOff className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
-                        ) : item.status === "disabled" ? (
-                          <BellOff className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
-                        ) : item.status === "cancelled" ? (
-                          <Ban className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
-                        ) : (
-                          <Clock className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
-                        )}
-                        <span>{badge.label}</span>
-                      </span>
+                      <div className="mt-auto flex items-center pt-3">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${badge.className}`}
+                        >
+                          {item.status === "sent" ? (
+                            <Check className="h-3 w-3" strokeWidth={2.4} aria-hidden="true" />
+                          ) : item.status === "missed" ? (
+                            <AlertTriangle className="h-3 w-3" strokeWidth={2.2} aria-hidden="true" />
+                          ) : item.status === "paused" ? (
+                            <PauseCircle className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                          ) : item.status === "off_day" ? (
+                            <CalendarOff className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                          ) : item.status === "disabled" ? (
+                            <BellOff className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                          ) : item.status === "cancelled" ? (
+                            <Ban className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                          ) : (
+                            <Clock className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                          )}
+                          <span>{badge.label}</span>
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {effectiveBotHealth.severity !== "ok" ? (
-          <div
-            role="status"
-            className={`mt-4 flex flex-col gap-3 rounded-xl border px-3.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between ${
-              effectiveBotHealth.severity === "error"
-                ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-                : "border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-fg)]"
-            }`}
-          >
-            <div className="flex items-start gap-2">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-              <div>
-                <p className="font-bold">{effectiveBotHealth.summary}</p>
-                <p className="mt-0.5 leading-relaxed opacity-90">{effectiveBotHealth.detail}</p>
+                  );
+                })}
               </div>
             </div>
+          </div>
 
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              {effectiveBotHealth.state === "scheduler_down" ||
-              effectiveBotHealth.state === "scheduler_delayed" ? (
+          {statusFeedback ? (
+            <div
+              role={statusFeedback.type === "error" ? "alert" : "status"}
+              className={`mt-4 flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2.5 text-sm font-semibold ${
+                statusFeedback.type === "error"
+                  ? "bg-[#FEE2E2] text-[#991B1B]"
+                  : "bg-[#DCFCE7] text-[#166534]"
+              }`}
+            >
+              {statusFeedback.type === "error" ? (
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+              )}
+              <span>{statusFeedback.text}</span>
+            </div>
+          ) : null}
+
+          {/* Tombol Aksi Cepat Kapsul */}
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t-2 border-[#1E293B] pt-4">
+            <button
+              type="button"
+              onClick={() => setManualModalOpen(true)}
+              className="btn-hero inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-extrabold sm:w-auto"
+            >
+              <Send className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+              <span>Kirim Pengingat Sekarang</span>
+            </button>
+
+            {!isConfirmed ? (
+              <button
+                type="button"
+                onClick={() => void handleManualConfirmToday()}
+                disabled={confirmingManual}
+                className="btn-success-pill inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold disabled:opacity-60 sm:w-auto"
+              >
+                <CheckCircle2 className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+                <span>{confirmingManual ? "Menyimpan..." : "Tandai Sudah Absen"}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setResetDialogOpen(true)}
+                className="btn-secondary inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold sm:w-auto"
+              >
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                <span>Reset Status</span>
+              </button>
+            )}
+
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+              <button
+                type="button"
+                disabled={quickOffBusy !== null}
+                onClick={() => void toggleQuickOffDay("today")}
+                title={
+                  isTodayOff && (todayOffStatus.source === "weekly" || todayOffStatus.source === "both")
+                    ? "Aktifkan pengingat khusus hari ini tanpa mengubah jadwal libur rutin minggu depan"
+                    : undefined
+                }
+                className={`tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border-2 border-[#1E293B] px-3.5 text-xs font-bold disabled:opacity-50 ${
+                  isTodayOff
+                    ? "bg-[#DBEAFE] text-[#1D4ED8]"
+                    : todayOffStatus.overriddenActive
+                      ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                      : "bg-white text-[#1E293B] hover:bg-[#EFF6FF]"
+                }`}
+              >
+                <CalendarOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span className="truncate">
+                  {quickOffBusy === "today"
+                    ? "..."
+                    : isTodayOff
+                      ? todayOffStatus.source === "weekly" || todayOffStatus.source === "both"
+                        ? "Aktifkan Hari Ini"
+                        : "Batal Libur Hari Ini"
+                      : todayOffStatus.overriddenActive
+                        ? "Kembalikan Libur"
+                        : "Liburkan Hari Ini"}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={quickOffBusy !== null}
+                onClick={() => void toggleQuickOffDay("tomorrow")}
+                title={
+                  isTomorrowOff && (tomorrowOffStatus.source === "weekly" || tomorrowOffStatus.source === "both")
+                    ? "Aktifkan pengingat khusus besok tanpa mengubah jadwal libur rutin minggu depan"
+                    : undefined
+                }
+                className={`tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border-2 border-[#1E293B] px-3.5 text-xs font-bold disabled:opacity-50 ${
+                  isTomorrowOff
+                    ? "bg-[#DBEAFE] text-[#1D4ED8]"
+                    : tomorrowOffStatus.overriddenActive
+                      ? "bg-[#EFF6FF] text-[#1D4ED8]"
+                      : "bg-white text-[#1E293B] hover:bg-[#EFF6FF]"
+                }`}
+              >
+                <CalendarOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span className="truncate">
+                  {quickOffBusy === "tomorrow"
+                    ? "..."
+                    : isTomorrowOff
+                      ? tomorrowOffStatus.source === "weekly" || tomorrowOffStatus.source === "both"
+                        ? "Aktifkan Besok"
+                        : "Batal Libur Besok"
+                      : tomorrowOffStatus.overriddenActive
+                        ? "Kembalikan Libur Besok"
+                        : "Liburkan Besok"}
+                </span>
+              </button>
+            </div>
+
+            <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
+              {pauseDraft ? (
                 <button
                   type="button"
-                  onClick={() => setCronGuideOpen(true)}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--ink)] px-3.5 text-xs font-bold text-[var(--bg)] transition-opacity hover:opacity-90 active:scale-[0.98]"
+                  disabled={savingPause}
+                  onClick={() => {
+                    setPauseDraft(false);
+                    setPauseNoteExpanded(false);
+                    void savePauseConfig(false, pauseNote);
+                  }}
+                  className="btn-success-pill inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold disabled:opacity-50 sm:flex-none"
                 >
-                  Panduan Cron
+                  <Play className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+                  <span>{savingPause ? "Mengaktifkan..." : "Aktifkan Bot"}</span>
                 </button>
-              ) : effectiveBotHealth.state === "no_schedule" ? (
-                <a
-                  href="#bot-settings-heading"
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[var(--ink)] px-3.5 text-xs font-bold text-[var(--bg)] transition-opacity hover:opacity-90"
-                >
-                  Buka Jam Kirim
-                </a>
               ) : (
                 <button
                   type="button"
-                  disabled={healthCheckBusy}
-                  onClick={() => void handleRunHealthCheck()}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface)] px-3.5 text-xs font-bold text-[var(--ink)] transition-colors hover:bg-[var(--surface-elevated)] disabled:opacity-50"
+                  disabled={savingPause}
+                  onClick={() => {
+                    setPauseDraft(true);
+                    setPauseNoteExpanded(true);
+                    void savePauseConfig(true, pauseNote);
+                  }}
+                  className="btn-warning-pill inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold disabled:opacity-50 sm:flex-none"
                 >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 ${healthCheckBusy ? "animate-spin" : ""}`}
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
-                  <span>{healthCheckBusy ? "Mengecek..." : "Cek Koneksi"}</span>
+                  <Pause className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+                  <span>{savingPause ? "Menjeda..." : "Jeda Bot"}</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                aria-expanded={pauseNoteExpanded}
+                onClick={() => setPauseNoteExpanded((prev) => !prev)}
+                className="btn-secondary inline-flex min-h-[44px] items-center justify-center rounded-full px-3.5 text-xs font-bold"
+              >
+                {pauseNoteExpanded ? "Tutup Catatan" : "Catatan Jeda"}
+              </button>
             </div>
           </div>
-        ) : null}
 
-        {statusFeedback ? (
-          <div
-            role={statusFeedback.type === "error" ? "alert" : "status"}
-            className={`mt-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-sm ${statusFeedback.type === "error"
-                ? "border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-fg)]"
-                : "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-fg)]"
-              }`}
-          >
-            {statusFeedback.type === "error" ? (
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-            ) : (
-              <Check className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.9} aria-hidden="true" />
-            )}
-            <span>{statusFeedback.text}</span>
-          </div>
-        ) : null}
-
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--border-subtle)] pt-4">
-          <button
-            type="button"
-            onClick={() => setManualModalOpen(true)}
-            className="btn-primary-accent inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition-colors active:scale-[0.98] sm:w-auto"
-          >
-            <Send className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-            <span>Kirim Pengingat Sekarang</span>
-          </button>
-
-          {!isConfirmed ? (
-            <button
-              type="button"
-              onClick={() => void handleManualConfirmToday()}
-              disabled={confirmingManual}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] px-3.5 text-xs font-bold text-[var(--success-fg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-60 sm:w-auto"
-            >
-              <CheckCircle2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              <span>{confirmingManual ? "Menyimpan..." : "Tandai Sudah Absen"}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setResetDialogOpen(true)}
-              className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-xs font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] active:scale-[0.98] sm:w-auto"
-            >
-              <RotateCcw className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-              <span>Reset Status</span>
-            </button>
-          )}
-
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-            <button
-              type="button"
-              disabled={quickOffBusy !== null}
-              onClick={() => void toggleQuickOffDay("today")}
-              title={
-                isTodayOff && (todayOffStatus.source === "weekly" || todayOffStatus.source === "both")
-                  ? "Aktifkan pengingat khusus hari ini tanpa mengubah jadwal libur rutin minggu depan"
-                  : undefined
-              }
-              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors active:scale-[0.98] disabled:opacity-50 sm:px-3.5 ${isTodayOff
-                  ? "border-[var(--off-border)] bg-[var(--off-bg)] text-[var(--off-fg)]"
-                  : todayOffStatus.overriddenActive
-                    ? "border-[var(--accent)]/50 bg-[var(--accent-tint)] text-[var(--accent)]"
-                    : "border-[var(--border-control)] bg-[var(--surface-elevated)] text-[var(--ink)] hover:bg-[var(--surface-muted)]"
-                }`}
-            >
-              <CalendarOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-              <span className="truncate">
-                {quickOffBusy === "today"
-                  ? "..."
-                  : isTodayOff
-                    ? todayOffStatus.source === "weekly" || todayOffStatus.source === "both"
-                      ? "Aktifkan Khusus Hari Ini"
-                      : "Batal Libur Hari Ini"
-                    : todayOffStatus.overriddenActive
-                      ? "Kembalikan Libur Hari Ini"
-                      : "Liburkan Hari Ini"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              disabled={quickOffBusy !== null}
-              onClick={() => void toggleQuickOffDay("tomorrow")}
-              title={
-                isTomorrowOff && (tomorrowOffStatus.source === "weekly" || tomorrowOffStatus.source === "both")
-                  ? "Aktifkan pengingat khusus besok tanpa mengubah jadwal libur rutin minggu depan"
-                  : undefined
-              }
-              className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors active:scale-[0.98] disabled:opacity-50 sm:px-3.5 ${isTomorrowOff
-                  ? "border-[var(--off-border)] bg-[var(--off-bg)] text-[var(--off-fg)]"
-                  : tomorrowOffStatus.overriddenActive
-                    ? "border-[var(--accent)]/50 bg-[var(--accent-tint)] text-[var(--accent)]"
-                    : "border-[var(--border-control)] bg-[var(--surface-elevated)] text-[var(--ink)] hover:bg-[var(--surface-muted)]"
-                }`}
-            >
-              <CalendarOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-              <span className="truncate">
-                {quickOffBusy === "tomorrow"
-                  ? "..."
-                  : isTomorrowOff
-                    ? tomorrowOffStatus.source === "weekly" || tomorrowOffStatus.source === "both"
-                      ? "Aktifkan Khusus Besok"
-                      : "Batal Libur Besok"
-                    : tomorrowOffStatus.overriddenActive
-                      ? "Kembalikan Libur Besok"
-                      : "Liburkan Besok"}
-              </span>
-            </button>
-          </div>
-
-          <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
-            {pauseDraft ? (
+          {pauseNoteExpanded ? (
+            <div className="mt-3 flex flex-col gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-3 sm:flex-row sm:items-center">
+              <label htmlFor="quick-pause-note" className="sr-only">
+                Catatan jeda bot
+              </label>
+              <input
+                id="quick-pause-note"
+                type="text"
+                maxLength={240}
+                value={pauseNote}
+                onChange={(event) => {
+                  setPauseNote(event.target.value);
+                  setPauseNoteDirty(true);
+                }}
+                placeholder="Catatan jeda opsional (mis. Cuti sampai Senin)"
+                className="stationery-input min-h-[44px] flex-1 px-3.5 text-base sm:text-xs"
+              />
               <button
                 type="button"
                 disabled={savingPause}
-                onClick={() => {
-                  setPauseDraft(false);
-                  setPauseNoteExpanded(false);
-                  void savePauseConfig(false, pauseNote);
-                }}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white transition-colors hover:bg-emerald-700 active:scale-[0.98] disabled:opacity-50 sm:flex-none"
+                onClick={() => void savePauseConfig(pauseDraft, pauseNote)}
+                className="btn-hero min-h-[44px] shrink-0 rounded-full px-4 text-xs font-extrabold disabled:opacity-50"
               >
-                <Play className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
-                <span>{savingPause ? "Mengaktifkan..." : "Aktifkan Bot"}</span>
+                {savingPause ? "Menyimpan..." : "Simpan Catatan"}
               </button>
-            ) : (
-              <button
-                type="button"
-                disabled={savingPause}
-                onClick={() => {
-                  setPauseDraft(true);
-                  setPauseNoteExpanded(true);
-                  void savePauseConfig(true, pauseNote);
-                }}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 text-xs font-bold text-[var(--warning-fg)] transition-opacity hover:opacity-90 active:scale-[0.98] disabled:opacity-50 sm:flex-none"
+            </div>
+          ) : null}
+        </div>
+      </section>
+
+      {/* DARK ACCENT CARD (#141A33) — 1 Blok Kontras Tinggi untuk Status Scheduler & Koneksi */}
+      <section
+        aria-labelledby="scheduler-status-heading"
+        className="stationery-dark-card p-5 sm:p-6"
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border-2 border-[#1E293B] px-3 py-1 text-xs font-extrabold ${schedulerBadgeClass}`}
               >
-                <Pause className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
-                <span>{savingPause ? "Menjeda..." : "Jeda Bot"}</span>
-              </button>
-            )}
+                <span className={`h-2 w-2 rounded-full ${schedulerDotClass}`} aria-hidden="true" />
+                <span>{primaryBadgeLabel}</span>
+              </span>
+              {effectiveBotHealth.state === "scheduler_delayed" ||
+              effectiveBotHealth.state === "scheduler_down" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-1 text-[11px] font-extrabold text-[#92400E]">
+                  <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+                  <span>Scheduler Perlu Dicek</span>
+                </span>
+              ) : null}
+            </div>
+
+            <div>
+              <h2
+                id="scheduler-status-heading"
+                className="font-display text-lg font-extrabold text-white sm:text-xl"
+              >
+                Scheduler &amp; Koneksi Pengingat Otomatis
+              </h2>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-300 sm:text-sm">
+                {effectiveBotHealth.checks.scheduler.detail}
+              </p>
+              {effectiveBotHealth.severity !== "ok" ? (
+                <p className="mt-1 text-xs font-medium text-[#FEF3C7]">
+                  {effectiveBotHealth.summary} {effectiveBotHealth.detail}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCronGuideOpen(true)}
+              className="btn-hero inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold"
+            >
+              <SlidersHorizontal className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              <span>Panduan Cron</span>
+            </button>
 
             <button
               type="button"
-              aria-expanded={pauseNoteExpanded}
-              onClick={() => setPauseNoteExpanded((prev) => !prev)}
-              className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+              onClick={() => setHealthDialogOpen(true)}
+              aria-expanded={healthDialogOpen}
+              className="tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border-2 border-white/25 bg-white/10 px-4 text-xs font-bold text-white hover:bg-white/20"
             >
-              {pauseNoteExpanded ? "Tutup Catatan" : "Catatan Jeda"}
+              <Activity className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              <span>Diagnosa</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={healthCheckBusy}
+              onClick={() => void handleRunHealthCheck()}
+              aria-label="Cek ulang koneksi sistem"
+              className="tactile-squish inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-white/25 bg-white/10 text-white hover:bg-white/20 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${healthCheckBusy ? "animate-spin" : ""}`}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
             </button>
           </div>
         </div>
-
-        {pauseNoteExpanded ? (
-          <div className="mt-3 flex flex-col gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 sm:flex-row sm:items-center">
-            <label htmlFor="quick-pause-note" className="sr-only">
-              Catatan jeda bot
-            </label>
-            <input
-              id="quick-pause-note"
-              type="text"
-              maxLength={240}
-              value={pauseNote}
-              onChange={(event) => {
-                setPauseNote(event.target.value);
-                setPauseNoteDirty(true);
-              }}
-              placeholder="Catatan jeda opsional (mis. Cuti sampai Senin)"
-              className="min-h-[44px] flex-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-3 text-base text-[var(--ink)] placeholder:text-[var(--ink-muted)] sm:min-h-[40px] sm:text-xs"
-            />
-            <button
-              type="button"
-              disabled={savingPause}
-              onClick={() => void savePauseConfig(pauseDraft, pauseNote)}
-              className="min-h-[44px] shrink-0 rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-3.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)] disabled:opacity-50 sm:min-h-[40px]"
-            >
-              {savingPause ? "Menyimpan..." : "Simpan Catatan"}
-            </button>
-          </div>
-        ) : null}
       </section>
 
       <AttendanceCalendarCard
@@ -1211,8 +1219,8 @@ export function AttendanceTab({
         onHistoryChanged={onRefresh}
       />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch lg:gap-6">
-        <div className="contents lg:col-span-6 lg:flex lg:flex-col lg:gap-6">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch lg:gap-5">
+        <div className="contents lg:col-span-6 lg:flex lg:flex-col lg:gap-5">
           <div className="order-1 shrink-0 lg:order-none">
             <CustomMessageCard
               customMessage={data.customMessage}
@@ -1232,7 +1240,7 @@ export function AttendanceTab({
           />
         </div>
 
-        <div className="contents lg:col-span-6 lg:flex lg:flex-col lg:gap-6 lg:min-h-0">
+        <div className="contents lg:col-span-6 lg:flex lg:flex-col lg:gap-5 lg:min-h-0">
           <div className="order-2 shrink-0 lg:order-none">
             <BotSettingsCard
               recipient={data.recipient}
@@ -1272,24 +1280,24 @@ export function AttendanceTab({
       <ConfirmDialog
         open={resetDialogOpen}
         title="Reset Status Absen Hari Ini?"
-        description={`Status konfirmasi untuk tanggal ${data.todayWib} akan dikembalikan ke Belum Absen. Pengingat terjadwal berikutnya hari ini akan kembali aktif.`}
+        description={`Status konfirmasi tanggal ${data.todayWib} bakal dibalikin ke Belum Absen, dan pengingat berikutnya hari ini aktif lagi.`}
         confirmLabel="Ya, Reset Status"
         tone="danger"
         busy={resetting}
         extraContent={
           <label
             htmlFor="reset-clear-locks"
-            className="flex min-h-[44px] items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 text-xs leading-relaxed text-[var(--ink)]"
+            className="flex min-h-[44px] items-start gap-2.5 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-3 text-xs font-medium leading-relaxed text-[#1E293B]"
           >
             <input
               id="reset-clear-locks"
               type="checkbox"
               checked={clearSentLocks}
               onChange={(event) => setClearSentLocks(event.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+              className="mt-0.5 h-4 w-4 accent-[#3B82F6]"
             />
             <span>
-              Hapus juga penanda tahap terkirim hari ini ({activeStageTimesText || "semua tahap"}) agar tahap yang sama dapat dikirim ulang oleh cron.
+              Hapus juga penanda tahap terkirim hari ini ({activeStageTimesText || "semua tahap"}) biar tahap yang sama bisa dikirim ulang oleh cron.
             </span>
           </label>
         }
@@ -1300,29 +1308,30 @@ export function AttendanceTab({
         }}
       />
 
+      {/* Bottom Sheet / Modal: Diagnosa Kesehatan Bot */}
       {healthDialogOpen ? (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="bot-health-dialog-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setHealthDialogOpen(false);
             }
           }}
         >
-          <div className="w-full max-w-md rounded-t-3xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl sm:rounded-3xl sm:p-6">
-            <div className="flex items-start justify-between gap-3">
+          <div className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:rounded-[24px]">
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[#1E293B] bg-white px-5 py-4">
               <div>
-                <div className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-bold ${pillStyles}`}>
-                  <span className={`h-2 w-2 rounded-full ${pillDotClass}`} aria-hidden="true" />
+                <div className={`inline-flex items-center gap-1.5 rounded-full border-2 border-[#1E293B] px-2.5 py-0.5 text-xs font-extrabold ${schedulerBadgeClass}`}>
+                  <span className={`h-2 w-2 rounded-full ${schedulerDotClass}`} aria-hidden="true" />
                   <span>{effectiveBotHealth.label}</span>
                 </div>
-                <h2 id="bot-health-dialog-title" className="font-display mt-2 text-lg font-bold text-[var(--ink)]">
+                <h2 id="bot-health-dialog-title" className="font-display mt-2 text-lg font-extrabold text-[#1E293B]">
                   Diagnosa Kesehatan Bot
                 </h2>
-                <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                <p className="mt-0.5 text-xs text-[#64748B]">
                   {effectiveBotHealth.summary}
                 </p>
               </div>
@@ -1330,13 +1339,16 @@ export function AttendanceTab({
                 type="button"
                 aria-label="Tutup diagnosa kesehatan bot"
                 onClick={() => setHealthDialogOpen(false)}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
               >
-                <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="mt-4 space-y-2">
+            <div
+              className="custom-scrollbar flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-5"
+              style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
+            >
               {(() => {
                 const waInfo = diagnosticsData?.whatsapp ?? waGatewayStatus;
                 const waUptime = formatUptimeIndonesian(waInfo?.uptimeSec ?? null);
@@ -1365,7 +1377,7 @@ export function AttendanceTab({
                     badgeText: diagnosticsLoading && !waInfo ? "Memeriksa..." : waInfo?.label ?? "Belum dicek",
                     detail: waInfo
                       ? `${waInfo.detail}${waMetaSuffix}${waInfo.lastError ? ` · Error: ${waInfo.lastError}` : ""}`
-                      : "Memeriksa koneksi ke WhatsApp Gateway...",
+                      : "Lagi cek koneksi ke WhatsApp Gateway...",
                   },
                   {
                     label: "Layanan Email (SMTP)",
@@ -1404,34 +1416,40 @@ export function AttendanceTab({
                 return unifiedChecks.map((check) => {
                   const dotColor =
                     check.status === "ok"
-                      ? "bg-emerald-500"
+                      ? "bg-[#166534]"
                       : check.status === "warning"
-                        ? "bg-amber-500"
-                        : "bg-rose-500";
+                        ? "bg-[#92400E]"
+                        : "bg-[#991B1B]";
+                  const rowBg =
+                    check.status === "ok"
+                      ? "bg-[#FAFBFD]"
+                      : check.status === "warning"
+                        ? "bg-[#FEF3C7]/60"
+                        : "bg-[#FEE2E2]/60";
                   return (
                     <div
                       key={check.label}
-                      className="flex items-start gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-3.5 py-2.5"
+                      className={`flex items-start gap-2.5 rounded-2xl border-2 border-[#1E293B] px-3.5 py-3 ${rowBg}`}
                     >
-                      <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${dotColor}`} aria-hidden="true" />
+                      <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${dotColor}`} aria-hidden="true" />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <p className="text-xs font-bold text-[var(--ink)]">{check.label}</p>
+                          <p className="text-xs font-extrabold text-[#1E293B]">{check.label}</p>
                           {check.badgeText ? (
-                            <span className="rounded-md border border-[var(--border-subtle)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ink-muted)]">
+                            <span className="rounded-full border border-[#1E293B] bg-white px-2 py-0.5 text-[10px] font-bold text-[#1E293B]">
                               {check.badgeText}
                             </span>
                           ) : check.actionLabel && check.onAction ? (
                             <button
                               type="button"
                               onClick={check.onAction}
-                              className="rounded-md border border-[var(--border-control)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                              className="btn-secondary rounded-full px-2.5 py-1 text-[10px] font-bold"
                             >
                               {check.actionLabel}
                             </button>
                           ) : null}
                         </div>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--ink-muted)]">
+                        <p className="mt-1 text-[11px] font-medium leading-relaxed text-[#64748B]">
                           {check.detail}
                         </p>
                       </div>
@@ -1439,54 +1457,55 @@ export function AttendanceTab({
                   );
                 });
               })()}
-            </div>
 
-            <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-              <button
-                type="button"
-                disabled={healthCheckBusy || diagnosticsLoading}
-                onClick={() => void handleRunHealthCheck()}
-                className="btn-primary-accent inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold transition-colors disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${healthCheckBusy || diagnosticsLoading ? "animate-spin" : ""}`}
-                  strokeWidth={2}
-                  aria-hidden="true"
-                />
-                <span>{healthCheckBusy || diagnosticsLoading ? "Memeriksa Semua..." : "Cek Ulang Semua"}</span>
-              </button>
-              <button
-                type="button"
-                disabled={checkingNow}
-                onClick={() => void handleCheckNow()}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-3.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)] disabled:opacity-50"
-              >
-                {checkingNow ? "Mengecek..." : "Evaluasi Jadwal"}
-              </button>
+              <div className="flex flex-col gap-2 pt-2 sm:flex-row">
+                <button
+                  type="button"
+                  disabled={healthCheckBusy || diagnosticsLoading}
+                  onClick={() => void handleRunHealthCheck()}
+                  className="btn-hero inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold disabled:opacity-50"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${healthCheckBusy || diagnosticsLoading ? "animate-spin" : ""}`}
+                    strokeWidth={2}
+                    aria-hidden="true"
+                  />
+                  <span>{healthCheckBusy || diagnosticsLoading ? "Mengecek..." : "Cek Ulang Semua"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={checkingNow}
+                  onClick={() => void handleCheckNow()}
+                  className="btn-secondary inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-xs font-bold disabled:opacity-50"
+                >
+                  {checkingNow ? "Mengecek..." : "Evaluasi Jadwal"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
       ) : null}
 
+      {/* Bottom Sheet / Modal: Hubungkan Scheduler Otomatis */}
       {cronGuideOpen ? (
         <div
           role="dialog"
           aria-modal="true"
           aria-labelledby="cron-guide-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setCronGuideOpen(false);
             }
           }}
         >
-          <div className="w-full max-w-lg rounded-t-2xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-lg sm:rounded-2xl sm:p-6">
-            <div className="flex items-start justify-between gap-3">
+          <div className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:rounded-[24px]">
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[#1E293B] bg-white px-5 py-4">
               <div>
-                <h2 id="cron-guide-title" className="font-display text-lg font-bold text-[var(--ink)]">
+                <h2 id="cron-guide-title" className="font-display text-lg font-extrabold text-[#1E293B]">
                   Hubungkan Scheduler Otomatis
                 </h2>
-                <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+                <p className="mt-0.5 text-xs text-[#64748B]">
                   Pilih <strong>cron-job.org</strong> (presisi 1-5 menit) atau <strong>GitHub Actions</strong>.
                 </p>
               </div>
@@ -1494,17 +1513,20 @@ export function AttendanceTab({
                 type="button"
                 aria-label="Tutup panduan cron"
                 onClick={() => setCronGuideOpen(false)}
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
               >
-                <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="mt-4 space-y-3 text-xs leading-relaxed text-[var(--ink)]">
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3">
-                <p className="font-semibold text-[var(--ink)]">1. Endpoint Cron Server</p>
-                <div className="mt-1.5 flex items-center gap-2">
-                  <code className="font-mono-num min-w-0 flex-1 overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] px-2.5 py-2 text-[11px] text-[var(--ink)]">
+            <div
+              className="custom-scrollbar flex-1 space-y-3 overflow-y-auto overscroll-contain p-5 text-xs leading-relaxed text-[#1E293B]"
+              style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
+            >
+              <div className="rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-3.5">
+                <p className="font-extrabold text-[#1E293B]">1. Endpoint Cron Server</p>
+                <div className="mt-2 flex items-center gap-2">
+                  <code className="font-mono-num min-w-0 flex-1 overflow-x-auto rounded-xl border-2 border-[#1E293B] bg-white px-3 py-2 text-[11px] font-bold text-[#1E293B]">
                     {cronEndpointUrl}
                   </code>
                   <button
@@ -1514,42 +1536,42 @@ export function AttendanceTab({
                       setCopiedCronUrl(true);
                       setTimeout(() => setCopiedCronUrl(false), 2000);
                     }}
-                    className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-2.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)]"
+                    className="btn-hero inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-extrabold"
                   >
                     <Copy className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-                    <span>{copiedCronUrl ? "Tersalin" : "Salin"}</span>
+                    <span>{copiedCronUrl ? "Tersalin!" : "Salin"}</span>
                   </button>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 space-y-1.5">
-                <p className="font-semibold text-[var(--ink)]">2. Pengaturan di cron-job.org (Gratis, 1-5 Menit)</p>
-                <p className="text-[var(--ink-muted)]">
-                  Method: <code className="font-mono-num text-[var(--ink)]">POST</code> (atau <code className="font-mono-num text-[var(--ink)]">GET</code>) · Interval: <strong>Every 1 minute</strong> / <strong>5 minutes</strong>
+              <div className="space-y-1.5 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] p-3.5">
+                <p className="font-extrabold text-[#1E293B]">2. Pengaturan di cron-job.org (Gratis, 1-5 Menit)</p>
+                <p className="text-[#64748B]">
+                  Method: <code className="font-mono-num font-bold text-[#1E293B]">POST</code> (atau <code className="font-mono-num font-bold text-[#1E293B]">GET</code>) · Interval: <strong className="text-[#1E293B]">Every 1 minute</strong> / <strong className="text-[#1E293B]">5 minutes</strong>
                 </p>
-                <p className="text-[var(--ink-muted)]">
-                  Header: <code className="font-mono-num text-[var(--ink)]">Authorization: Bearer &lt;CRON_SECRET_VERCEL&gt;</code>
+                <p className="text-[#64748B]">
+                  Header: <code className="font-mono-num font-bold text-[#1E293B]">Authorization: Bearer &lt;CRON_SECRET_VERCEL&gt;</code>
                 </p>
-                <p className="text-[var(--ink-muted)]">
-                  Body JSON (untuk POST): <code className="font-mono-num text-[var(--ink)]">{`{"stage":"auto"}`}</code>
+                <p className="text-[#64748B]">
+                  Body JSON (untuk POST): <code className="font-mono-num font-bold text-[#1E293B]">{`{"stage":"auto"}`}</code>
                 </p>
               </div>
 
-              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3 space-y-1">
-                <p className="font-semibold text-[var(--ink)]">3. Alternatif GitHub Actions</p>
-                <p className="text-[var(--ink-muted)]">
-                  Isi Repository Secrets <strong>APP_URL</strong> &amp; <strong>CRON_SECRET</strong> di GitHub, lalu aktifkan workflow <em>Daily Attendance Reminder Cron</em>.
+              <div className="space-y-1 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] p-3.5">
+                <p className="font-extrabold text-[#1E293B]">3. Alternatif GitHub Actions</p>
+                <p className="text-[#64748B]">
+                  Isi Repository Secrets <strong className="text-[#1E293B]">APP_URL</strong> &amp; <strong className="text-[#1E293B]">CRON_SECRET</strong> di GitHub, lalu aktifkan workflow <em>Daily Attendance Reminder Cron</em>.
                 </p>
               </div>
+
+              <button
+                type="button"
+                onClick={() => setCronGuideOpen(false)}
+                className="btn-secondary mt-2 inline-flex min-h-[44px] w-full items-center justify-center rounded-full text-xs font-extrabold"
+              >
+                Tutup
+              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => setCronGuideOpen(false)}
-              className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[var(--ink)] text-xs font-bold text-[var(--bg)] hover:opacity-90"
-            >
-              Tutup
-            </button>
           </div>
         </div>
       ) : null}

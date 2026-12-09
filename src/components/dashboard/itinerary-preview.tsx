@@ -90,27 +90,29 @@ export function ItineraryPreview({
   return (
     <aside
       aria-labelledby="itinerary-preview-heading"
-      className={`flex flex-col overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] shadow-xs ${
-        sticky ? "lg:sticky lg:top-20 lg:max-h-[calc(100dvh-112px)]" : ""
+      className={`stationery-card flex flex-col overflow-hidden ${
+        sticky ? "lg:sticky lg:top-20 lg:max-h-[calc(100dvh-132px)]" : ""
       }`}
     >
-      <div className="shrink-0 border-b border-dashed border-[var(--border-subtle)] bg-[var(--surface-elevated)] px-5 py-4">
+      <div className="candy-stripe-ribbon shrink-0" aria-hidden="true" />
+
+      <div className="shrink-0 border-b-2 border-dashed border-[#CBD5E1] bg-[#EFF6FF] px-5 py-4">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--accent)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#1E293B] bg-white px-3 py-0.5 text-[11px] font-extrabold text-[#1D4ED8]">
             <Ticket className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             <span>{displayCategory}</span>
           </span>
-          <span className="font-mono-num text-[11px] font-semibold text-[var(--ink-muted)]">
+          <span className="font-mono-num text-[11px] font-extrabold text-[#64748B]">
             {sessions.length} sesi{totalMinutes > 0 ? ` · ${formatDurationIndonesian(totalMinutes)}` : ""}
           </span>
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-medium text-[var(--ink-muted)]">
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs font-medium text-[#64748B]">
           <span>
             Dari:{" "}
             <strong
-              className={`font-semibold ${
-                isSenderMissingInEvent ? "text-[var(--warning-fg)]" : "text-[var(--ink)]"
+              className={`font-bold ${
+                isSenderMissingInEvent ? "text-[#92400E]" : "text-[#1E293B]"
               }`}
             >
               {displaySender}
@@ -118,36 +120,36 @@ export function ItineraryPreview({
           </span>
           <span aria-hidden="true">·</span>
           <span>
-            Kepada: <strong className="font-semibold text-[var(--ink)]">{displayRecipient}</strong>
+            Kepada: <strong className="font-bold text-[#1E293B]">{displayRecipient}</strong>
           </span>
         </div>
 
         <h2
           id="itinerary-preview-heading"
-          className="font-display mt-1.5 text-lg font-bold text-[var(--ink)] sm:text-xl"
+          className="font-display mt-1.5 text-lg font-extrabold text-[#1E293B] sm:text-xl"
         >
           {subject.trim() || "Judul Rencana Kamu"}
         </h2>
 
         {displayIntro ? (
-          <p className="mt-1.5 line-clamp-3 whitespace-pre-line text-xs leading-relaxed text-[var(--ink-muted)]">
+          <p className="mt-1.5 line-clamp-3 whitespace-pre-line text-xs font-medium leading-relaxed text-[#64748B]">
             {displayIntro}
           </p>
         ) : null}
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs font-medium text-[var(--ink-muted)]">
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-[#64748B]">
           <span className="inline-flex items-center gap-1">
-            <Clock className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
+            <Clock className="h-3.5 w-3.5 text-[#3B82F6]" strokeWidth={2} aria-hidden="true" />
             Pengingat {alarmMinutes} mnt
           </span>
           <span className="inline-flex items-center gap-1">
-            <Paperclip className="h-3.5 w-3.5" strokeWidth={1.9} aria-hidden="true" />
+            <Paperclip className="h-3.5 w-3.5 text-[#3B82F6]" strokeWidth={2} aria-hidden="true" />
             {icsLabel}
           </span>
           {mentionBadges.map((badge) => (
             <span
               key={badge}
-              className="rounded-md border border-[var(--accent)]/35 bg-[var(--accent-tint)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent)]"
+              className="rounded-full border border-[#1E293B] bg-[#DBEAFE] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]"
             >
               {badge}
             </span>
@@ -155,7 +157,7 @@ export function ItineraryPreview({
         </div>
       </div>
 
-      <ol className="custom-scrollbar flex-1 space-y-2.5 overflow-y-auto p-4 sm:p-5">
+      <ol className="custom-scrollbar flex-1 space-y-2.5 overflow-y-auto bg-white p-4 sm:p-5">
         {sessions.map((session, index) => {
           const canResolve =
             isValidYmdDate(session.date) &&
@@ -181,14 +183,14 @@ export function ItineraryPreview({
           return (
             <li
               key={`preview-${index}`}
-              className="relative pl-8 before:absolute before:top-3 before:bottom-[-12px] before:left-[11px] before:w-0.5 before:bg-[var(--border-subtle)] last:before:hidden"
+              className="relative pl-9 before:absolute before:top-3 before:bottom-[-12px] before:left-[13px] before:w-0.5 before:bg-[#CBD5E1] last:before:hidden"
             >
               <span
                 aria-hidden="true"
-                className={`font-mono-num absolute top-0.5 left-0 inline-flex h-6 w-6 items-center justify-center rounded-full border text-xs font-bold transition-colors ${
+                className={`font-mono-num absolute top-0.5 left-0 inline-flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#1E293B] text-xs font-extrabold transition-colors ${
                   isSelected
-                    ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
-                    : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink)]"
+                    ? "bg-[#3B82F6] text-white"
+                    : "bg-[#EFF6FF] text-[#1E293B]"
                 }`}
               >
                 {index + 1}
@@ -208,21 +210,19 @@ export function ItineraryPreview({
                       }
                     : undefined
                 }
-                className={`rounded-xl border p-3 transition-colors ${
+                className={`tactile-squish rounded-2xl border-2 border-[#1E293B] p-3 ${
                   onSelectSession ? "cursor-pointer" : ""
                 } ${
-                  isSelected
-                    ? "border-[var(--accent)] bg-[var(--accent-tint)]"
-                    : "border-[var(--border-subtle)] bg-[var(--surface-elevated)] hover:border-[var(--border-control)]"
+                  isSelected ? "bg-[#DBEAFE]" : "bg-[#FAFBFD] hover:bg-[#EFF6FF]"
                 }`}
               >
-                <p className="text-sm font-bold text-[var(--ink)]">
+                <p className="text-sm font-extrabold text-[#1E293B]">
                   {session.title.trim() || `Sesi ${index + 1}`}
                 </p>
 
-                <div className="mt-1 space-y-1 text-xs text-[var(--ink-muted)]">
+                <div className="mt-1 space-y-1 text-xs font-medium text-[#64748B]">
                   <p className="flex items-center gap-1.5">
-                    <Calendar className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+                    <Calendar className="h-3.5 w-3.5 shrink-0 text-[#3B82F6]" strokeWidth={2} aria-hidden="true" />
                     <span>
                       {isValidYmdDate(session.date)
                         ? formatWibDateIndonesian(session.date)
@@ -230,20 +230,20 @@ export function ItineraryPreview({
                     </span>
                   </p>
 
-                  <p className="font-mono-num flex flex-wrap items-center gap-1.5 text-[var(--ink)]">
-                    <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]" strokeWidth={1.9} aria-hidden="true" />
+                  <p className="font-mono-num flex flex-wrap items-center gap-1.5 font-bold text-[#1E293B]">
+                    <Clock className="h-3.5 w-3.5 shrink-0 text-[#64748B]" strokeWidth={2} aria-hidden="true" />
                     <span>
                       {session.startTime || "--:--"} - {session.endTime || "--:--"} WIB
                     </span>
                     {rangeInfo ? (
-                      <span className="font-sans text-[var(--ink-muted)]">
+                      <span className="font-sans font-medium text-[#64748B]">
                         ({formatDurationIndonesian(rangeInfo.durationMinutes)})
                       </span>
                     ) : null}
                   </p>
 
                   {rangeInfo?.crossesMidnight ? (
-                    <p className="inline-block rounded-md bg-[var(--warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--warning-fg)]">
+                    <p className="inline-block rounded-full border border-[#1E293B] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#92400E]">
                       Lintas tengah malam (+1 hari, selesai{" "}
                       {formatWibDateShortIndonesian(rangeInfo.endDateWib)})
                     </p>
@@ -251,7 +251,7 @@ export function ItineraryPreview({
 
                   {session.locationName?.trim() || session.mapsUrl?.trim() ? (
                     <p className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                      <MapPin className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} aria-hidden="true" />
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#3B82F6]" strokeWidth={2} aria-hidden="true" />
                       <span>{session.locationName?.trim() || "Titik lokasi"}</span>
                       {session.mapsUrl?.trim() ? (
                         <a
@@ -259,7 +259,7 @@ export function ItineraryPreview({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(event) => event.stopPropagation()}
-                          className="inline-flex items-center gap-0.5 font-semibold text-[var(--accent)] hover:underline"
+                          className="inline-flex items-center gap-0.5 font-extrabold text-[#1D4ED8] hover:underline"
                         >
                           <span>Maps</span>
                           <ExternalLink className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
@@ -269,7 +269,7 @@ export function ItineraryPreview({
                   ) : null}
 
                   {session.description?.trim() ? (
-                    <p className="line-clamp-2 pt-0.5 text-[var(--ink-muted)]">
+                    <p className="line-clamp-2 pt-0.5 text-[#64748B]">
                       {session.description.trim()}
                     </p>
                   ) : null}
@@ -281,7 +281,7 @@ export function ItineraryPreview({
       </ol>
 
       {footerActions ? (
-        <div className="shrink-0 border-t border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-4">
+        <div className="shrink-0 border-t-2 border-[#1E293B] bg-[#FAFBFD] p-4">
           {footerActions}
         </div>
       ) : null}

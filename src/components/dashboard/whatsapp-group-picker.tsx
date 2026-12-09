@@ -266,12 +266,12 @@ export function WhatsAppGroupPicker({
   if (!active) return null;
 
   return (
-    <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-3.5">
+    <div className="space-y-3 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Users className="h-4 w-4 text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
-          <span className="text-xs font-bold text-[var(--ink)]">Grup WhatsApp</span>
-          <span className="font-mono-num rounded-md bg-[var(--surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--ink-muted)]">
+          <Users className="h-4 w-4 text-[#1D4ED8]" strokeWidth={2} aria-hidden="true" />
+          <span className="text-xs font-extrabold text-[#1E293B]">Grup WhatsApp</span>
+          <span className="font-mono-num rounded-full border border-[#1E293B] bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
             {selectedGroups.length} / {maxGroups} grup
           </span>
         </div>
@@ -280,10 +280,10 @@ export function WhatsAppGroupPicker({
           type="button"
           onClick={() => void loadGroups(true)}
           disabled={loadingGroups || refreshCooldownSec > 0}
-          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-2.5 text-[11px] font-semibold text-[var(--ink)] hover:bg-[var(--surface-muted)] disabled:opacity-55"
+          className="btn-secondary inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3 text-[11px] font-extrabold disabled:opacity-55"
         >
           <RefreshCw
-            className={`h-3.5 w-3.5 ${loadingGroups ? "animate-spin text-[var(--accent)]" : ""}`}
+            className={`h-3.5 w-3.5 ${loadingGroups ? "animate-spin text-[#3B82F6]" : ""}`}
             strokeWidth={2}
             aria-hidden="true"
           />
@@ -300,7 +300,7 @@ export function WhatsAppGroupPicker({
       {groups.length > 5 ? (
         <div className="relative">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]"
+            className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
             strokeWidth={2}
             aria-hidden="true"
           />
@@ -309,31 +309,31 @@ export function WhatsAppGroupPicker({
             value={groupSearch}
             onChange={(event) => setGroupSearch(event.target.value)}
             placeholder="Cari nama grup..."
-            className="min-h-[38px] w-full rounded-xl border border-[var(--border-control)] bg-[var(--surface)] pr-3 pl-8 text-xs text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
+            className="stationery-input min-h-[42px] w-full pr-3 pl-8 text-xs font-medium"
           />
         </div>
       ) : null}
 
       {loadingGroups && groups.length === 0 ? (
-        <div className="flex items-center gap-2 rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface)] px-3.5 py-4 text-xs text-[var(--ink-muted)]">
-          <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
-          <span>Mengambil daftar grup WhatsApp dari gateway...</span>
+        <div className="stationery-dashed-box flex items-center gap-2 bg-white px-3.5 py-4 text-xs font-medium text-[#64748B]">
+          <Loader2 className="h-4 w-4 animate-spin text-[#3B82F6]" strokeWidth={2} aria-hidden="true" />
+          <span>Lagi ambil daftar grup WhatsApp...</span>
         </div>
       ) : groupsError ? (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2.5 text-xs text-[var(--danger-fg)]"
+          className="flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#FEE2E2] px-3 py-2.5 text-xs font-bold text-[#991B1B]"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
           <span>{groupsError}</span>
         </div>
       ) : groups.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface)] px-3.5 py-3 text-xs text-[var(--ink-muted)]">
-          Bot WhatsApp belum tergabung ke grup mana pun atau sesi WhatsApp belum terhubung.
+        <p className="stationery-dashed-box bg-white px-3.5 py-3 text-xs font-medium text-[#64748B]">
+          Bot WhatsApp belum masuk grup mana pun atau sesi WhatsApp belum nyambung.
         </p>
       ) : filteredGroups.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--surface)] px-3.5 py-3 text-xs text-[var(--ink-muted)]">
-          Tidak ada grup yang cocok dengan pencarian &ldquo;{groupSearch}&rdquo;.
+        <p className="stationery-dashed-box bg-white px-3.5 py-3 text-xs font-medium text-[#64748B]">
+          Nggak ada grup yang cocok dengan pencarian &ldquo;{groupSearch}&rdquo;.
         </p>
       ) : (
         <div className="custom-scrollbar max-h-56 space-y-1.5 overflow-y-auto pr-1">
@@ -346,36 +346,34 @@ export function WhatsAppGroupPicker({
             return (
               <label
                 key={group.id}
-                className={`flex min-h-[46px] items-start gap-2.5 rounded-xl border px-3 py-2 transition-colors ${
-                  isSelected
-                    ? "border-[var(--accent)] bg-[var(--accent-tint)]/70"
-                    : "border-[var(--border-subtle)] bg-[var(--surface)]"
-                } ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:border-[var(--border-control)]"}`}
+                className={`flex min-h-[46px] items-start gap-2.5 rounded-2xl border-2 border-[#1E293B] px-3 py-2 transition-colors ${
+                  isSelected ? "bg-[#DBEAFE]" : "bg-white"
+                } ${disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-[#EFF6FF]"}`}
               >
                 <input
                   type="checkbox"
                   checked={isSelected}
                   disabled={disabled}
                   onChange={() => toggleGroup(group)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#3B82F6]"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="truncate text-xs font-bold text-[var(--ink)]">
+                    <span className="truncate text-xs font-extrabold text-[#1E293B]">
                       {group.subject}
                     </span>
-                    <span className="font-mono-num text-[11px] text-[var(--ink-muted)]">
+                    <span className="font-mono-num text-[11px] font-semibold text-[#64748B]">
                       · {group.participantsCount} anggota
                     </span>
                     {adminLocked ? (
-                      <span className="rounded bg-[var(--warning-bg)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--warning-fg)]">
+                      <span className="rounded-full border border-[#1E293B] bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
                         Hanya Admin
                       </span>
                     ) : null}
                   </div>
                   {adminLocked ? (
-                    <p className="mt-0.5 text-[11px] text-[var(--warning-fg)]">
-                      Bot perlu dijadikan admin grup terlebih dahulu untuk mengirim pesan.
+                    <p className="mt-0.5 text-[11px] font-semibold text-[#92400E]">
+                      Bot perlu jadi admin grup dulu biar bisa kirim pesan.
                     </p>
                   ) : null}
                 </div>
@@ -386,7 +384,7 @@ export function WhatsAppGroupPicker({
       )}
 
       {selectedGroups.length > 0 ? (
-        <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-3">
+        <div className="space-y-2.5 border-t-2 border-[#1E293B] pt-3">
           {selectedGroups.map((selGroup) => {
             const cacheEntry = participantsByGroup[selGroup.id];
             const participants = cacheEntry?.participants ?? [];
@@ -405,28 +403,28 @@ export function WhatsAppGroupPicker({
             return (
               <div
                 key={selGroup.id}
-                className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-3"
+                className="space-y-2.5 rounded-2xl border-2 border-[#1E293B] bg-white p-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-[var(--ink)]">
+                    <p className="truncate text-xs font-extrabold text-[#1E293B]">
                       {selGroup.name}
                     </p>
-                    <p className="text-[11px] text-[var(--ink-muted)]">
+                    <p className="text-[11px] font-medium text-[#64748B]">
                       {selGroup.mentionMode === "all"
-                        ? "Tag semua anggota: menandai anggota dengan @nama secara ringkas di bagian bawah pesan agar langsung mendapat notifikasi."
+                        ? "Tag semua anggota: menandai anggota dengan @nama secara ringkas di bawah pesan."
                         : selGroup.mentionMode === "selected"
                           ? selGroup.mentionJids.length > 0
-                            ? `Tag ${selGroup.mentionJids.length} anggota: menandai anggota terpilih dengan @nama secara ringkas di bagian bawah pesan.`
-                            : "Pilih anggota yang ingin ditandai dengan @nama di bagian bawah pesan."
-                          : "Tanpa tag (paling aman, tidak mengirim notifikasi mention)."}
+                            ? `Tag ${selGroup.mentionJids.length} anggota terpilih di bagian bawah pesan.`
+                            : "Pilih anggota yang mau ditandai dengan @nama di bawah pesan."
+                          : "Tanpa tag (paling aman, tidak kirim notifikasi mention)."}
                     </p>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => toggleViewMembers(selGroup.id)}
-                    className="text-[11px] font-semibold text-[var(--accent)] hover:underline"
+                    className="text-xs font-bold text-[#1D4ED8] hover:underline"
                   >
                     {isMembersOpen ? "Tutup Anggota" : "Lihat Anggota"}
                   </button>
@@ -435,7 +433,7 @@ export function WhatsAppGroupPicker({
                 <div
                   role="radiogroup"
                   aria-label={`Mode mention untuk ${selGroup.name}`}
-                  className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] p-1"
+                  className="grid grid-cols-3 gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1"
                 >
                   {(
                     [
@@ -452,10 +450,10 @@ export function WhatsAppGroupPicker({
                         role="radio"
                         aria-checked={activeOpt}
                         onClick={() => handleMentionModeChange(selGroup.id, opt.value)}
-                        className={`min-h-[34px] rounded-lg px-2 text-[11px] font-semibold transition-colors ${
+                        className={`tactile-squish min-h-[36px] rounded-full px-2 text-[11px] font-extrabold ${
                           activeOpt
-                            ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs ring-1 ring-[var(--border-subtle)]"
-                            : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                            ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
+                            : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
                         }`}
                       >
                         {opt.label}
@@ -465,33 +463,33 @@ export function WhatsAppGroupPicker({
                 </div>
 
                 {selGroup.mentionMode === "all" && selGroup.participantsCount > 50 ? (
-                  <p className="flex items-start gap-1.5 rounded-lg bg-[var(--warning-bg)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--warning-fg)]">
+                  <p className="flex items-start gap-1.5 rounded-xl border-2 border-[#1E293B] bg-[#FEF3C7] px-2.5 py-2 text-[11px] font-bold text-[#92400E]">
                     <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                     <span>
-                      Grup besar (&gt;50 anggota): gunakan Tag Semua seperlunya agar akun bot tetap aman.
+                      Grup besar (&gt;50 anggota): pakai Tag Semua seperlunya biar akun bot tetap aman.
                     </span>
                   </p>
                 ) : null}
 
                 {selGroup.mentionMode === "selected" && selGroup.mentionJids.length === 0 ? (
-                  <p className="text-[11px] text-[var(--ink-muted)]">
-                    Belum ada anggota dipilih — pesan akan dikirim tanpa tag sampai minimal 1 anggota dicentang.
+                  <p className="text-[11px] font-medium text-[#64748B]">
+                    Belum ada anggota dipilih, jadi pesan dikirim tanpa tag sampai minimal 1 anggota dicentang.
                   </p>
                 ) : null}
 
                 {isMembersOpen ? (
-                  <div className="space-y-2 border-t border-[var(--border-subtle)] pt-2.5">
+                  <div className="space-y-2 border-t-2 border-[#1E293B] pt-2.5">
                     {cacheEntry?.loading ? (
-                      <div className="flex items-center gap-2 py-2 text-xs text-[var(--ink-muted)]">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--accent)]" strokeWidth={2} aria-hidden="true" />
-                        <span>Memuat daftar anggota...</span>
+                      <div className="flex items-center gap-2 py-2 text-xs font-medium text-[#64748B]">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#3B82F6]" strokeWidth={2} aria-hidden="true" />
+                        <span>Lagi muat daftar anggota...</span>
                       </div>
                     ) : cacheEntry?.error ? (
-                      <p className="text-xs text-[var(--danger-fg)]">{cacheEntry.error}</p>
+                      <p className="text-xs font-bold text-[#991B1B]">{cacheEntry.error}</p>
                     ) : (
                       <>
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-mono-num text-[11px] text-[var(--ink-muted)]">
+                          <span className="font-mono-num text-[11px] font-semibold text-[#64748B]">
                             {selGroup.mentionMode === "selected"
                               ? `${selGroup.mentionJids.length} dari ${nonBotParticipants.length} anggota dipilih`
                               : `${participants.length} anggota (${nonBotParticipants.length} non-bot)`}
@@ -506,11 +504,11 @@ export function WhatsAppGroupPicker({
                                     mentionJids: nonBotParticipants.map((p) => p.id),
                                   })
                                 }
-                                className="font-semibold text-[var(--accent)] hover:underline"
+                                className="font-bold text-[#1D4ED8] hover:underline"
                               >
                                 Pilih Semua
                               </button>
-                              <span className="text-[var(--ink-muted)]" aria-hidden="true">
+                              <span className="text-[#64748B]" aria-hidden="true">
                                 /
                               </span>
                               <button
@@ -518,7 +516,7 @@ export function WhatsAppGroupPicker({
                                 onClick={() =>
                                   updateGroupConfig(selGroup.id, { mentionJids: [] })
                                 }
-                                className="font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] hover:underline"
+                                className="font-bold text-[#64748B] hover:text-[#1E293B] hover:underline"
                               >
                                 Kosongkan
                               </button>
@@ -528,7 +526,7 @@ export function WhatsAppGroupPicker({
 
                         <div className="relative">
                           <Search
-                            className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]"
+                            className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
                             strokeWidth={2}
                             aria-hidden="true"
                           />
@@ -542,7 +540,7 @@ export function WhatsAppGroupPicker({
                               }))
                             }
                             placeholder="Cari nama atau nomor..."
-                            className="min-h-[36px] w-full rounded-lg border border-[var(--border-control)] bg-[var(--surface-elevated)] pr-2.5 pl-8 text-xs text-[var(--ink)] placeholder:text-[var(--ink-muted)]"
+                            className="stationery-input min-h-[38px] w-full pr-2.5 pl-8 text-xs font-medium"
                           />
                         </div>
 
@@ -557,11 +555,11 @@ export function WhatsAppGroupPicker({
                             return (
                               <label
                                 key={member.id}
-                                className={`flex min-h-[40px] items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
+                                className={`flex min-h-[42px] items-center gap-2.5 rounded-xl border-2 px-2.5 py-1.5 text-xs transition-colors ${
                                   isChecked && selGroup.mentionMode === "selected"
-                                    ? "border-[var(--accent)] bg-[var(--accent-tint)]/60"
-                                    : "border-[var(--border-subtle)] bg-[var(--surface-elevated)]"
-                                } ${isSelectable ? "cursor-pointer hover:border-[var(--border-control)]" : ""}`}
+                                    ? "border-[#1E293B] bg-[#DBEAFE]"
+                                    : "border-[#CBD5E1] bg-[#FAFBFD]"
+                                } ${isSelectable ? "cursor-pointer hover:border-[#1E293B]" : ""}`}
                               >
                                 {selGroup.mentionMode === "selected" ? (
                                   <input
@@ -569,11 +567,11 @@ export function WhatsAppGroupPicker({
                                     checked={isChecked}
                                     disabled={member.isBot}
                                     onChange={() => toggleParticipantJid(selGroup.id, member.id)}
-                                    className="h-3.5 w-3.5 shrink-0 accent-[var(--accent)] disabled:opacity-40"
+                                    className="h-3.5 w-3.5 shrink-0 accent-[#3B82F6] disabled:opacity-40"
                                   />
                                 ) : (
                                   <Check
-                                    className="h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)]/50"
+                                    className="h-3.5 w-3.5 shrink-0 text-[#64748B]"
                                     strokeWidth={2}
                                     aria-hidden="true"
                                   />
@@ -581,22 +579,22 @@ export function WhatsAppGroupPicker({
 
                                 <div className="min-w-0 flex-1">
                                   <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="truncate font-semibold text-[var(--ink)]">
+                                    <span className="truncate font-bold text-[#1E293B]">
                                       {member.displayName}
                                     </span>
                                     {member.isBot ? (
-                                      <span className="rounded bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ink-muted)]">
+                                      <span className="rounded-full border border-[#CBD5E1] bg-white px-1.5 py-0.5 text-[10px] font-bold text-[#64748B]">
                                         Bot
                                       </span>
                                     ) : null}
                                     {member.admin ? (
-                                      <span className="rounded bg-[var(--accent-tint)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+                                      <span className="rounded-full border border-[#1E293B] bg-[#DBEAFE] px-1.5 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
                                         Admin
                                       </span>
                                     ) : null}
                                   </div>
                                   {showSubPhone && member.phone ? (
-                                    <p className="font-mono-num truncate text-[10px] text-[var(--ink-muted)]">
+                                    <p className="font-mono-num truncate text-[10px] font-semibold text-[#64748B]">
                                       {formatSubPhone(member.phone)}
                                     </p>
                                   ) : null}

@@ -54,28 +54,28 @@ export function SecurityPinModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="security-pin-modal-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           requestClose();
         }
       }}
     >
-      <div className="max-h-[90dvh] w-full overflow-y-auto rounded-t-3xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-xl sm:max-w-md sm:rounded-3xl sm:p-6">
-        <div className="flex items-start justify-between gap-3">
+      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:max-w-md sm:rounded-[24px]">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[#1E293B] bg-white px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--accent-tint)] text-[var(--accent)]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
               <KeyRound className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </div>
             <div>
               <h2
                 id="security-pin-modal-title"
-                className="font-display text-lg font-bold text-[var(--ink)]"
+                className="font-display text-lg font-extrabold text-[#1E293B]"
               >
                 Keamanan &amp; Ubah PIN
               </h2>
-              <p className="text-xs text-[var(--ink-muted)]">
-                Verifikasi OTP email pemilik sebelum mengganti PIN 6 digit.
+              <p className="text-xs font-medium text-[#64748B]">
+                Verifikasi OTP email pemilik sebelum ganti PIN 6 digit.
               </p>
             </div>
           </div>
@@ -84,45 +84,48 @@ export function SecurityPinModal({
             type="button"
             aria-label="Tutup modal keamanan PIN"
             onClick={requestClose}
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-elevated)] text-[var(--ink-muted)] transition-colors hover:text-[var(--ink)]"
+            className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
           >
-            <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+            <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
           </button>
         </div>
 
-        {confirmCloseOpen ? (
-          <div
-            role="alertdialog"
-            aria-label="Konfirmasi tutup verifikasi PIN"
-            className="mt-4 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] p-3.5 text-xs text-[var(--warning-fg)]"
-          >
-            <p className="font-semibold">
-              Verifikasi OTP/PIN sedang berlangsung. Yakin ingin menutup sekarang?
-            </p>
-            <div className="mt-2.5 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmCloseOpen(false)}
-                className="inline-flex min-h-[40px] flex-1 items-center justify-center rounded-lg border border-[var(--border-control)] bg-[var(--surface)] px-3 font-semibold text-[var(--ink)]"
-              >
-                Lanjutkan Verifikasi
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setConfirmCloseOpen(false);
-                  setFlowStep(1);
-                  onClose();
-                }}
-                className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-[var(--ink)] px-3.5 font-semibold text-[var(--bg)]"
-              >
-                Tutup
-              </button>
+        <div
+          className="custom-scrollbar flex-1 overflow-y-auto overscroll-contain p-5"
+          style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
+        >
+          {confirmCloseOpen ? (
+            <div
+              role="alertdialog"
+              aria-label="Konfirmasi tutup verifikasi PIN"
+              className="mb-4 rounded-2xl border-2 border-[#1E293B] bg-[#FEF3C7] p-3.5 text-xs font-bold text-[#92400E]"
+            >
+              <p>
+                Verifikasi OTP/PIN masih jalan nih. Yakin mau tutup sekarang?
+              </p>
+              <div className="mt-3 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmCloseOpen(false)}
+                  className="btn-secondary inline-flex min-h-[42px] flex-1 items-center justify-center rounded-full px-3 font-bold"
+                >
+                  Lanjutkan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmCloseOpen(false);
+                    setFlowStep(1);
+                    onClose();
+                  }}
+                  className="btn-danger-pill inline-flex min-h-[42px] items-center justify-center rounded-full px-4 font-extrabold"
+                >
+                  Tutup
+                </button>
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        <div className="mt-4">
           <StepUpPinFlow
             purpose="change_pin"
             onStepChange={setFlowStep}

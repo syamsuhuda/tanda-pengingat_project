@@ -51,14 +51,11 @@ export function ConfirmDialog({
     return null;
   }
 
-  const confirmStyle =
-    tone === "danger"
-      ? "bg-red-600 text-white hover:bg-red-500"
-      : "btn-primary-accent";
+  const confirmStyle = tone === "danger" ? "btn-danger-pill" : "btn-hero";
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget && !busy) {
@@ -71,13 +68,12 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-description"
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--border-subtle)] bg-[var(--surface)] p-5 shadow-2xl sm:rounded-2xl sm:p-6"
-        style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
+        className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:rounded-[24px]"
       >
-        <div className="flex items-start justify-between gap-3">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[#1E293B] bg-white px-5 py-4">
           <h2
             id="confirm-dialog-title"
-            className="font-display text-xl font-semibold text-[var(--ink)]"
+            className="font-display text-lg font-extrabold text-[#1E293B]"
           >
             {title}
           </h2>
@@ -86,39 +82,44 @@ export function ConfirmDialog({
             onClick={onCancel}
             disabled={busy}
             aria-label="Tutup dialog"
-            className="-mt-1.5 -mr-1.5 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-[var(--ink-muted)] transition-colors hover:bg-[var(--surface-muted)] hover:text-[var(--ink)] disabled:opacity-50"
+            className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF] disabled:opacity-50"
           >
-            <X className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" />
+            <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
           </button>
         </div>
 
-        <p
-          id="confirm-dialog-description"
-          className="mt-2 text-sm leading-relaxed text-[var(--ink-muted)]"
+        <div
+          className="custom-scrollbar flex-1 overflow-y-auto overscroll-contain p-5"
+          style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
         >
-          {description}
-        </p>
-
-        {extraContent ? <div className="mt-4">{extraContent}</div> : null}
-
-        <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
-          <button
-            ref={cancelButtonRef}
-            type="button"
-            onClick={onCancel}
-            disabled={busy}
-            className="min-h-[44px] rounded-xl border border-[var(--border-control)] bg-[var(--surface-elevated)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] disabled:opacity-50"
+          <p
+            id="confirm-dialog-description"
+            className="text-sm font-medium leading-relaxed text-[#64748B]"
           >
-            {cancelLabel}
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={busy}
-            className={`min-h-[44px] rounded-xl px-5 text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-60 ${confirmStyle}`}
-          >
-            {busy ? "Memproses..." : confirmLabel}
-          </button>
+            {description}
+          </p>
+
+          {extraContent ? <div className="mt-4">{extraContent}</div> : null}
+
+          <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+            <button
+              ref={cancelButtonRef}
+              type="button"
+              onClick={onCancel}
+              disabled={busy}
+              className="btn-secondary min-h-[44px] rounded-full px-5 text-sm font-bold disabled:opacity-50"
+            >
+              {cancelLabel}
+            </button>
+            <button
+              type="button"
+              onClick={onConfirm}
+              disabled={busy}
+              className={`min-h-[44px] rounded-full px-5 text-sm font-extrabold disabled:opacity-60 ${confirmStyle}`}
+            >
+              {busy ? "Memproses..." : confirmLabel}
+            </button>
+          </div>
         </div>
       </div>
     </div>

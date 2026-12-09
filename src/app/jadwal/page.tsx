@@ -16,12 +16,12 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "Jadwal Dinas",
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#051336",
+  themeColor: "#FAFBFD",
 };
 
 interface JadwalPageProps {
@@ -39,21 +39,26 @@ export default async function JadwalPage({ searchParams }: JadwalPageProps) {
   const allowed = await hasScheduleAccess();
   if (!allowed) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center bg-[#051336] px-4 py-10 text-slate-100">
-        <div className="w-full max-w-md rounded-2xl border border-white/15 bg-white/[0.05] p-6 text-center shadow-2xl sm:p-8">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-sky-300/30 bg-sky-400/15 text-sky-300">
-            {params.invalid ? (
-              <LockKeyhole className="h-6 w-6" />
-            ) : (
-              <CalendarDays className="h-6 w-6" />
-            )}
+      <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+        <div className="stationery-card w-full max-w-md overflow-hidden text-center">
+          <div className="candy-stripe-ribbon" aria-hidden="true" />
+          <div className="p-6 sm:p-8">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
+              {params.invalid ? (
+                <LockKeyhole className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <CalendarDays className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
+              )}
+            </div>
+            <h1 className="font-display mt-4 text-xl font-extrabold text-[#1E293B]">
+              Jadwal Dinas
+            </h1>
+            <p className="mt-2 text-sm font-medium leading-relaxed text-[#64748B]">
+              {params.invalid
+                ? "Tautan jadwal ini udah nggak berlaku. Minta tautan terbaru yang dibagikan ke kamu ya."
+                : "Halaman ini khusus dibuka lewat tautan jadwal yang dibagikan ke kamu."}
+            </p>
           </div>
-          <h1 className="font-display mt-4 text-xl font-bold text-white">Jadwal Dinas</h1>
-          <p className="mt-2 text-sm leading-relaxed text-blue-100/85">
-            {params.invalid
-              ? "Tautan jadwal ini sudah tidak berlaku. Minta tautan terbaru yang dibagikan ke kamu ya."
-              : "Halaman ini khusus dibuka lewat tautan jadwal yang dibagikan."}
-          </p>
         </div>
       </div>
     );

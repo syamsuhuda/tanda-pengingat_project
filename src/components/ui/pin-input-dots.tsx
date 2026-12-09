@@ -7,16 +7,14 @@ export function sanitizeNumericPin6(raw: string): string {
 export function PinSixDotIndicator({ length }: { length: number }) {
   const clamped = Math.max(0, Math.min(length, 6));
   return (
-    <div className="mt-2.5 flex items-center justify-center gap-2" aria-hidden="true">
+    <div className="mt-3 flex items-center justify-center gap-2.5" aria-hidden="true">
       {Array.from({ length: 6 }, (_, idx) => {
         const filled = idx < clamped;
         return (
           <span
             key={idx}
-            className={`h-2.5 w-2.5 rounded-full transition-all duration-150 ${
-              filled
-                ? "scale-110 bg-[var(--accent)]"
-                : "bg-[var(--border-control)]/45"
+            className={`h-3 w-3 rounded-full border-2 border-[#1E293B] transition-transform duration-150 ${
+              filled ? "scale-110 bg-[#3B82F6]" : "bg-[#FAFBFD]"
             }`}
           />
         );
