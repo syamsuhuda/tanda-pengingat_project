@@ -18,6 +18,7 @@ import { AttendanceTab } from "@/components/dashboard/attendance-tab";
 import { ItineraryTab } from "@/components/dashboard/itinerary-tab";
 import { JadwalDinasTab } from "@/components/dashboard/jadwal-dinas-tab";
 import { SecurityPinModal } from "@/components/dashboard/security-pin-modal";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   useLiveDashboardStatus,
   type ExternalDashboardEvent,
@@ -48,18 +49,18 @@ const CONNECTION_META: Record<
 > = {
   live: {
     label: "Live",
-    dotClass: "bg-[#166534] animate-status-dot",
-    badgeClass: "border-[#1E293B] bg-[#DCFCE7] text-[#166534]",
+    dotClass: "bg-[var(--pastel-green-fg)] animate-status-dot",
+    badgeClass: "border-[var(--border-ink)] bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]",
   },
   reconnecting: {
     label: "Menyambung...",
-    dotClass: "bg-[#92400E]",
-    badgeClass: "border-[#1E293B] bg-[#FEF3C7] text-[#92400E]",
+    dotClass: "bg-[var(--pastel-amber-fg)]",
+    badgeClass: "border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)]",
   },
   offline: {
     label: "Offline",
-    dotClass: "bg-[#991B1B]",
-    badgeClass: "border-[#1E293B] bg-[#FEE2E2] text-[#991B1B]",
+    dotClass: "bg-[var(--pastel-red-fg)]",
+    badgeClass: "border-[var(--border-ink)] bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]",
   },
 };
 
@@ -192,15 +193,15 @@ export function DashboardShell() {
   const syncLabel = formatRelativeSync(lastSyncedAt, nowTickMs);
 
   return (
-    <div className="min-h-dvh text-[#1E293B]">
+    <div className="min-h-dvh text-[var(--ink-primary)]">
       {/* Sticky Top Stationery Header */}
       <header
-        className="sticky top-0 z-30 border-b-2 border-[#1E293B] bg-white"
+        className="sticky top-0 z-30 border-b-2 border-[var(--border-ink)] bg-[var(--surface-white)]"
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       >
-        <div className="mx-auto flex max-w-[1140px] items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
+        <div className="mx-auto flex max-w-[1140px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-initial sm:gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-soft)] text-[var(--hero-dark)] sm:h-10 sm:w-10">
               <CalendarClock
                 className="animate-bell-tilt h-5 w-5"
                 strokeWidth={2}
@@ -209,13 +210,13 @@ export function DashboardShell() {
             </div>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-display truncate text-[15px] font-extrabold leading-tight text-[#1E293B] sm:text-lg">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <span className="font-display truncate text-sm font-extrabold leading-tight text-[var(--ink-primary)] sm:text-lg">
                   Pengingat Jadwal
                 </span>
                 <span
                   aria-live="polite"
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-2 py-0.5 text-[11px] font-bold ${connMeta.badgeClass}`}
+                  className={`hidden shrink-0 items-center gap-1.5 rounded-full border-2 px-2 py-0.5 text-[11px] font-bold sm:inline-flex ${connMeta.badgeClass}`}
                 >
                   <span
                     aria-hidden="true"
@@ -224,7 +225,7 @@ export function DashboardShell() {
                   <span>{connMeta.label}</span>
                 </span>
               </div>
-              <p className="font-mono-num truncate text-[11px] font-medium text-[#64748B] sm:text-xs">
+              <p className="font-mono-num truncate text-[11px] font-medium text-[var(--ink-secondary)] sm:text-xs">
                 {statusData ? (
                   <>
                     <span className="sm:hidden">
@@ -246,7 +247,7 @@ export function DashboardShell() {
           <nav
             aria-label="Navigasi utama desktop"
             role="tablist"
-            className="hidden items-center gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1 md:flex"
+            className="hidden items-center gap-1 rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-1 md:flex"
           >
             <button
               type="button"
@@ -260,8 +261,8 @@ export function DashboardShell() {
               }}
               className={`tactile-squish inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-full border-2 px-3.5 text-xs font-extrabold ${
                 activeTab === "attendance"
-                  ? "border-[#1E293B] bg-[#3B82F6] text-white"
-                  : "border-transparent text-[#64748B] hover:text-[#1E293B]"
+                  ? "border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                  : "border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
               }`}
             >
               <BellRing className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -277,8 +278,8 @@ export function DashboardShell() {
               onClick={() => setActiveTab("schedule")}
               className={`tactile-squish inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-full border-2 px-3.5 text-xs font-extrabold ${
                 activeTab === "schedule"
-                  ? "border-[#1E293B] bg-[#3B82F6] text-white"
-                  : "border-transparent text-[#64748B] hover:text-[#1E293B]"
+                  ? "border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                  : "border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
               }`}
             >
               <CalendarDays className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -294,8 +295,8 @@ export function DashboardShell() {
               onClick={() => setActiveTab("itinerary")}
               className={`tactile-squish inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-full border-2 px-3.5 text-xs font-extrabold ${
                 activeTab === "itinerary"
-                  ? "border-[#1E293B] bg-[#3B82F6] text-white"
-                  : "border-transparent text-[#64748B] hover:text-[#1E293B]"
+                  ? "border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                  : "border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
               }`}
             >
               <CalendarPlus className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -303,17 +304,19 @@ export function DashboardShell() {
             </button>
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <ThemeToggle />
+
             <button
               type="button"
               onClick={() => void Promise.all([triggerRefresh(true, true), loadContacts()])}
               disabled={isSyncing || isInitialLoading}
               aria-label="Muat ulang data dashboard"
               title={`Sinkron: ${syncLabel}`}
-              className="tactile-squish inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#1E293B] bg-white text-[#1E293B] hover:bg-[#EFF6FF] disabled:opacity-50"
+              className="tactile-squish inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--surface-white)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)] disabled:opacity-50"
             >
               <RefreshCw
-                className={`h-4 w-4 ${isSyncing ? "animate-spin text-[#3B82F6]" : ""}`}
+                className={`h-4 w-4 ${isSyncing ? "animate-spin text-[var(--hero)]" : ""}`}
                 strokeWidth={2}
                 aria-hidden="true"
               />
@@ -324,7 +327,7 @@ export function DashboardShell() {
               onClick={() => setSecurityModalOpen(true)}
               aria-label="Keamanan dan Ubah PIN"
               title="Keamanan & Ubah PIN"
-              className="tactile-squish inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#1E293B] bg-white text-[#1E293B] hover:bg-[#EFF6FF]"
+              className="tactile-squish inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--surface-white)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
             >
               <KeyRound className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </button>
@@ -335,7 +338,7 @@ export function DashboardShell() {
               disabled={loggingOut}
               aria-label="Keluar dari dashboard"
               title="Keluar"
-              className="tactile-squish inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full border-2 border-[#1E293B] bg-[#FEE2E2] text-xs font-bold text-[#991B1B] hover:bg-[#FECACA] disabled:opacity-50 lg:w-auto lg:px-3.5"
+              className="btn-danger-pill inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-full text-xs font-bold disabled:opacity-50 lg:w-auto lg:px-3.5"
             >
               <LogOut className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               <span className="hidden lg:inline">{loggingOut ? "Keluar..." : "Keluar"}</span>
@@ -355,9 +358,9 @@ export function DashboardShell() {
             <div
               key={toast.id}
               role="status"
-              className="pointer-events-auto flex items-start gap-2.5 rounded-2xl border-2 border-[#1E293B] bg-white px-4 py-3 text-sm font-semibold text-[#1E293B]"
+              className="pointer-events-auto flex items-start gap-2.5 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-4 py-3 text-sm font-semibold text-[var(--ink-primary)]"
             >
-              <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DCFCE7] text-[#166534]">
+              <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]">
                 <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
               </span>
               <span className="flex-1 pt-0.5">{toast.text}</span>
@@ -365,7 +368,7 @@ export function DashboardShell() {
                 type="button"
                 onClick={() => dismissToast(toast.id)}
                 aria-label="Tutup notifikasi"
-                className="tactile-squish -mt-1 -mr-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-transparent text-[#64748B] hover:border-[#1E293B] hover:bg-[#EFF6FF] hover:text-[#1E293B]"
+                className="tactile-squish -mt-1 -mr-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-transparent text-[var(--ink-secondary)] hover:border-[var(--border-ink)] hover:bg-[var(--hero-tint)] hover:text-[var(--ink-primary)]"
               >
                 <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </button>
@@ -381,17 +384,17 @@ export function DashboardShell() {
             aria-busy="true"
             className="stationery-card p-10 text-center"
           >
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-soft)] text-[var(--hero-dark)]">
               <RefreshCw
                 className="h-5 w-5 animate-spin"
                 strokeWidth={2}
                 aria-hidden="true"
               />
             </div>
-            <p className="mt-3.5 text-sm font-bold text-[#1E293B]">
+            <p className="mt-3.5 text-sm font-bold text-[var(--ink-primary)]">
               Lagi nyiapin status hari ini (WIB)...
             </p>
-            <p className="mt-1 text-xs text-[#64748B]">
+            <p className="mt-1 text-xs text-[var(--ink-secondary)]">
               Sebentar ya, lagi nyambungin ke catatan terbaru.
             </p>
           </section>
@@ -401,14 +404,14 @@ export function DashboardShell() {
             className="stationery-card p-6 sm:p-8"
           >
             <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FEE2E2] text-[#991B1B]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]">
                 <AlertCircle className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </div>
               <div>
-                <h1 className="font-display text-xl font-extrabold text-[#1E293B]">
+                <h1 className="font-display text-xl font-extrabold text-[var(--ink-primary)]">
                   Dashboard Belum Bisa Dimuat
                 </h1>
-                <p className="mt-1.5 text-sm text-[#64748B]">{statusError}</p>
+                <p className="mt-1.5 text-sm text-[var(--ink-secondary)]">{statusError}</p>
                 <button
                   type="button"
                   onClick={() => void triggerRefresh(true, true)}
@@ -422,15 +425,26 @@ export function DashboardShell() {
           </section>
         ) : statusData ? (
           <>
-            <div className="mb-3 flex items-center justify-between text-xs font-medium text-[#64748B] sm:hidden">
-              <span>Sinkron otomatis</span>
-              <span className="font-mono-num font-semibold text-[#1E293B]">{syncLabel}</span>
+            <div className="mb-3 flex items-center justify-between gap-2 text-xs font-medium text-[var(--ink-secondary)] sm:hidden">
+              <span
+                aria-live="polite"
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 px-2 py-0.5 text-[11px] font-bold ${connMeta.badgeClass}`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full ${connMeta.dotClass}`}
+                />
+                <span>{connMeta.label}</span>
+              </span>
+              <span className="font-mono-num font-semibold text-[var(--ink-primary)]">
+                Sinkron {syncLabel}
+              </span>
             </div>
 
             {statusError ? (
               <div
                 role="alert"
-                className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#1E293B] bg-[#FEF3C7] px-4 py-3 text-xs font-semibold text-[#92400E]"
+                className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] px-4 py-3 text-xs font-semibold text-[var(--pastel-amber-fg)]"
               >
                 <span>{statusError}</span>
                 <button
@@ -500,7 +514,7 @@ export function DashboardShell() {
       <nav
         aria-label="Navigasi utama ponsel"
         role="tablist"
-        className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-[#1E293B] bg-white md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-[var(--border-ink)] bg-[var(--surface-white)] md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
         <div className="mx-auto grid max-w-[540px] grid-cols-3 items-end gap-2 px-4 pt-1.5 pb-2">
@@ -516,8 +530,8 @@ export function DashboardShell() {
             }}
             className={`tactile-squish flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-full border-2 px-3 py-1.5 text-xs font-bold ${
               activeTab === "attendance"
-                ? "border-[#1E293B] bg-[#3B82F6] text-white"
-                : "border-transparent bg-transparent text-[#64748B] hover:bg-[#EFF6FF] hover:text-[#1E293B]"
+                ? "border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                : "border-transparent bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--hero-tint)] hover:text-[var(--ink-primary)]"
             }`}
           >
             <BellRing className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
@@ -534,17 +548,17 @@ export function DashboardShell() {
             className="tactile-squish group flex flex-col items-center justify-end pb-0.5"
           >
             <span
-              className={`-mt-7 flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#1E293B] transition-colors ${
+              className={`-mt-7 flex h-14 w-14 items-center justify-center rounded-full border-2 border-[var(--border-ink)] transition-colors ${
                 activeTab === "schedule"
-                  ? "bg-[#3B82F6] text-white"
-                  : "bg-[#EFF6FF] text-[#1E293B] group-hover:bg-[#DBEAFE]"
+                  ? "bg-[var(--hero)] text-white"
+                  : "bg-[var(--hero-tint)] text-[var(--ink-primary)] group-hover:bg-[var(--hero-soft)]"
               }`}
             >
               <CalendarDays className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
             </span>
             <span
               className={`mt-1 text-xs font-bold ${
-                activeTab === "schedule" ? "text-[#1D4ED8]" : "text-[#64748B]"
+                activeTab === "schedule" ? "text-[var(--hero-dark)]" : "text-[var(--ink-secondary)]"
               }`}
             >
               Dinas
@@ -560,8 +574,8 @@ export function DashboardShell() {
             onClick={() => setActiveTab("itinerary")}
             className={`tactile-squish flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-full border-2 px-3 py-1.5 text-xs font-bold ${
               activeTab === "itinerary"
-                ? "border-[#1E293B] bg-[#3B82F6] text-white"
-                : "border-transparent bg-transparent text-[#64748B] hover:bg-[#EFF6FF] hover:text-[#1E293B]"
+                ? "border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                : "border-transparent bg-transparent text-[var(--ink-secondary)] hover:bg-[var(--hero-tint)] hover:text-[var(--ink-primary)]"
             }`}
           >
             <CalendarPlus className="h-5 w-5" strokeWidth={2} aria-hidden="true" />

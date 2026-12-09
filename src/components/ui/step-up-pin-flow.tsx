@@ -316,7 +316,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
     <div className="space-y-4">
       <ol
         aria-label="Tahapan verifikasi PIN"
-        className="grid grid-cols-3 gap-1.5 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-1.5"
+        className="grid grid-cols-3 gap-1.5 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-1.5"
       >
         {stepsMeta.map((item) => {
           const isCompleted = step > item.num;
@@ -326,19 +326,19 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
               key={item.num}
               className={`flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border-2 px-1.5 text-[11px] font-bold transition-colors sm:text-xs ${
                 isActive
-                  ? "border-[#1E293B] bg-white text-[#1E293B]"
+                  ? "border-[var(--border-ink)] bg-[var(--surface-white)] text-[var(--ink-primary)]"
                   : isCompleted
-                    ? "border-[#1E293B] bg-[#DCFCE7] text-[#166534]"
-                    : "border-transparent text-[#64748B]"
+                    ? "border-[var(--border-ink)] bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
+                    : "border-transparent text-[var(--ink-secondary)]"
               }`}
             >
               <span
                 className={`font-mono-num inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-extrabold ${
                   isCompleted
-                    ? "border-[#1E293B] bg-[#166534] text-white"
+                    ? "border-[var(--border-ink)] bg-[var(--pastel-green-fg)] text-[var(--surface-white)]"
                     : isActive
-                      ? "border-[#1E293B] bg-[#3B82F6] text-white"
-                      : "border-[#CBD5E1] bg-white text-[#64748B]"
+                      ? "border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                      : "border-[var(--border-dashed)] bg-[var(--surface-white)] text-[var(--ink-secondary)]"
                 }`}
               >
                 {isCompleted ? (
@@ -356,10 +356,10 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
       {feedback ? (
         <div
           role={feedback.type === "error" ? "alert" : "status"}
-          className={`flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2.5 text-xs font-semibold leading-relaxed ${
+          className={`flex items-start gap-2 rounded-2xl border-2 border-[var(--border-ink)] px-3.5 py-2.5 text-xs font-semibold leading-relaxed ${
             feedback.type === "error"
-              ? "bg-[#FEE2E2] text-[#991B1B]"
-              : "bg-[#DCFCE7] text-[#166534]"
+              ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]"
+              : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
           }`}
         >
           {feedback.type === "error" ? (
@@ -373,14 +373,14 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
 
       {step === 1 ? (
         <div className="space-y-3.5">
-          <div className="rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-3.5">
+          <div className="rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-3.5">
             <div className="flex items-start gap-2.5">
               <Mail
-                className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]"
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--hero-dark)]"
                 strokeWidth={2}
                 aria-hidden="true"
               />
-              <p className="text-xs font-medium leading-relaxed text-[#1E293B]">
+              <p className="text-xs font-medium leading-relaxed text-[var(--ink-primary)]">
                 Biar aman, kita verifikasi kode OTP 6 digit dari email pemilik dulu sebelum{" "}
                 {isChangePin ? "ganti PIN akses." : "reset PIN akses."}
               </p>
@@ -421,7 +421,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
           <div>
             <label
               htmlFor={`stepup-otp-${purpose}`}
-              className="block text-xs font-bold text-[#1E293B]"
+              className="block text-xs font-bold text-[var(--ink-primary)]"
             >
               Kode OTP 6 Digit
             </label>
@@ -460,7 +460,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
               type="button"
               onClick={onCancel ?? resetToStep1}
               disabled={busyAction !== null}
-              className="tactile-squish inline-flex min-h-[44px] items-center gap-1 rounded-full px-3 text-xs font-bold text-[#64748B] hover:bg-[#EFF6FF] hover:text-[#1E293B]"
+              className="tactile-squish inline-flex min-h-[44px] items-center gap-1 rounded-full px-3 text-xs font-bold text-[var(--ink-secondary)] hover:bg-[var(--hero-tint)] hover:text-[var(--ink-primary)]"
             >
               <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
               <span>{onCancel ? "Kembali" : "Batal"}</span>
@@ -470,7 +470,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
               type="button"
               onClick={() => void handleRequestOtp()}
               disabled={busyAction !== null || cooldownSeconds > 0}
-              className="tactile-squish min-h-[44px] rounded-full px-3 text-xs font-bold text-[#1D4ED8] hover:bg-[#EFF6FF] disabled:opacity-50"
+              className="tactile-squish min-h-[44px] rounded-full px-3 text-xs font-bold text-[var(--hero-dark)] hover:bg-[var(--hero-tint)] disabled:opacity-50"
             >
               {cooldownSeconds > 0
                 ? `Kirim ulang (${cooldownSeconds}d)`
@@ -482,7 +482,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
 
       {step === 3 && verificationToken ? (
         <form onSubmit={handleCommitPin} className="space-y-3.5" noValidate>
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#DCFCE7] px-3.5 py-2 text-xs font-bold text-[#166534]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--pastel-green-bg)] px-3.5 py-2 text-xs font-bold text-[var(--pastel-green-fg)]">
             <span className="inline-flex items-center gap-1.5">
               <Check className="h-3.5 w-3.5" strokeWidth={2.5} aria-hidden="true" />
               <span>OTP Terverifikasi</span>
@@ -493,7 +493,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-medium text-[#64748B]">
+            <span className="text-xs font-medium text-[var(--ink-secondary)]">
               {isChangePin
                 ? "Sesi di perangkat lain bakal otomatis keluar."
                 : "Bikin PIN 6 digit angka baru kamu."}
@@ -516,7 +516,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
             <div>
               <label
                 htmlFor="stepup-current-pin"
-                className="block text-xs font-bold text-[#1E293B]"
+                className="block text-xs font-bold text-[var(--ink-primary)]"
               >
                 PIN Saat Ini
               </label>
@@ -541,7 +541,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
             <div>
               <label
                 htmlFor={`stepup-new-pin-${purpose}`}
-                className="block text-xs font-bold text-[#1E293B]"
+                className="block text-xs font-bold text-[var(--ink-primary)]"
               >
                 PIN Baru (6 Digit)
               </label>
@@ -565,7 +565,7 @@ export function StepUpPinFlow({ purpose, onSuccess, onCancel, onStepChange }: St
             <div>
               <label
                 htmlFor={`stepup-confirm-pin-${purpose}`}
-                className="block text-xs font-bold text-[#1E293B]"
+                className="block text-xs font-bold text-[var(--ink-primary)]"
               >
                 Konfirmasi PIN Baru
               </label>

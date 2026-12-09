@@ -71,11 +71,11 @@ function isCrossMidnight(start: string, end: string): boolean {
 const SHIFT_TIME_KEYS: Array<keyof ShiftTimesMap> = ["P", "S", "M", "T", "MN"];
 
 const SHIFT_CODE_PILL_STYLE: Record<keyof ShiftTimesMap, string> = {
-  P: "bg-[#DBEAFE] text-[#1D4ED8]",
-  S: "bg-[#FEF3C7] text-[#92400E]",
-  M: "bg-[#EDE9FE] text-[#5B21B6]",
-  T: "bg-[#FEF3C7] text-[#92400E]",
-  MN: "bg-[#EDE9FE] text-[#5B21B6]",
+  P: "bg-[var(--hero-soft)] text-[var(--hero-dark)]",
+  S: "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)]",
+  M: "bg-[var(--pastel-purple-bg)] text-[var(--pastel-purple-fg)]",
+  T: "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)]",
+  MN: "bg-[var(--pastel-purple-bg)] text-[var(--pastel-purple-fg)]",
 };
 
 interface JadwalDinasTabProps {
@@ -311,10 +311,10 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
   if (loading) {
     return (
       <section className="stationery-card p-10 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-soft)] text-[var(--hero-dark)]">
           <RefreshCw className="h-5 w-5 animate-spin" strokeWidth={2} aria-hidden="true" />
         </div>
-        <p className="mt-3 text-sm font-bold text-[#1E293B]">
+        <p className="mt-3 text-sm font-bold text-[var(--ink-primary)]">
           Lagi muat profil &amp; ringkasan jadwal dinas...
         </p>
       </section>
@@ -326,10 +326,10 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
       {feedback ? (
         <div
           role="status"
-          className={`flex items-start gap-2.5 rounded-2xl border-2 border-[#1E293B] px-4 py-3 text-sm font-bold ${
+          className={`flex items-start gap-2.5 rounded-2xl border-2 border-[var(--border-ink)] px-4 py-3 text-sm font-bold ${
             feedback.kind === "ok"
-              ? "bg-[#DCFCE7] text-[#166534]"
-              : "bg-[#FEE2E2] text-[#991B1B]"
+              ? "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
+              : "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]"
           }`}
         >
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
@@ -342,14 +342,14 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
         <section className="stationery-card flex min-w-0 flex-col justify-between overflow-hidden p-4 sm:p-6 lg:col-span-6">
           <div>
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-soft)] text-[var(--hero-dark)]">
                 <UserCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </div>
               <div>
-                <h2 className="font-display text-base font-extrabold text-[#1E293B] sm:text-lg">
+                <h2 className="font-display text-base font-extrabold text-[var(--ink-primary)] sm:text-lg">
                   Profil Pemilik &amp; Jam Shift
                 </h2>
-                <p className="text-xs font-medium text-[#64748B]">
+                <p className="text-xs font-medium text-[var(--ink-secondary)]">
                   Dipakai buat ngunci baris yang pas pas baca foto jadwal.
                 </p>
               </div>
@@ -359,7 +359,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
               <div className="sm:col-span-2">
                 <label
                   htmlFor="schedule-fullname"
-                  className="mb-1 block text-xs font-bold text-[#1E293B]"
+                  className="mb-1 block text-xs font-bold text-[var(--ink-primary)]"
                 >
                   Nama Lengkap (sesuai kertas jadwal)
                 </label>
@@ -376,7 +376,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
               <div className="sm:col-span-2">
                 <label
                   htmlFor="schedule-aliases"
-                  className="mb-1 block text-xs font-bold text-[#1E293B]"
+                  className="mb-1 block text-xs font-bold text-[var(--ink-primary)]"
                 >
                   Variasi / Singkatan Nama (opsional, pisah koma)
                 </label>
@@ -395,7 +395,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                   <div>
                     <label
                       htmlFor="schedule-row-number"
-                      className="mb-1.5 block whitespace-nowrap text-xs font-bold text-[#1E293B]"
+                      className="mb-1.5 block whitespace-nowrap text-xs font-bold text-[var(--ink-primary)]"
                     >
                       No. Urut (opsional)
                     </label>
@@ -415,7 +415,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                   <div>
                     <label
                       htmlFor="schedule-nip"
-                      className="mb-1.5 block whitespace-nowrap text-xs font-bold text-[#1E293B]"
+                      className="mb-1.5 block whitespace-nowrap text-xs font-bold text-[var(--ink-primary)]"
                     >
                       NIP (opsional)
                     </label>
@@ -432,7 +432,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                   <div>
                     <label
                       htmlFor="schedule-unit"
-                      className="mb-1.5 block whitespace-nowrap text-xs font-bold text-[#1E293B]"
+                      className="mb-1.5 block whitespace-nowrap text-xs font-bold text-[var(--ink-primary)]"
                     >
                       Unit / Ruangan
                     </label>
@@ -446,15 +446,15 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                     />
                   </div>
                 </div>
-                <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-[#64748B]">
+                <p className="mt-1.5 text-[11px] font-medium leading-relaxed text-[var(--ink-secondary)]">
                   Kalau No. Urut diisi (sesuai kolom NO di kertas), sistem langsung bidik baris itu sambil tetap cocokin Nama Lengkap.
                 </p>
               </div>
             </div>
 
             {/* Jam Default Shift */}
-            <div className="mt-5 border-t-2 border-[#1E293B] pt-4">
-              <p className="mb-2.5 text-xs font-extrabold text-[#1E293B]">
+            <div className="mt-5 border-t-2 border-[var(--border-ink)] pt-4">
+              <p className="mb-2.5 text-xs font-extrabold text-[var(--ink-primary)]">
                 Jam Default Shift (WIB)
               </p>
               <div className="space-y-2">
@@ -464,20 +464,20 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                   return (
                     <div
                       key={code}
-                      className="flex flex-col gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] px-3 py-2.5 sm:grid sm:grid-cols-12 sm:items-center sm:py-2"
+                      className="flex flex-col gap-2 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] px-3 py-2.5 sm:grid sm:grid-cols-12 sm:items-center sm:py-2"
                     >
                       <div className="flex items-center gap-2 sm:col-span-4">
                         <span
-                          className={`inline-flex h-8 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] text-xs font-extrabold ${SHIFT_CODE_PILL_STYLE[code]}`}
+                          className={`inline-flex h-8 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] text-xs font-extrabold ${SHIFT_CODE_PILL_STYLE[code]}`}
                         >
                           {code}
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-bold text-[#1E293B]">
+                          <p className="truncate text-xs font-bold text-[var(--ink-primary)]">
                             {cfg.label}
                           </p>
                           {overnight ? (
-                            <span className="inline-block text-[10px] font-bold text-[#92400E]">
+                            <span className="inline-block text-[10px] font-bold text-[var(--pastel-amber-fg)]">
                               Lintas hari (+1)
                             </span>
                           ) : null}
@@ -527,21 +527,21 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
           {/* Kartu 1: Tautan Akses Khusus /jadwal */}
           <section className="stationery-card min-w-0 overflow-hidden p-4 sm:p-6">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DCFCE7] text-[#166534]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]">
                 <ShieldCheck className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
               </div>
               <div>
-                <h2 className="font-display text-base font-extrabold text-[#1E293B] sm:text-lg">
+                <h2 className="font-display text-base font-extrabold text-[var(--ink-primary)] sm:text-lg">
                   Tautan Akses Khusus (/jadwal)
                 </h2>
-                <p className="text-xs font-medium text-[#64748B]">
+                <p className="text-xs font-medium text-[var(--ink-secondary)]">
                   Bisa dibuka langsung pasangan &amp; dipasang ke layar utama HP tanpa PIN admin.
                 </p>
               </div>
             </div>
 
-            <div className="mt-4 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] px-3.5 py-2.5">
-              <p className="font-mono-num truncate text-xs font-bold text-[#1D4ED8]">
+            <div className="mt-4 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] px-3.5 py-2.5">
+              <p className="font-mono-num truncate text-xs font-bold text-[var(--hero-dark)]">
                 {accessUrl ? maskAccessUrl(accessUrl) : "Lagi muat tautan akses..."}
               </p>
             </div>
@@ -575,12 +575,12 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                 <button
                   type="button"
                   onClick={() => setConfirmRotate(true)}
-                  className="btn-secondary inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full px-3.5 text-xs font-bold text-[#64748B]"
+                  className="btn-secondary inline-flex min-h-[44px] items-center justify-center whitespace-nowrap rounded-full px-3.5 text-xs font-bold text-[var(--ink-secondary)]"
                 >
                   Reset Link
                 </button>
               ) : (
-                <div className="flex items-center justify-between gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#FEF3C7] px-3.5 py-2 text-xs font-bold text-[#92400E] sm:col-span-3">
+                <div className="flex items-center justify-between gap-2 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] px-3.5 py-2 text-xs font-bold text-[var(--pastel-amber-fg)] sm:col-span-3">
                   <span>Cabut link lama &amp; buat baru?</span>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -609,25 +609,25 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
             <div>
               <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-soft)] text-[var(--hero-dark)]">
                     <CalendarDays className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                   </span>
-                  <h2 className="font-display text-base font-extrabold text-[#1E293B] sm:text-lg">
+                  <h2 className="font-display text-base font-extrabold text-[var(--ink-primary)] sm:text-lg">
                     Ringkasan Bulan
                   </h2>
                 </div>
 
-                <div className="inline-flex w-full items-center justify-between gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-0.5 sm:w-auto">
+                <div className="inline-flex w-full items-center justify-between gap-1 rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-0.5 sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setSelectedMonth((m) => shiftMonth(m, -1))}
                     disabled={loadingMonth}
                     aria-label="Bulan sebelumnya"
-                    className="tactile-squish inline-flex h-9 w-9 items-center justify-center rounded-full text-[#1E293B] hover:bg-white"
+                    className="tactile-squish inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink-primary)] hover:bg-[var(--surface-white)]"
                   >
                     <ChevronLeft className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
                   </button>
-                  <span className="font-mono-num min-w-[110px] text-center text-xs font-extrabold text-[#1E293B]">
+                  <span className="font-mono-num min-w-[110px] text-center text-xs font-extrabold text-[var(--ink-primary)]">
                     {loadingMonth ? "Memuat..." : formatMonthLabel(selectedMonth)}
                   </span>
                   <button
@@ -635,7 +635,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                     onClick={() => setSelectedMonth((m) => shiftMonth(m, 1))}
                     disabled={loadingMonth}
                     aria-label="Bulan berikutnya"
-                    className="tactile-squish inline-flex h-9 w-9 items-center justify-center rounded-full text-[#1E293B] hover:bg-white"
+                    className="tactile-squish inline-flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink-primary)] hover:bg-[var(--surface-white)]"
                   >
                     <ChevronRight className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
                   </button>
@@ -645,12 +645,12 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
               {monthExists && monthRecord && monthCounts ? (
                 <div className="mt-4 space-y-4">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#1E293B] bg-[#DCFCE7] px-3 py-0.5 font-extrabold text-[#166534]">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-green-bg)] px-3 py-0.5 font-extrabold text-[var(--pastel-green-fg)]">
                       Udah Tersimpan
                     </span>
-                    <span className="font-medium text-[#64748B]">
+                    <span className="font-medium text-[var(--ink-secondary)]">
                       Total hari kerja:{" "}
-                      <strong className="font-mono-num font-extrabold text-[#1E293B]">
+                      <strong className="font-mono-num font-extrabold text-[var(--ink-primary)]">
                         {monthCounts.P + monthCounts.S + monthCounts.M + monthCounts.T + monthCounts.MN} shift
                       </strong>
                     </span>
@@ -659,16 +659,16 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                   <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
                     {(
                       [
-                        { label: "Pagi", val: monthCounts.P, cls: "bg-[#DBEAFE] text-[#1D4ED8]" },
-                        { label: "Siang", val: monthCounts.S, cls: "bg-[#FEF3C7] text-[#92400E]" },
-                        { label: "Malam", val: monthCounts.M, cls: "bg-[#EDE9FE] text-[#5B21B6]" },
-                        { label: "Libur", val: monthCounts.L, cls: "bg-[#DCFCE7] text-[#166534]" },
-                        { label: "Cuti", val: monthCounts.C, cls: "bg-[#FEE2E2] text-[#991B1B]" },
+                        { label: "Pagi", val: monthCounts.P, cls: "bg-[var(--hero-soft)] text-[var(--hero-dark)]" },
+                        { label: "Siang", val: monthCounts.S, cls: "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)]" },
+                        { label: "Malam", val: monthCounts.M, cls: "bg-[var(--pastel-purple-bg)] text-[var(--pastel-purple-fg)]" },
+                        { label: "Libur", val: monthCounts.L, cls: "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]" },
+                        { label: "Cuti", val: monthCounts.C, cls: "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]" },
                       ] as const
                     ).map((pill) => (
                       <div
                         key={pill.label}
-                        className={`min-w-0 rounded-2xl border-2 border-[#1E293B] px-1 py-2 text-center sm:px-1.5 sm:py-2.5 ${pill.cls}`}
+                        className={`min-w-0 rounded-2xl border-2 border-[var(--border-ink)] px-1 py-2 text-center sm:px-1.5 sm:py-2.5 ${pill.cls}`}
                       >
                         <div className="truncate text-[10px] font-bold sm:text-[11px]">{pill.label}</div>
                         <div className="font-mono-num mt-0.5 text-base font-extrabold sm:text-lg">
@@ -681,12 +681,12 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                   {(monthCounts.T > 0 || monthCounts.MN > 0) ? (
                     <div className="flex flex-wrap gap-2 text-xs font-bold">
                       {monthCounts.T > 0 ? (
-                        <span className="rounded-full border-2 border-[#1E293B] bg-[#FEF3C7] px-3 py-1 text-[#92400E]">
+                        <span className="rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] px-3 py-1 text-[var(--pastel-amber-fg)]">
                           Tanggung (T): <strong className="font-mono-num">{monthCounts.T}</strong>
                         </span>
                       ) : null}
                       {monthCounts.MN > 0 ? (
-                        <span className="rounded-full border-2 border-[#1E293B] bg-[#EDE9FE] px-3 py-1 text-[#5B21B6]">
+                        <span className="rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-purple-bg)] px-3 py-1 text-[var(--pastel-purple-fg)]">
                           Malam Khusus (MN): <strong className="font-mono-num">{monthCounts.MN}</strong>
                         </span>
                       ) : null}
@@ -695,10 +695,10 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                 </div>
               ) : (
                 <div className="stationery-dashed-box mt-5 p-6 text-center">
-                  <p className="text-sm font-extrabold text-[#1E293B]">
+                  <p className="text-sm font-extrabold text-[var(--ink-primary)]">
                     Belum ada jadwal nih untuk {formatMonthLabel(selectedMonth)}
                   </p>
-                  <p className="mt-1 text-xs font-medium text-[#64748B]">
+                  <p className="mt-1 text-xs font-medium text-[var(--ink-secondary)]">
                     Unggah foto kertas jadwal atau file Excel di halaman /jadwal dulu yuk.
                   </p>
                 </div>
@@ -746,15 +746,15 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
           role="dialog"
           aria-modal="true"
           aria-label="Hapus Jadwal Bulan Ini?"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 sm:items-center sm:p-4"
           onClick={() => (!deletingMonth ? setDeleteModalOpen(false) : undefined)}
         >
           <div
-            className="w-full max-w-sm overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:rounded-[24px]"
+            className="w-full max-w-sm overflow-hidden rounded-t-[24px] border-2 border-[var(--border-ink)] bg-[var(--surface-white)] sm:rounded-[24px]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#1E293B] px-5 py-4">
-              <h3 className="font-display text-lg font-extrabold text-[#1E293B]">
+            <div className="flex items-center justify-between border-b-2 border-[var(--border-ink)] px-5 py-4">
+              <h3 className="font-display text-lg font-extrabold text-[var(--ink-primary)]">
                 Hapus Jadwal Bulan Ini?
               </h3>
               <button
@@ -762,7 +762,7 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
                 disabled={deletingMonth}
                 onClick={() => setDeleteModalOpen(false)}
                 aria-label="Tutup modal hapus"
-                className="tactile-squish inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
+                className="tactile-squish inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
               >
                 <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
               </button>
@@ -771,9 +771,9 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
               className="p-5"
               style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
             >
-              <p className="text-xs font-medium leading-relaxed text-[#64748B] sm:text-sm">
+              <p className="text-xs font-medium leading-relaxed text-[var(--ink-secondary)] sm:text-sm">
                 Semua shift dan keterangan di bulan{" "}
-                <strong className="text-[#1E293B]">{formatMonthLabel(selectedMonth)}</strong> bakal
+                <strong className="text-[var(--ink-primary)]">{formatMonthLabel(selectedMonth)}</strong> bakal
                 dihapus dan dikosongin. Warna seragam harian tetap aman tersimpan.
               </p>
               <div className="mt-5 grid grid-cols-2 gap-2.5">

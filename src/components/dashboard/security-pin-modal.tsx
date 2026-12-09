@@ -54,27 +54,27 @@ export function SecurityPinModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="security-pin-modal-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 sm:items-center sm:p-4"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
           requestClose();
         }
       }}
     >
-      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:max-w-md sm:rounded-[24px]">
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[#1E293B] bg-white px-5 py-4">
+      <div className="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-[24px] border-2 border-[var(--border-ink)] bg-[var(--surface-white)] sm:max-w-md sm:rounded-[24px]">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-soft)] text-[var(--hero-dark)]">
               <KeyRound className="h-5 w-5" strokeWidth={2} aria-hidden="true" />
             </div>
             <div>
               <h2
                 id="security-pin-modal-title"
-                className="font-display text-lg font-extrabold text-[#1E293B]"
+                className="font-display text-lg font-extrabold text-[var(--ink-primary)]"
               >
                 Keamanan &amp; Ubah PIN
               </h2>
-              <p className="text-xs font-medium text-[#64748B]">
+              <p className="text-xs font-medium text-[var(--ink-secondary)]">
                 Verifikasi OTP email pemilik sebelum ganti PIN 6 digit.
               </p>
             </div>
@@ -84,7 +84,7 @@ export function SecurityPinModal({
             type="button"
             aria-label="Tutup modal keamanan PIN"
             onClick={requestClose}
-            className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
+            className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
           >
             <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
           </button>
@@ -98,7 +98,7 @@ export function SecurityPinModal({
             <div
               role="alertdialog"
               aria-label="Konfirmasi tutup verifikasi PIN"
-              className="mb-4 rounded-2xl border-2 border-[#1E293B] bg-[#FEF3C7] p-3.5 text-xs font-bold text-[#92400E]"
+              className="mb-4 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] p-3.5 text-xs font-bold text-[var(--pastel-amber-fg)]"
             >
               <p>
                 Verifikasi OTP/PIN masih jalan nih. Yakin mau tutup sekarang?

@@ -55,7 +55,7 @@ export function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 sm:items-center sm:p-4"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget && !busy) {
@@ -68,12 +68,12 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-description"
-        className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:rounded-[24px]"
+        className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[24px] border-2 border-[var(--border-ink)] bg-[var(--surface-white)] sm:rounded-[24px]"
       >
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[#1E293B] bg-white px-5 py-4">
+        <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-5 py-4">
           <h2
             id="confirm-dialog-title"
-            className="font-display text-lg font-extrabold text-[#1E293B]"
+            className="font-display text-lg font-extrabold text-[var(--ink-primary)]"
           >
             {title}
           </h2>
@@ -82,7 +82,7 @@ export function ConfirmDialog({
             onClick={onCancel}
             disabled={busy}
             aria-label="Tutup dialog"
-            className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF] disabled:opacity-50"
+            className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)] disabled:opacity-50"
           >
             <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
           </button>
@@ -94,7 +94,7 @@ export function ConfirmDialog({
         >
           <p
             id="confirm-dialog-description"
-            className="text-sm font-medium leading-relaxed text-[#64748B]"
+            className="text-sm font-medium leading-relaxed text-[var(--ink-secondary)]"
           >
             {description}
           </p>

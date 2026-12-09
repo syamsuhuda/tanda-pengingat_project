@@ -23,6 +23,7 @@ import {
   CanvaScheduleBoard,
   ResponsiveCanvaSchedulePreview,
 } from "@/components/schedule/CanvaScheduleCanvas";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   compressScheduleFileForUpload,
   isExcelScheduleFile,
@@ -106,14 +107,14 @@ const SHIFT_OPTIONS: Array<{
   hint: string;
   pastelClass: string;
 }> = [
-  { code: "P", label: "P", hint: "Pagi", pastelClass: "bg-[#DBEAFE] text-[#1D4ED8]" },
-  { code: "S", label: "S", hint: "Siang", pastelClass: "bg-[#FEF3C7] text-[#92400E]" },
-  { code: "M", label: "M", hint: "Malam", pastelClass: "bg-[#EDE9FE] text-[#5B21B6]" },
-  { code: "L", label: "L", hint: "Libur", pastelClass: "bg-[#DCFCE7] text-[#166534]" },
-  { code: "C", label: "C", hint: "Cuti", pastelClass: "bg-[#FEE2E2] text-[#991B1B]" },
-  { code: "T", label: "T", hint: "Tanggung", pastelClass: "bg-[#FEF3C7] text-[#92400E]" },
-  { code: "MN", label: "MN", hint: "Malam Khusus", pastelClass: "bg-[#EDE9FE] text-[#5B21B6]" },
-  { code: "", label: "-", hint: "Kosong", pastelClass: "bg-[#FAFBFD] text-[#64748B]" },
+  { code: "P", label: "P", hint: "Pagi", pastelClass: "bg-[var(--hero-soft)] text-[var(--hero-dark)]" },
+  { code: "S", label: "S", hint: "Siang", pastelClass: "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)]" },
+  { code: "M", label: "M", hint: "Malam", pastelClass: "bg-[var(--pastel-purple-bg)] text-[var(--pastel-purple-fg)]" },
+  { code: "L", label: "L", hint: "Libur", pastelClass: "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]" },
+  { code: "C", label: "C", hint: "Cuti", pastelClass: "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]" },
+  { code: "T", label: "T", hint: "Tanggung", pastelClass: "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)]" },
+  { code: "MN", label: "MN", hint: "Malam Khusus", pastelClass: "bg-[var(--pastel-purple-bg)] text-[var(--pastel-purple-fg)]" },
+  { code: "", label: "-", hint: "Kosong", pastelClass: "bg-[var(--bg-canvas)] text-[var(--ink-secondary)]" },
 ];
 
 const EXTRA_ROLE_PRESETS: Array<{ label: string; color: ExtraRoleColor }> = [
@@ -834,22 +835,22 @@ export function JadwalClientShell({
   }
 
   return (
-    <div className="min-h-dvh overflow-x-hidden text-[#1E293B]">
-      {/* Sticky White Stationery Header */}
+    <div className="min-h-dvh overflow-x-hidden text-[var(--ink-primary)]">
+      {/* Sticky Stationery Header */}
       <header
-        className="sticky top-0 z-20 border-b-2 border-[#1E293B] bg-white"
+        className="sticky top-0 z-20 border-b-2 border-[var(--border-ink)] bg-[var(--surface-white)]"
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
       >
-        <div className="mx-auto flex max-w-[1040px] items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8] sm:h-10 sm:w-10">
+        <div className="mx-auto flex max-w-[1040px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-initial sm:gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-soft)] text-[var(--hero-dark)] sm:h-10 sm:w-10">
               <CalendarDays className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2} aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h1 className="font-display truncate text-[15px] font-extrabold tracking-tight text-[#1E293B] sm:text-lg">
+              <h1 className="font-display truncate text-sm font-extrabold tracking-tight text-[var(--ink-primary)] sm:text-lg">
                 Jadwal Dinas
               </h1>
-              <p className="truncate text-[11px] font-medium text-[#64748B] sm:text-xs">
+              <p className="truncate text-[11px] font-medium text-[var(--ink-secondary)] sm:text-xs">
                 {initialProfile.fullName
                   ? `${initialProfile.fullName}${initialProfile.unitName ? ` · ${initialProfile.unitName}` : ""}`
                   : "Siap diatur & disimpan"}
@@ -857,28 +858,32 @@ export function JadwalClientShell({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-0.5 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-0.5 sm:gap-1">
-            <button
-              type="button"
-              onClick={() => void handleChangeMonth(-1)}
-              disabled={loadingMonth}
-              aria-label="Bulan sebelumnya"
-              className="tactile-squish inline-flex h-8 w-8 items-center justify-center rounded-full text-[#1E293B] hover:bg-white disabled:opacity-50 sm:h-9 sm:w-9"
-            >
-              <ChevronLeft className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-            </button>
-            <span className="font-mono-num min-w-[100px] px-1 text-center text-[11px] font-extrabold text-[#1E293B] sm:min-w-[138px] sm:text-sm">
-              {loadingMonth ? "Memuat..." : formatMonthLabel(month)}
-            </span>
-            <button
-              type="button"
-              onClick={() => void handleChangeMonth(1)}
-              disabled={loadingMonth}
-              aria-label="Bulan berikutnya"
-              className="tactile-squish inline-flex h-8 w-8 items-center justify-center rounded-full text-[#1E293B] hover:bg-white disabled:opacity-50 sm:h-9 sm:w-9"
-            >
-              <ChevronRight className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-            </button>
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <div className="flex shrink-0 items-center gap-0.5 rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-0.5 sm:gap-1">
+              <button
+                type="button"
+                onClick={() => void handleChangeMonth(-1)}
+                disabled={loadingMonth}
+                aria-label="Bulan sebelumnya"
+                className="tactile-squish inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-primary)] hover:bg-[var(--surface-white)] disabled:opacity-50 sm:h-9 sm:w-9"
+              >
+                <ChevronLeft className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+              </button>
+              <span className="font-mono-num min-w-[82px] px-1 text-center text-[11px] font-extrabold text-[var(--ink-primary)] sm:min-w-[138px] sm:text-sm">
+                {loadingMonth ? "Memuat..." : formatMonthLabel(month)}
+              </span>
+              <button
+                type="button"
+                onClick={() => void handleChangeMonth(1)}
+                disabled={loadingMonth}
+                aria-label="Bulan berikutnya"
+                className="tactile-squish inline-flex h-8 w-8 items-center justify-center rounded-full text-[var(--ink-primary)] hover:bg-[var(--surface-white)] disabled:opacity-50 sm:h-9 sm:w-9"
+              >
+                <ChevronRight className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+              </button>
+            </div>
+
+            <ThemeToggle />
           </div>
         </div>
       </header>
@@ -898,7 +903,7 @@ export function JadwalClientShell({
             />
             <div className="stationery-dashed-box flex flex-col items-center justify-between gap-4 p-4 text-center sm:flex-row sm:p-5 sm:text-left">
               <div className="flex flex-col items-center gap-3 sm:flex-row">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-white text-[#3B82F6]">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--surface-white)] text-[var(--hero)]">
                   {parsing ? (
                     <Loader2 className="h-5 w-5 animate-spin" strokeWidth={2.2} aria-hidden="true" />
                   ) : (
@@ -906,12 +911,12 @@ export function JadwalClientShell({
                   )}
                 </div>
                 <div>
-                  <h2 className="font-display text-sm font-extrabold text-[#1E293B] sm:text-base">
+                  <h2 className="font-display text-sm font-extrabold text-[var(--ink-primary)] sm:text-base">
                     {parsing
                       ? "Bentar ya, lagi baca jadwalmu..."
                       : "Unggah foto jadwal dulu yuk"}
                   </h2>
-                  <p className="mt-0.5 text-xs font-medium text-[#64748B]">
+                  <p className="mt-0.5 text-xs font-medium text-[var(--ink-secondary)]">
                     {parsing
                       ? "Lagi nyocokin nama dan shift per tanggal dari foto yang kamu kirim."
                       : "Bisa 1 foto penuh, 2 foto separuh (tgl 1-15 & 16-31), atau 1 file Excel (.xlsx)."}
@@ -940,7 +945,7 @@ export function JadwalClientShell({
 
             {/* Pratinjau & Putar Foto sebelum dikirim */}
             {stagedPhotos.length > 0 ? (
-              <div className="mt-4 space-y-3 border-t-2 border-[#1E293B] pt-4">
+              <div className="mt-4 space-y-3 border-t-2 border-[var(--border-ink)] pt-4">
                 {stagedPhotos.length === 1 &&
                 (() => {
                   const p = stagedPhotos[0]!;
@@ -949,7 +954,7 @@ export function JadwalClientShell({
                   const effectiveH = isQuarterTurn ? p.width : p.height;
                   return effectiveH > effectiveW;
                 })() ? (
-                  <div className="flex flex-col gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#FEF3C7] px-3.5 py-2.5 text-xs font-bold text-[#92400E] sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-2 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] px-3.5 py-2.5 text-xs font-bold text-[var(--pastel-amber-fg)] sm:flex-row sm:items-center sm:justify-between">
                     <span>
                       Foto kelihatan miring/berdiri nih. Putar dulu biar tulisan mendatar kiri ke kanan supaya akurat dibaca.
                     </span>
@@ -972,18 +977,18 @@ export function JadwalClientShell({
                   {stagedPhotos.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="flex flex-col gap-2.5 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] p-3"
+                      className="flex flex-col gap-2.5 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] p-3"
                     >
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-extrabold text-[#1E293B]">
+                        <span className="font-extrabold text-[var(--ink-primary)]">
                           {stagedPhotos.length === 2 ? `Foto ${idx + 1}` : "Pratinjau Foto Jadwal"}
                         </span>
-                        <span className="font-mono-num rounded-full border border-[#1E293B] bg-white px-2 py-0.5 text-[11px] font-bold text-[#64748B]">
+                        <span className="font-mono-num rounded-full border border-[var(--border-ink)] bg-[var(--surface-white)] px-2 py-0.5 text-[11px] font-bold text-[var(--ink-secondary)]">
                           Rotasi {item.rotationDeg}°
                         </span>
                       </div>
 
-                      <div className="flex h-48 w-full items-center justify-center overflow-hidden rounded-xl border-2 border-[#1E293B] bg-white p-2">
+                      <div className="flex h-48 w-full items-center justify-center overflow-hidden rounded-xl border-2 border-[var(--border-ink)] bg-[var(--surface-white)] p-2">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={item.previewUrl}
@@ -1057,10 +1062,10 @@ export function JadwalClientShell({
         {feedback ? (
           <div
             role="status"
-            className={`flex flex-col gap-2.5 rounded-2xl border-2 border-[#1E293B] px-4 py-3 text-xs font-bold sm:flex-row sm:items-center sm:justify-between sm:text-sm ${
+            className={`flex flex-col gap-2.5 rounded-2xl border-2 border-[var(--border-ink)] px-4 py-3 text-xs font-bold sm:flex-row sm:items-center sm:justify-between sm:text-sm ${
               feedback.kind === "ok"
-                ? "bg-[#DCFCE7] text-[#166534]"
-                : "bg-[#FEE2E2] text-[#991B1B]"
+                ? "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
+                : "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]"
             }`}
           >
             <div className="flex items-start gap-2.5">
@@ -1086,7 +1091,7 @@ export function JadwalClientShell({
 
         {/* Banner Validasi Silang */}
         {warnings.length > 0 || flaggedDays.length > 0 ? (
-          <section className="rounded-2xl border-2 border-[#1E293B] bg-[#FEF3C7] p-4 text-[#92400E]">
+          <section className="rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] p-4 text-[var(--pastel-amber-fg)]">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
               <div className="min-w-0 flex-1 space-y-2">
@@ -1108,7 +1113,7 @@ export function JadwalClientShell({
                         key={dayNum}
                         type="button"
                         onClick={() => setSelectedDayNum(dayNum)}
-                        className="tactile-squish rounded-full border-2 border-[#1E293B] bg-white px-3 py-1 text-xs font-extrabold text-[#1E293B] hover:bg-[#EFF6FF]"
+                        className="tactile-squish rounded-full border-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-3 py-1 text-xs font-extrabold text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
                       >
                         Tgl {dayNum}
                       </button>
@@ -1124,16 +1129,16 @@ export function JadwalClientShell({
         <section className="grid grid-cols-5 gap-1.5 sm:gap-3">
           {(
             [
-              { code: "P", label: "Pagi", count: counts.P, cls: "bg-[#DBEAFE] text-[#1D4ED8]" },
-              { code: "S", label: "Siang", count: counts.S, cls: "bg-[#FEF3C7] text-[#92400E]" },
-              { code: "M", label: "Malam", count: counts.M, cls: "bg-[#EDE9FE] text-[#5B21B6]" },
-              { code: "L", label: "Libur", count: counts.L, cls: "bg-[#DCFCE7] text-[#166534]" },
-              { code: "C", label: "Cuti", count: counts.C, cls: "bg-[#FEE2E2] text-[#991B1B]" },
+              { code: "P", label: "Pagi", count: counts.P, cls: "bg-[var(--hero-soft)] text-[var(--hero-dark)]" },
+              { code: "S", label: "Siang", count: counts.S, cls: "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)]" },
+              { code: "M", label: "Malam", count: counts.M, cls: "bg-[var(--pastel-purple-bg)] text-[var(--pastel-purple-fg)]" },
+              { code: "L", label: "Libur", count: counts.L, cls: "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]" },
+              { code: "C", label: "Cuti", count: counts.C, cls: "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]" },
             ] as const
           ).map((item) => (
             <div
               key={item.code}
-              className={`min-w-0 rounded-2xl border-2 border-[#1E293B] px-1 py-2 text-center sm:px-2 sm:py-2.5 ${item.cls}`}
+              className={`min-w-0 rounded-2xl border-2 border-[var(--border-ink)] px-1 py-2 text-center sm:px-2 sm:py-2.5 ${item.cls}`}
             >
               <div className="truncate text-[10px] font-bold sm:text-[11px]">{item.label}</div>
               <div className="font-mono-num mt-0.5 text-base font-extrabold sm:text-xl">
@@ -1146,12 +1151,12 @@ export function JadwalClientShell({
         {(counts.T > 0 || counts.MN > 0) ? (
           <div className="flex flex-wrap gap-2 text-xs font-bold">
             {counts.T > 0 ? (
-              <span className="rounded-full border-2 border-[#1E293B] bg-[#FEF3C7] px-3 py-1 text-[#92400E]">
+              <span className="rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] px-3 py-1 text-[var(--pastel-amber-fg)]">
                 Tanggung (T): <strong className="font-mono-num">{counts.T}</strong>
               </span>
             ) : null}
             {counts.MN > 0 ? (
-              <span className="rounded-full border-2 border-[#1E293B] bg-[#EDE9FE] px-3 py-1 text-[#5B21B6]">
+              <span className="rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-purple-bg)] px-3 py-1 text-[var(--pastel-purple-fg)]">
                 Malam Khusus (MN): <strong className="font-mono-num">{counts.MN}</strong>
               </span>
             ) : null}
@@ -1162,15 +1167,15 @@ export function JadwalClientShell({
         {remoteConflictRecord ? (
           <section
             role="status"
-            className="flex flex-col gap-3 rounded-2xl border-2 border-[#1E293B] bg-[#DBEAFE] p-4 text-[#1E293B] sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-3 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-soft)] p-4 text-[var(--ink-primary)] sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex items-start gap-2.5">
-              <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-[#1D4ED8]" strokeWidth={2.2} aria-hidden="true" />
+              <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-[var(--hero-dark)]" strokeWidth={2.2} aria-hidden="true" />
               <div className="text-xs leading-relaxed sm:text-sm">
                 <p className="font-extrabold">
                   Jadwal baru aja diperbarui di perangkat lain.
                 </p>
-                <p className="font-medium text-[#1E293B]/80">
+                <p className="font-medium text-[var(--ink-secondary)]">
                   Pilih muat versi terbaru biar nggak nimpa editan di HP lain, atau pakai versimu.
                 </p>
               </div>
@@ -1201,11 +1206,11 @@ export function JadwalClientShell({
         {/* Kanvas Kalender Interaktif (Tap-to-Fix) */}
         <section className="stationery-card space-y-2.5 p-3.5 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-[#64748B]">
+            <span className="font-bold text-[var(--ink-secondary)]">
               Ketuk kotak tanggal mana aja buat ubah shift atau warna seragam
             </span>
             {hasUnsavedChanges ? (
-              <span className="rounded-full border-2 border-[#1E293B] bg-[#FEF3C7] px-3 py-0.5 text-[11px] font-extrabold text-[#92400E]">
+              <span className="rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] px-3 py-0.5 text-[11px] font-extrabold text-[var(--pastel-amber-fg)]">
                 Belum disimpan
               </span>
             ) : null}
@@ -1233,8 +1238,8 @@ export function JadwalClientShell({
           {/* Baris 1: Tampilan Warna & Ukuran Gambar */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <p className="mb-1.5 text-xs font-extrabold text-[#1E293B]">Tampilan Warna</p>
-              <div className="grid grid-cols-2 gap-1.5 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1">
+              <p className="mb-1.5 text-xs font-extrabold text-[var(--ink-primary)]">Tampilan Warna</p>
+              <div className="grid grid-cols-2 gap-1.5 rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -1243,8 +1248,8 @@ export function JadwalClientShell({
                   }}
                   className={`tactile-squish min-h-[40px] rounded-full text-xs font-extrabold ${
                     colorMode === "original"
-                      ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
-                      : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
+                      ? "border-2 border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                      : "border-2 border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                   }`}
                 >
                   Warna Seragam
@@ -1257,8 +1262,8 @@ export function JadwalClientShell({
                   }}
                   className={`tactile-squish min-h-[40px] rounded-full text-xs font-extrabold ${
                     colorMode === "highlight_off"
-                      ? "border-2 border-[#1E293B] bg-[#DCFCE7] text-[#166534]"
-                      : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
+                      ? "border-2 border-[var(--border-ink)] bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
+                      : "border-2 border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                   }`}
                 >
                   Sorot Libur
@@ -1267,8 +1272,8 @@ export function JadwalClientShell({
             </div>
 
             <div>
-              <p className="mb-1.5 text-xs font-extrabold text-[#1E293B]">Ukuran Gambar</p>
-              <div className="grid grid-cols-2 gap-1.5 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1">
+              <p className="mb-1.5 text-xs font-extrabold text-[var(--ink-primary)]">Ukuran Gambar</p>
+              <div className="grid grid-cols-2 gap-1.5 rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -1277,8 +1282,8 @@ export function JadwalClientShell({
                   }}
                   className={`tactile-squish min-h-[40px] rounded-full text-xs font-extrabold ${
                     format === "landscape"
-                      ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
-                      : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
+                      ? "border-2 border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                      : "border-2 border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                   }`}
                 >
                   Landscape
@@ -1291,8 +1296,8 @@ export function JadwalClientShell({
                   }}
                   className={`tactile-squish min-h-[40px] rounded-full text-xs font-extrabold ${
                     format === "wallpaper"
-                      ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
-                      : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
+                      ? "border-2 border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                      : "border-2 border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                   }`}
                 >
                   Wallpaper HP (9:16)
@@ -1302,9 +1307,9 @@ export function JadwalClientShell({
           </div>
 
           {/* Baris 2: Warna Seragam per Hari */}
-          <div className="space-y-2.5 border-t-2 border-[#1E293B] pt-4">
+          <div className="space-y-2.5 border-t-2 border-[var(--border-ink)] pt-4">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-extrabold text-[#1E293B]">Warna Seragam per Hari</p>
+              <p className="text-xs font-extrabold text-[var(--ink-primary)]">Warna Seragam per Hari</p>
               {!areUniformDayColorsDefault(uniformDayColors) ? (
                 <button
                   type="button"
@@ -1312,7 +1317,7 @@ export function JadwalClientShell({
                     setUniformDayColors({ ...DEFAULT_UNIFORM_DAY_COLORS });
                     setHasUnsavedChanges(true);
                   }}
-                  className="text-xs font-bold text-[#1D4ED8] hover:underline"
+                  className="text-xs font-bold text-[var(--hero-dark)] hover:underline"
                 >
                   Reset Warna Default
                 </button>
@@ -1333,15 +1338,15 @@ export function JadwalClientShell({
                     onClick={() =>
                       setActiveHeaderDay((prev) => (prev === item.key ? null : item.key))
                     }
-                    className={`tactile-squish flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-[#1E293B] px-0.5 py-2 sm:gap-1.5 sm:px-1 ${
+                    className={`tactile-squish flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-[var(--border-ink)] px-0.5 py-2 sm:gap-1.5 sm:px-1 ${
                       active
-                        ? "bg-[#DBEAFE] text-[#1D4ED8]"
-                        : "bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
+                        ? "bg-[var(--hero-soft)] text-[var(--hero-dark)]"
+                        : "bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
                     }`}
                   >
                     <span
                       aria-hidden="true"
-                      className="h-4 w-4 rounded-full border-2 border-[#1E293B] sm:h-5 sm:w-5"
+                      className="h-4 w-4 rounded-full border-2 border-[var(--border-ink)] sm:h-5 sm:w-5"
                       style={{ backgroundColor: hex }}
                     />
                     <span className="truncate text-[10px] font-extrabold sm:text-[11px]">{item.short}</span>
@@ -1351,9 +1356,9 @@ export function JadwalClientShell({
             </div>
 
             {activeHeaderDay !== null ? (
-              <div className="rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-3.5">
+              <div className="rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-extrabold text-[#1E293B]">
+                  <span className="text-xs font-extrabold text-[var(--ink-primary)]">
                     Seragam Hari{" "}
                     {UNIFORM_DAY_LABELS.find((d) => d.key === activeHeaderDay)?.full ?? ""}
                   </span>
@@ -1381,7 +1386,7 @@ export function JadwalClientShell({
                       type="button"
                       onClick={() => setActiveHeaderDay(null)}
                       aria-label="Tutup pemilih warna hari"
-                      className="tactile-squish inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-[#1E293B] bg-white text-[#1E293B]"
+                      className="tactile-squish inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--surface-white)] text-[var(--ink-primary)]"
                     >
                       <X className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
                     </button>
@@ -1406,8 +1411,8 @@ export function JadwalClientShell({
                           }));
                           setHasUnsavedChanges(true);
                         }}
-                        className={`tactile-squish h-9 w-9 rounded-full border-2 border-[#1E293B] ${
-                          isSelected ? "scale-110 ring-2 ring-[#3B82F6] ring-offset-2" : ""
+                        className={`tactile-squish h-9 w-9 rounded-full border-2 border-[var(--border-ink)] ${
+                          isSelected ? "scale-110 ring-2 ring-[var(--hero)] ring-offset-2 ring-offset-[var(--surface-white)]" : ""
                         }`}
                         style={{ backgroundColor: preset.hex }}
                       />
@@ -1416,7 +1421,7 @@ export function JadwalClientShell({
 
                   <label className="btn-secondary relative inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-bold">
                     <span
-                      className="h-4 w-4 rounded-full border-2 border-[#1E293B]"
+                      className="h-4 w-4 rounded-full border-2 border-[var(--border-ink)]"
                       style={{ backgroundColor: uniformDayColors[activeHeaderDay] }}
                     />
                     <span>Warna Lain</span>
@@ -1440,8 +1445,8 @@ export function JadwalClientShell({
           </div>
 
           {/* Baris 3: Opsi Tambahan */}
-          <div className="flex flex-col gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <label className="inline-flex items-center gap-2.5 text-xs font-bold text-[#1E293B] sm:text-sm">
+          <div className="flex flex-col gap-2 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <label className="inline-flex items-center gap-2.5 text-xs font-bold text-[var(--ink-primary)] sm:text-sm">
               <input
                 type="checkbox"
                 checked={showExtraRole}
@@ -1449,22 +1454,22 @@ export function JadwalClientShell({
                   setShowExtraRole(e.target.checked);
                   setHasUnsavedChanges(true);
                 }}
-                className="h-4 w-4 accent-[#3B82F6]"
+                className="h-4 w-4 accent-[var(--hero)]"
               />
               <span>Tampilkan tugas tambahan (PJ Shift / Code Blue)</span>
             </label>
-            <span className="text-[11px] font-medium text-[#64748B]">
+            <span className="text-[11px] font-medium text-[var(--ink-secondary)]">
               Ketuk kotak tanggal buat ubah shift &amp; warna khusus
             </span>
           </div>
 
           {/* Baris 3B: Toggle Auto-Reply Chat Bot WA */}
-          <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] px-3.5 py-3">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] px-3.5 py-3">
             <div className="min-w-0">
-              <p className="text-xs font-extrabold text-[#1E293B] sm:text-sm">
+              <p className="text-xs font-extrabold text-[var(--ink-primary)] sm:text-sm">
                 Auto-Reply Chat Bot WA
               </p>
-              <p className="mt-0.5 text-[11px] font-medium text-[#64748B]">
+              <p className="mt-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
                 {partnerBotEnabled
                   ? "Aktif (balas perintah jadwal & absen otomatis)"
                   : "Dijeda (chat biasa nggak bakal memicu bot)"}
@@ -1477,12 +1482,12 @@ export function JadwalClientShell({
               aria-label="Toggle Auto-Reply Chat Bot WA"
               disabled={togglingBot}
               onClick={() => void handleTogglePartnerBot()}
-              className={`tactile-squish relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border-2 border-[#1E293B] transition-colors disabled:opacity-60 ${
-                partnerBotEnabled ? "bg-[#3B82F6]" : "bg-[#CBD5E1]"
+              className={`tactile-squish relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border-2 border-[var(--border-ink)] transition-colors disabled:opacity-60 ${
+                partnerBotEnabled ? "bg-[var(--hero)]" : "bg-[var(--border-dashed)]"
               }`}
             >
               <span
-                className={`inline-block h-5 w-5 transform rounded-full border-2 border-[#1E293B] bg-white transition-transform ${
+                className={`inline-block h-5 w-5 transform rounded-full border-2 border-[var(--border-ink)] bg-white transition-transform ${
                   partnerBotEnabled ? "translate-x-7" : "translate-x-1"
                 }`}
               />
@@ -1590,17 +1595,17 @@ export function JadwalClientShell({
           role="dialog"
           aria-modal="true"
           aria-label={`Edit tanggal ${selectedDayEntry.day}`}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 sm:items-center sm:p-4"
           onClick={() => setSelectedDayNum(null)}
         >
           <div
-            className="flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white text-[#1E293B] sm:rounded-[24px]"
+            className="flex max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[24px] border-2 border-[var(--border-ink)] bg-[var(--surface-white)] text-[var(--ink-primary)] sm:rounded-[24px]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b-2 border-[#1E293B] bg-white px-5 py-4">
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-5 py-4">
               <div>
-                <p className="text-xs font-extrabold text-[#3B82F6]">Ubah Shift Tanggal</p>
-                <h3 className="font-display text-lg font-extrabold text-[#1E293B]">
+                <p className="text-xs font-extrabold text-[var(--hero)]">Ubah Shift Tanggal</p>
+                <h3 className="font-display text-lg font-extrabold text-[var(--ink-primary)]">
                   {formatDayDetailTitle(selectedDayEntry.dateWib)}
                 </h3>
               </div>
@@ -1608,7 +1613,7 @@ export function JadwalClientShell({
                 type="button"
                 onClick={() => setSelectedDayNum(null)}
                 aria-label="Tutup editor tanggal"
-                className="tactile-squish inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
+                className="tactile-squish inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
               >
                 <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
               </button>
@@ -1634,9 +1639,9 @@ export function JadwalClientShell({
                           hasHandwrittenRevision: false,
                         }))
                       }
-                      className={`tactile-squish flex min-h-[58px] flex-col items-center justify-center rounded-2xl border-2 border-[#1E293B] px-2 py-1.5 ${
+                      className={`tactile-squish flex min-h-[58px] flex-col items-center justify-center rounded-2xl border-2 border-[var(--border-ink)] px-2 py-1.5 ${
                         active
-                          ? "bg-[#3B82F6] text-white ring-2 ring-[#3B82F6] ring-offset-1"
+                          ? "bg-[var(--hero)] text-white ring-2 ring-[var(--hero)] ring-offset-1 ring-offset-[var(--surface-white)]"
                           : `${opt.pastelClass} hover:opacity-90`
                       }`}
                     >
@@ -1650,8 +1655,8 @@ export function JadwalClientShell({
               </div>
 
               {/* Tugas Tambahan */}
-              <div className="mt-4 border-t-2 border-[#1E293B] pt-4">
-                <p className="mb-2 text-xs font-extrabold text-[#1E293B]">Tugas Tambahan</p>
+              <div className="mt-4 border-t-2 border-[var(--border-ink)] pt-4">
+                <p className="mb-2 text-xs font-extrabold text-[var(--ink-primary)]">Tugas Tambahan</p>
                 <div className="flex flex-wrap gap-1.5">
                   {EXTRA_ROLE_PRESETS.map((preset) => {
                     const isNone = preset.color === "none";
@@ -1672,10 +1677,10 @@ export function JadwalClientShell({
                             setShowExtraRole(true);
                           }
                         }}
-                        className={`tactile-squish min-h-[38px] rounded-full border-2 border-[#1E293B] px-3 text-xs font-bold ${
+                        className={`tactile-squish min-h-[38px] rounded-full border-2 border-[var(--border-ink)] px-3 text-xs font-bold ${
                           active
-                            ? "bg-[#3B82F6] text-white"
-                            : "bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
+                            ? "bg-[var(--hero)] text-white"
+                            : "bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
                         }`}
                       >
                         {preset.label}
@@ -1716,9 +1721,9 @@ export function JadwalClientShell({
                             extraRoleColor: c.color,
                           }))
                         }
-                        className={`tactile-squish h-7 w-7 rounded-full border-2 border-[#1E293B] ${c.dotClass} ${
+                        className={`tactile-squish h-7 w-7 rounded-full border-2 border-[var(--border-ink)] ${c.dotClass} ${
                           selectedDayEntry.extraRoleColor === c.color
-                            ? "scale-110 ring-2 ring-[#3B82F6] ring-offset-1"
+                            ? "scale-110 ring-2 ring-[var(--hero)] ring-offset-1 ring-offset-[var(--surface-white)]"
                             : "opacity-75 hover:opacity-100"
                         }`}
                       />
@@ -1728,7 +1733,7 @@ export function JadwalClientShell({
               </div>
 
               {/* Warna Seragam Tanggal Ini */}
-              <div className="mt-4 border-t-2 border-[#1E293B] pt-4">
+              <div className="mt-4 border-t-2 border-[var(--border-ink)] pt-4">
                 {(() => {
                   const [y, m, d] = selectedDayEntry.dateWib.split("-").map(Number);
                   const dow = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, d ?? 1)).getUTCDay();
@@ -1743,7 +1748,7 @@ export function JadwalClientShell({
                   return (
                     <div className="space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-extrabold text-[#1E293B]">
+                        <p className="text-xs font-extrabold text-[var(--ink-primary)]">
                           Warna Seragam Tanggal Ini
                         </p>
                         <button
@@ -1754,14 +1759,14 @@ export function JadwalClientShell({
                               customColor: null,
                             }))
                           }
-                          className={`tactile-squish inline-flex min-h-[34px] items-center gap-1.5 rounded-full border-2 border-[#1E293B] px-3 py-1 text-[11px] font-bold ${
+                          className={`tactile-squish inline-flex min-h-[34px] items-center gap-1.5 rounded-full border-2 border-[var(--border-ink)] px-3 py-1 text-[11px] font-bold ${
                             isFollowingDay
-                              ? "bg-[#DBEAFE] text-[#1D4ED8]"
-                              : "bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
+                              ? "bg-[var(--hero-soft)] text-[var(--hero-dark)]"
+                              : "bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
                           }`}
                         >
                           <span
-                            className="h-3.5 w-3.5 rounded-full border border-[#1E293B]"
+                            className="h-3.5 w-3.5 rounded-full border border-[var(--border-ink)]"
                             style={{ backgroundColor: defaultDayHex }}
                           />
                           <span>Ikuti warna {dayFullName}</span>
@@ -1787,8 +1792,8 @@ export function JadwalClientShell({
                                   customColor: preset.hex,
                                 }))
                               }
-                              className={`tactile-squish h-8 w-8 rounded-full border-2 border-[#1E293B] ${
-                                isSelected ? "scale-110 ring-2 ring-[#3B82F6] ring-offset-1" : ""
+                              className={`tactile-squish h-8 w-8 rounded-full border-2 border-[var(--border-ink)] ${
+                                isSelected ? "scale-110 ring-2 ring-[var(--hero)] ring-offset-1 ring-offset-[var(--surface-white)]" : ""
                               }`}
                               style={{ backgroundColor: preset.hex }}
                             />
@@ -1797,7 +1802,7 @@ export function JadwalClientShell({
 
                         <label className="btn-secondary relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[11px] font-bold">
                           <span
-                            className="h-3.5 w-3.5 rounded-full border border-[#1E293B]"
+                            className="h-3.5 w-3.5 rounded-full border border-[var(--border-ink)]"
                             style={{
                               backgroundColor: selectedDayEntry.customColor ?? defaultDayHex,
                             }}
@@ -1865,15 +1870,15 @@ export function JadwalClientShell({
           role="dialog"
           aria-modal="true"
           aria-label="Hapus Jadwal Bulan Ini?"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 sm:items-center sm:p-4"
           onClick={() => (!deleting ? setDeleteModalOpen(false) : undefined)}
         >
           <div
-            className="w-full max-w-sm overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:rounded-[24px]"
+            className="w-full max-w-sm overflow-hidden rounded-t-[24px] border-2 border-[var(--border-ink)] bg-[var(--surface-white)] sm:rounded-[24px]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b-2 border-[#1E293B] px-5 py-4">
-              <h3 className="font-display text-lg font-extrabold text-[#1E293B]">
+            <div className="flex items-center justify-between border-b-2 border-[var(--border-ink)] px-5 py-4">
+              <h3 className="font-display text-lg font-extrabold text-[var(--ink-primary)]">
                 Hapus Jadwal Bulan Ini?
               </h3>
               <button
@@ -1881,7 +1886,7 @@ export function JadwalClientShell({
                 disabled={deleting}
                 onClick={() => setDeleteModalOpen(false)}
                 aria-label="Tutup modal hapus"
-                className="tactile-squish inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
+                className="tactile-squish inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
               >
                 <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
               </button>
@@ -1890,9 +1895,9 @@ export function JadwalClientShell({
               className="p-5"
               style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
             >
-              <p className="text-xs font-medium leading-relaxed text-[#64748B] sm:text-sm">
+              <p className="text-xs font-medium leading-relaxed text-[var(--ink-secondary)] sm:text-sm">
                 Semua shift dan keterangan di bulan{" "}
-                <strong className="text-[#1E293B]">{formatMonthLabel(month)}</strong> bakal dihapus
+                <strong className="text-[var(--ink-primary)]">{formatMonthLabel(month)}</strong> bakal dihapus
                 dan dikosongin. Warna seragam harian tetap aman tersimpan.
               </p>
               <div className="mt-5 grid grid-cols-2 gap-2.5">

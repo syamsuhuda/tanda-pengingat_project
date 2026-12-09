@@ -498,11 +498,11 @@ export function BotSettingsCard({
         <div className="flex items-center justify-between gap-2">
           <h2
             id="bot-settings-heading"
-            className="font-display text-lg font-extrabold text-[#1E293B]"
+            className="font-display text-lg font-extrabold text-[var(--ink-primary)]"
           >
             Pengaturan Bot
           </h2>
-          <span className="font-mono-num rounded-full border border-[#1E293B] bg-[#FAFBFD] px-2.5 py-0.5 text-[11px] font-bold text-[#64748B]">
+          <span className="font-mono-num rounded-full border border-[var(--border-ink)] bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink-secondary)]">
             WIB
           </span>
         </div>
@@ -510,7 +510,7 @@ export function BotSettingsCard({
         <div
           role="tablist"
           aria-label="Sub-tab pengaturan bot"
-          className="grid w-full grid-cols-3 gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1"
+          className="grid w-full grid-cols-3 gap-1 rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-1"
         >
           <button
             type="button"
@@ -519,8 +519,8 @@ export function BotSettingsCard({
             onClick={() => setSubTab("identity")}
             className={`tactile-squish inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-extrabold sm:px-3 ${
               subTab === "identity"
-                ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
-                : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
+                ? "border-2 border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                : "border-2 border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
             <UserRound className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -534,8 +534,8 @@ export function BotSettingsCard({
             onClick={() => setSubTab("schedule")}
             className={`tactile-squish inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-extrabold sm:px-3 ${
               subTab === "schedule"
-                ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
-                : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
+                ? "border-2 border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                : "border-2 border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
             <Clock className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -549,8 +549,8 @@ export function BotSettingsCard({
             onClick={() => setSubTab("test_wa")}
             className={`tactile-squish inline-flex min-h-[40px] min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-xs font-extrabold sm:px-3 ${
               subTab === "test_wa"
-                ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
-                : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
+                ? "border-2 border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                : "border-2 border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
             }`}
           >
             <MessageCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -565,7 +565,7 @@ export function BotSettingsCard({
             <div>
               <label
                 htmlFor="settings-recipient-name"
-                className="block text-xs font-bold text-[#1E293B]"
+                className="block text-xs font-bold text-[var(--ink-primary)]"
               >
                 Nama Pasangan
               </label>
@@ -588,7 +588,7 @@ export function BotSettingsCard({
             <div>
               <label
                 htmlFor="settings-sender-name"
-                className="block text-xs font-bold text-[#1E293B]"
+                className="block text-xs font-bold text-[var(--ink-primary)]"
               >
                 Nama Pengirim
               </label>
@@ -606,7 +606,7 @@ export function BotSettingsCard({
                 placeholder="Nama pengirim pengingat"
                 className="stationery-input mt-1 min-h-[44px] w-full min-w-0 px-3.5 text-base sm:text-sm"
               />
-              <p className="mt-1 text-[11px] font-medium text-[#64748B]">
+              <p className="mt-1 text-[11px] font-medium text-[var(--ink-secondary)]">
                 Tampil di Pengingat Absen &amp; Date Itinerary
               </p>
             </div>
@@ -616,7 +616,7 @@ export function BotSettingsCard({
             <div>
               <label
                 htmlFor="settings-recipient-email"
-                className="block text-xs font-bold text-[#1E293B]"
+                className="block text-xs font-bold text-[var(--ink-primary)]"
               >
                 Email Pasangan
               </label>
@@ -639,9 +639,9 @@ export function BotSettingsCard({
             <div>
               <label
                 htmlFor="settings-recipient-whatsapp"
-                className="block text-xs font-bold text-[#1E293B]"
+                className="block text-xs font-bold text-[var(--ink-primary)]"
               >
-                Nomor WhatsApp <span className="font-medium text-[#64748B]">(Opsional)</span>
+                Nomor WhatsApp <span className="font-medium text-[var(--ink-secondary)]">(Opsional)</span>
               </label>
               <input
                 id="settings-recipient-whatsapp"
@@ -662,13 +662,13 @@ export function BotSettingsCard({
           </div>
 
           <div>
-            <span className="block text-xs font-bold text-[#1E293B]">
+            <span className="block text-xs font-bold text-[var(--ink-primary)]">
               Kanal Pengiriman Pengingat
             </span>
             <div
               role="radiogroup"
               aria-label="Kanal pengiriman pengingat"
-              className="mt-1.5 grid min-h-[46px] w-full grid-cols-3 gap-1 rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] p-1"
+              className="mt-1.5 grid min-h-[46px] w-full grid-cols-3 gap-1 rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-1"
             >
               {(
                 [
@@ -689,8 +689,8 @@ export function BotSettingsCard({
                   }}
                   className={`tactile-squish rounded-full px-2 text-xs font-extrabold ${
                     channel === option.value
-                      ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
-                      : "border-2 border-transparent text-[#64748B] hover:text-[#1E293B]"
+                      ? "border-2 border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                      : "border-2 border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                   }`}
                 >
                   {option.label}
@@ -699,18 +699,18 @@ export function BotSettingsCard({
             </div>
           </div>
 
-          <p className="rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] px-3.5 py-2.5 text-xs font-medium text-[#64748B]">
-            Dari <strong className="text-[#1E293B]">{senderDraft.trim() || "Pengirim"}</strong>{" "}
-            untuk <strong className="text-[#1E293B]">{name.trim() || "Pasangan"}</strong> · sinkron ke Date Itinerary
+          <p className="rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-xs font-medium text-[var(--ink-secondary)]">
+            Dari <strong className="text-[var(--ink-primary)]">{senderDraft.trim() || "Pengirim"}</strong>{" "}
+            untuk <strong className="text-[var(--ink-primary)]">{name.trim() || "Pasangan"}</strong> · sinkron ke Date Itinerary
           </p>
 
           {identityFeedback ? (
             <div
               role={identityFeedback.type === "error" ? "alert" : "status"}
-              className={`flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2.5 text-xs font-bold ${
+              className={`flex items-start gap-2 rounded-2xl border-2 border-[var(--border-ink)] px-3.5 py-2.5 text-xs font-bold ${
                 identityFeedback.type === "error"
-                  ? "bg-[#FEE2E2] text-[#991B1B]"
-                  : "bg-[#DCFCE7] text-[#166534]"
+                  ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]"
+                  : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
               }`}
             >
               {identityFeedback.type === "error" ? (
@@ -730,12 +730,12 @@ export function BotSettingsCard({
             {savingIdentity ? "Menyimpan..." : "Simpan Identitas"}
           </button>
 
-          <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] px-3.5 py-3">
+          <div className="flex items-center justify-between gap-3 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] px-3.5 py-3">
             <div className="min-w-0">
-              <p className="text-xs font-extrabold text-[#1E293B]">
+              <p className="text-xs font-extrabold text-[var(--ink-primary)]">
                 Auto-Reply Chat WA (Pasangan)
               </p>
-              <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-[#64748B]">
+              <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-[var(--ink-secondary)]">
                 Kalau dimatikan, pasangan bisa chat biasa ke nomor bot tanpa memicu perintah otomatis. Pengingat absen harian tetap jalan.
               </p>
             </div>
@@ -760,12 +760,12 @@ export function BotSettingsCard({
                   setTogglingPartnerBot(false);
                 }
               }}
-              className={`tactile-squish relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border-2 border-[#1E293B] transition-colors disabled:opacity-60 ${
-                partnerBotEnabled ? "bg-[#3B82F6]" : "bg-[#CBD5E1]"
+              className={`tactile-squish relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border-2 border-[var(--border-ink)] transition-colors disabled:opacity-60 ${
+                partnerBotEnabled ? "bg-[var(--hero)]" : "bg-[var(--border-dashed)]"
               }`}
             >
               <span
-                className={`inline-block h-5 w-5 transform rounded-full border-2 border-[#1E293B] bg-white transition-transform ${
+                className={`inline-block h-5 w-5 transform rounded-full border-2 border-[var(--border-ink)] bg-white transition-transform ${
                   partnerBotEnabled ? "translate-x-7" : "translate-x-1"
                 }`}
               />
@@ -773,10 +773,10 @@ export function BotSettingsCard({
           </div>
         </form>
       ) : subTab === "test_wa" ? (
-        <div className="mt-4 space-y-3 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-4">
+        <div className="mt-4 space-y-3 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-4">
           <div className="flex items-center gap-2">
-            <MessageCircle className="h-4 w-4 shrink-0 text-[#1D4ED8]" strokeWidth={2} aria-hidden="true" />
-            <span className="text-xs font-extrabold text-[#1E293B]">
+            <MessageCircle className="h-4 w-4 shrink-0 text-[var(--hero-dark)]" strokeWidth={2} aria-hidden="true" />
+            <span className="text-xs font-extrabold text-[var(--ink-primary)]">
               Uji Coba Bot WhatsApp
             </span>
           </div>
@@ -785,7 +785,7 @@ export function BotSettingsCard({
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="wa-test-custom-message"
-                className="text-xs font-bold text-[#64748B]"
+                className="text-xs font-bold text-[var(--ink-secondary)]"
               >
                 Pesan Tes Custom
               </label>
@@ -794,12 +794,12 @@ export function BotSettingsCard({
                   <button
                     type="button"
                     onClick={() => setWaTestMessage(DEFAULT_WA_TEST_MESSAGE)}
-                    className="text-xs font-bold text-[#1D4ED8] hover:underline"
+                    className="text-xs font-bold text-[var(--hero-dark)] hover:underline"
                   >
                     Reset Default
                   </button>
                 ) : null}
-                <span className="font-mono-num text-[11px] font-semibold text-[#64748B]">
+                <span className="font-mono-num text-[11px] font-semibold text-[var(--ink-secondary)]">
                   {waTestMessage.length}/1000
                 </span>
               </div>
@@ -824,11 +824,11 @@ export function BotSettingsCard({
               const rawTarget = whatsapp.trim() || recipient.whatsapp || "";
               const preview = normalizeWaPreview(rawTarget);
               return preview ? (
-                <span className="font-mono-num text-xs font-medium text-[#64748B]">
-                  Dikirim ke: <strong className="text-[#1E293B]">{preview}</strong>
+                <span className="font-mono-num text-xs font-medium text-[var(--ink-secondary)]">
+                  Dikirim ke: <strong className="text-[var(--ink-primary)]">{preview}</strong>
                 </span>
               ) : (
-                <span className="text-xs font-bold text-[#92400E]">
+                <span className="text-xs font-bold text-[var(--pastel-amber-fg)]">
                   Nomor WhatsApp belum diisi.{" "}
                   <button
                     type="button"
@@ -855,10 +855,10 @@ export function BotSettingsCard({
           {waTestFeedback ? (
             <div
               role={waTestFeedback.type === "error" ? "alert" : "status"}
-              className={`flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2.5 text-xs font-bold ${
+              className={`flex items-start gap-2 rounded-2xl border-2 border-[var(--border-ink)] px-3.5 py-2.5 text-xs font-bold ${
                 waTestFeedback.type === "error"
-                  ? "bg-[#FEE2E2] text-[#991B1B]"
-                  : "bg-[#DCFCE7] text-[#166534]"
+                  ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]"
+                  : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
               }`}
             >
               {waTestFeedback.type === "error" ? (
@@ -878,20 +878,20 @@ export function BotSettingsCard({
             return (
               <div
                 key={row.stage}
-                className={`flex flex-col gap-2.5 rounded-2xl border-2 border-[#1E293B] p-3.5 transition-colors ${
-                  cfg.enabled ? "bg-[#FAFBFD]" : "bg-[#F1F5F9] opacity-75"
+                className={`flex flex-col gap-2.5 rounded-2xl border-2 border-[var(--border-ink)] p-3.5 transition-colors ${
+                  cfg.enabled ? "bg-[var(--bg-canvas)]" : "bg-[var(--surface-muted)] opacity-75"
                 }`}
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-xs font-extrabold text-[#1E293B] sm:text-sm">
+                    <span className="truncate text-xs font-extrabold text-[var(--ink-primary)] sm:text-sm">
                       {row.title}
                     </span>
                     <span
-                      className={`shrink-0 rounded-full border border-[#1E293B] px-2 py-0.5 text-[10px] font-extrabold ${
+                      className={`shrink-0 rounded-full border border-[var(--border-ink)] px-2 py-0.5 text-[10px] font-extrabold ${
                         cfg.enabled
-                          ? "bg-[#DCFCE7] text-[#166534]"
-                          : "bg-white text-[#64748B]"
+                          ? "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
+                          : "bg-[var(--surface-white)] text-[var(--ink-secondary)]"
                       }`}
                     >
                       {cfg.enabled ? "Aktif" : "Off"}
@@ -912,12 +912,12 @@ export function BotSettingsCard({
                       setScheduleDirty(true);
                       if (scheduleFeedback) setScheduleFeedback(null);
                     }}
-                    className={`tactile-squish relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border-2 border-[#1E293B] transition-colors disabled:opacity-50 ${
-                      cfg.enabled ? "bg-[#3B82F6]" : "bg-[#CBD5E1]"
+                    className={`tactile-squish relative inline-flex h-8 w-14 shrink-0 items-center rounded-full border-2 border-[var(--border-ink)] transition-colors disabled:opacity-50 ${
+                      cfg.enabled ? "bg-[var(--hero)]" : "bg-[var(--border-dashed)]"
                     }`}
                   >
                     <span
-                      className={`inline-block h-5 w-5 rounded-full border-2 border-[#1E293B] bg-white transition-transform ${
+                      className={`inline-block h-5 w-5 rounded-full border-2 border-[var(--border-ink)] bg-white transition-transform ${
                         cfg.enabled ? "translate-x-7" : "translate-x-1"
                       }`}
                     />
@@ -948,14 +948,14 @@ export function BotSettingsCard({
             );
           })}
 
-          <p className="text-[11px] font-medium leading-relaxed text-[#64748B]">
-            Ketik langsung format 24 jam (<span className="font-mono-num font-bold text-[#1E293B]">00:00</span> sampai <span className="font-mono-num font-bold text-[#1E293B]">23:59</span> WIB) atau klik ikon jam. Urutan wajib Pagi &lt; Sore &lt; Urgent.
+          <p className="text-[11px] font-medium leading-relaxed text-[var(--ink-secondary)]">
+            Ketik langsung format 24 jam (<span className="font-mono-num font-bold text-[var(--ink-primary)]">00:00</span> sampai <span className="font-mono-num font-bold text-[var(--ink-primary)]">23:59</span> WIB) atau klik ikon jam. Urutan wajib Pagi &lt; Sore &lt; Urgent.
           </p>
 
           {scheduleValidationError ? (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#FEE2E2] px-3.5 py-2.5 text-xs font-bold text-[#991B1B]"
+              className="flex items-start gap-2 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--pastel-red-bg)] px-3.5 py-2.5 text-xs font-bold text-[var(--pastel-red-fg)]"
             >
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
               <span>{scheduleValidationError}</span>
@@ -965,10 +965,10 @@ export function BotSettingsCard({
           {scheduleFeedback ? (
             <div
               role={scheduleFeedback.type === "error" ? "alert" : "status"}
-              className={`flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2.5 text-xs font-bold ${
+              className={`flex items-start gap-2 rounded-2xl border-2 border-[var(--border-ink)] px-3.5 py-2.5 text-xs font-bold ${
                 scheduleFeedback.type === "error"
-                  ? "bg-[#FEE2E2] text-[#991B1B]"
-                  : "bg-[#DCFCE7] text-[#166534]"
+                  ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]"
+                  : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
               }`}
             >
               {scheduleFeedback.type === "error" ? (
@@ -988,7 +988,7 @@ export function BotSettingsCard({
             {savingSchedule ? "Menyimpan..." : "Simpan Jadwal"}
           </button>
 
-          <div className="mt-4 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-3.5">
+          <div className="mt-4 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-3.5">
             <button
               type="button"
               aria-expanded={icsOpen}
@@ -996,27 +996,27 @@ export function BotSettingsCard({
               className="tactile-squish flex min-h-[40px] w-full items-center justify-between gap-2 text-left"
             >
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-white text-[#1D4ED8]">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--surface-white)] text-[var(--hero-dark)]">
                   <Calendar className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-xs font-extrabold text-[#1E293B]">Undangan Kalender (.ics)</p>
-                  <p className="font-mono-num truncate text-[11px] font-semibold text-[#64748B]">
+                  <p className="text-xs font-extrabold text-[var(--ink-primary)]">Undangan Kalender (.ics)</p>
+                  <p className="font-mono-num truncate text-[11px] font-semibold text-[var(--ink-secondary)]">
                     {icsHeaderSummary}
                   </p>
                 </div>
               </div>
               {icsOpen ? (
-                <ChevronUp className="h-4 w-4 shrink-0 text-[#1E293B]" strokeWidth={2.2} aria-hidden="true" />
+                <ChevronUp className="h-4 w-4 shrink-0 text-[var(--ink-primary)]" strokeWidth={2.2} aria-hidden="true" />
               ) : (
-                <ChevronDown className="h-4 w-4 shrink-0 text-[#1E293B]" strokeWidth={2.2} aria-hidden="true" />
+                <ChevronDown className="h-4 w-4 shrink-0 text-[var(--ink-primary)]" strokeWidth={2.2} aria-hidden="true" />
               )}
             </button>
 
             {icsOpen ? (
-              <div className="mt-3.5 space-y-3 border-t-2 border-[#1E293B] pt-3.5">
+              <div className="mt-3.5 space-y-3 border-t-2 border-[var(--border-ink)] pt-3.5">
                 <div>
-                  <span className="block text-xs font-bold text-[#1E293B]">
+                  <span className="block text-xs font-bold text-[var(--ink-primary)]">
                     Sertakan .ics pada tahap:
                   </span>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -1043,10 +1043,10 @@ export function BotSettingsCard({
                             setIcsDirty(true);
                             if (icsFeedback) setIcsFeedback(null);
                           }}
-                          className={`tactile-squish min-h-[40px] rounded-full border-2 border-[#1E293B] px-3.5 text-xs font-bold ${
+                          className={`tactile-squish min-h-[40px] rounded-full border-2 border-[var(--border-ink)] px-3.5 text-xs font-bold ${
                             active
-                              ? "bg-[#3B82F6] text-white"
-                              : "bg-white text-[#64748B] hover:text-[#1E293B]"
+                              ? "bg-[var(--hero)] text-white"
+                              : "bg-[var(--surface-white)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                           }`}
                         >
                           {item.label}
@@ -1064,10 +1064,10 @@ export function BotSettingsCard({
                         setIcsDirty(true);
                         if (icsFeedback) setIcsFeedback(null);
                       }}
-                      className={`tactile-squish min-h-[40px] rounded-full border-2 border-[#1E293B] px-3.5 text-xs font-bold ${
+                      className={`tactile-squish min-h-[40px] rounded-full border-2 border-[var(--border-ink)] px-3.5 text-xs font-bold ${
                         icsDraft.manualIncludeIcs
-                          ? "bg-[#3B82F6] text-white"
-                          : "bg-white text-[#64748B] hover:text-[#1E293B]"
+                          ? "bg-[var(--hero)] text-white"
+                          : "bg-[var(--surface-white)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                       }`}
                     >
                       Kirim Manual
@@ -1079,7 +1079,7 @@ export function BotSettingsCard({
                   <div>
                     <label
                       htmlFor="ics-start-offset"
-                      className="block text-[11px] font-bold text-[#1E293B]"
+                      className="block text-[11px] font-bold text-[var(--ink-primary)]"
                     >
                       Mulai (stlh kirim)
                     </label>
@@ -1115,7 +1115,7 @@ export function BotSettingsCard({
                   <div>
                     <label
                       htmlFor="ics-duration"
-                      className="block text-[11px] font-bold text-[#1E293B]"
+                      className="block text-[11px] font-bold text-[var(--ink-primary)]"
                     >
                       Durasi
                     </label>
@@ -1143,7 +1143,7 @@ export function BotSettingsCard({
                   <div>
                     <label
                       htmlFor="ics-alarm-before"
-                      className="block text-[11px] font-bold text-[#1E293B]"
+                      className="block text-[11px] font-bold text-[var(--ink-primary)]"
                     >
                       Alarm Kalender
                     </label>
@@ -1173,12 +1173,12 @@ export function BotSettingsCard({
                   </div>
                 </div>
 
-                <p className="font-mono-num rounded-xl border-2 border-[#1E293B] bg-white px-3 py-2 text-[11px] font-semibold leading-relaxed text-[#64748B]">
+                <p className="font-mono-num rounded-xl border-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-3 py-2 text-[11px] font-semibold leading-relaxed text-[var(--ink-secondary)]">
                   {icsSimulationText}
                 </p>
 
                 {icsValidationError ? (
-                  <p role="alert" className="text-xs font-bold text-[#991B1B]">
+                  <p role="alert" className="text-xs font-bold text-[var(--pastel-red-fg)]">
                     {icsValidationError}
                   </p>
                 ) : null}
@@ -1186,10 +1186,10 @@ export function BotSettingsCard({
                 {icsFeedback ? (
                   <div
                     role={icsFeedback.type === "error" ? "alert" : "status"}
-                    className={`flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3 py-2 text-xs font-bold ${
+                    className={`flex items-start gap-2 rounded-2xl border-2 border-[var(--border-ink)] px-3 py-2 text-xs font-bold ${
                       icsFeedback.type === "error"
-                        ? "bg-[#FEE2E2] text-[#991B1B]"
-                        : "bg-[#DCFCE7] text-[#166534]"
+                        ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]"
+                        : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
                     }`}
                   >
                     <span>{icsFeedback.text}</span>

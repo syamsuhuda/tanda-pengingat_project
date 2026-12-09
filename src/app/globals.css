@@ -1,58 +1,106 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  /* Core laras-app Soft Neo-Brutalism & Stationery Tokens */
+  /* Core laras-app Soft Neo-Brutalism & Stationery Tokens (Light Mode Default) */
   --hero: #3B82F6;
   --hero-dark: #1D4ED8;
+  --hero-hover: #1D4ED8;
   --hero-soft: #DBEAFE;
   --hero-tint: #EFF6FF;
   --bg-canvas: #FAFBFD;
   --surface-white: #FFFFFF;
   --surface-dark: #141A33;
+  --surface-dark-border: #1E293B;
   --ink-primary: #1E293B;
   --ink-secondary: #64748B;
+  --border-ink: #1E293B;
   --border-dashed: #CBD5E1;
+  --dot-grid-color: rgba(30, 41, 59, 0.11);
+  --ribbon-stripe: #FFFFFF;
 
-  /* Semantic Pastel Tokens */
+  /* Semantic Pastel Tokens (Light) */
   --pastel-green-bg: #DCFCE7;
   --pastel-green-fg: #166534;
+  --pastel-green-hover: #BBF7D0;
   --pastel-amber-bg: #FEF3C7;
   --pastel-amber-fg: #92400E;
+  --pastel-amber-hover: #FDE68A;
   --pastel-purple-bg: #EDE9FE;
   --pastel-purple-fg: #5B21B6;
   --pastel-red-bg: #FEE2E2;
   --pastel-red-fg: #991B1B;
+  --pastel-red-hover: #FECACA;
 
-  /* Mapped Aliases for Consistent Components */
+  /* Mapped Aliases */
   --bg: var(--bg-canvas);
   --surface: var(--surface-white);
   --surface-elevated: var(--hero-tint);
   --surface-muted: #F1F5F9;
-  --border-subtle: var(--ink-primary);
-  --border-control: var(--ink-primary);
+  --border-subtle: var(--border-ink);
+  --border-control: var(--border-ink);
   --ink: var(--ink-primary);
   --ink-muted: var(--ink-secondary);
   --accent: var(--hero);
-  --accent-hover: var(--hero-dark);
+  --accent-hover: var(--hero-hover);
   --accent-fg: #FFFFFF;
   --accent-tint: var(--hero-soft);
 
   --success-bg: var(--pastel-green-bg);
   --success-fg: var(--pastel-green-fg);
-  --success-border: var(--ink-primary);
+  --success-border: var(--border-ink);
   --warning-bg: var(--pastel-amber-bg);
   --warning-fg: var(--pastel-amber-fg);
-  --warning-border: var(--ink-primary);
+  --warning-border: var(--border-ink);
   --off-bg: var(--hero-soft);
   --off-fg: var(--hero-dark);
-  --off-border: var(--ink-primary);
+  --off-border: var(--border-ink);
   --danger-bg: var(--pastel-red-bg);
   --danger-fg: var(--pastel-red-fg);
-  --danger-border: var(--ink-primary);
+  --danger-border: var(--border-ink);
 
   --focus-ring: #3B82F6;
   --scrollbar-thumb: rgba(30, 41, 59, 0.22);
   --scrollbar-thumb-hover: rgba(30, 41, 59, 0.4);
+  --scrollbar-track: transparent;
+}
+
+.dark {
+  /* Soft Neo-Brutalism Dark Edition */
+  --hero: #3B82F6;
+  --hero-dark: #60A5FA;
+  --hero-hover: #2563EB;
+  --hero-soft: rgba(59, 130, 246, 0.18);
+  --hero-tint: rgba(59, 130, 246, 0.10);
+  --bg-canvas: #0B1120;
+  --surface-white: #131C31;
+  --surface-dark: #1A2540;
+  --surface-dark-border: rgba(59, 130, 246, 0.42);
+  --ink-primary: #F1F5F9;
+  --ink-secondary: #94A3B8;
+  --border-ink: #334155;
+  --border-dashed: #475569;
+  --dot-grid-color: rgba(148, 163, 184, 0.14);
+  --ribbon-stripe: #131C31;
+
+  /* Semantic Pastel Tokens (Dark, High Contrast) */
+  --pastel-green-bg: rgba(16, 185, 129, 0.18);
+  --pastel-green-fg: #6EE7B7;
+  --pastel-green-hover: rgba(16, 185, 129, 0.28);
+  --pastel-amber-bg: rgba(245, 158, 11, 0.18);
+  --pastel-amber-fg: #FCD34D;
+  --pastel-amber-hover: rgba(245, 158, 11, 0.28);
+  --pastel-purple-bg: rgba(139, 92, 246, 0.20);
+  --pastel-purple-fg: #C4B5FD;
+  --pastel-red-bg: rgba(239, 68, 68, 0.18);
+  --pastel-red-fg: #FCA5A5;
+  --pastel-red-hover: rgba(239, 68, 68, 0.28);
+
+  --surface-muted: #1E293B;
+  --focus-ring: #60A5FA;
+  --scrollbar-thumb: rgba(148, 163, 184, 0.28);
+  --scrollbar-thumb-hover: rgba(148, 163, 184, 0.48);
   --scrollbar-track: transparent;
 }
 
@@ -65,9 +113,13 @@
     color-scheme: light;
   }
 
+  html.dark {
+    color-scheme: dark;
+  }
+
   body {
     background-color: var(--bg-canvas);
-    background-image: radial-gradient(rgba(30, 41, 59, 0.11) 1.25px, transparent 1.25px);
+    background-image: radial-gradient(var(--dot-grid-color) 1.25px, transparent 1.25px);
     background-size: 20px 20px;
     color: var(--ink-primary);
     font-family: var(--font-jakarta), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
@@ -107,6 +159,11 @@
     appearance: none;
     -webkit-appearance: none;
   }
+
+  select option {
+    background-color: var(--surface-white);
+    color: var(--ink-primary);
+  }
 }
 
 .font-display {
@@ -126,25 +183,25 @@
 /* Signature Soft Neo-Brutalism Stationery Surfaces */
 .stationery-card {
   background-color: var(--surface-white);
-  border: 2px solid var(--ink-primary);
+  border: 2px solid var(--border-ink);
   border-radius: 22px;
 }
 
 .stationery-subcard {
   background-color: var(--bg-canvas);
-  border: 2px solid var(--ink-primary);
+  border: 2px solid var(--border-ink);
   border-radius: 16px;
 }
 
 .stationery-dark-card {
   background-color: var(--surface-dark);
-  color: #FFFFFF;
-  border: 2px solid var(--ink-primary);
+  color: #F8FAFC;
+  border: 2px solid var(--surface-dark-border);
   border-radius: 22px;
 }
 
 .stationery-dashed-box {
-  background-color: rgba(239, 246, 255, 0.65);
+  background-color: var(--hero-tint);
   border: 2px dashed var(--border-dashed);
   border-radius: 18px;
 }
@@ -156,9 +213,9 @@
   background-image: repeating-linear-gradient(
     -45deg,
     #3B82F6 0 10px,
-    #FFFFFF 10px 20px
+    var(--ribbon-stripe) 10px 20px
   );
-  border-bottom: 2px solid var(--ink-primary);
+  border-bottom: 2px solid var(--border-ink);
 }
 
 /* Tactile Squish Press */
@@ -180,7 +237,7 @@
 .btn-hero {
   background-color: var(--hero);
   color: #FFFFFF;
-  border: 2px solid var(--ink-primary);
+  border: 2px solid var(--border-ink);
   transition:
     transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
     background-color 150ms ease,
@@ -189,7 +246,7 @@
 
 .btn-primary-accent:hover:not(:disabled),
 .btn-hero:hover:not(:disabled) {
-  background-color: var(--hero-dark);
+  background-color: var(--hero-hover);
 }
 
 .btn-primary-accent:active:not(:disabled),
@@ -200,7 +257,7 @@
 .btn-secondary {
   background-color: var(--surface-white);
   color: var(--ink-primary);
-  border: 2px solid var(--ink-primary);
+  border: 2px solid var(--border-ink);
   transition:
     transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
     background-color 150ms ease,
@@ -218,7 +275,7 @@
 .btn-warning-pill {
   background-color: var(--pastel-amber-bg);
   color: var(--pastel-amber-fg);
-  border: 2px solid var(--ink-primary);
+  border: 2px solid var(--border-ink);
   transition:
     transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
     background-color 150ms ease,
@@ -226,7 +283,7 @@
 }
 
 .btn-warning-pill:hover:not(:disabled) {
-  background-color: #FDE68A;
+  background-color: var(--pastel-amber-hover);
 }
 
 .btn-warning-pill:active:not(:disabled) {
@@ -236,7 +293,7 @@
 .btn-success-pill {
   background-color: var(--pastel-green-bg);
   color: var(--pastel-green-fg);
-  border: 2px solid var(--ink-primary);
+  border: 2px solid var(--border-ink);
   transition:
     transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
     background-color 150ms ease,
@@ -244,7 +301,7 @@
 }
 
 .btn-success-pill:hover:not(:disabled) {
-  background-color: #BBF7D0;
+  background-color: var(--pastel-green-hover);
 }
 
 .btn-success-pill:active:not(:disabled) {
@@ -254,7 +311,7 @@
 .btn-danger-pill {
   background-color: var(--pastel-red-bg);
   color: var(--pastel-red-fg);
-  border: 2px solid var(--ink-primary);
+  border: 2px solid var(--border-ink);
   transition:
     transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
     background-color 150ms ease,
@@ -262,7 +319,7 @@
 }
 
 .btn-danger-pill:hover:not(:disabled) {
-  background-color: #FECACA;
+  background-color: var(--pastel-red-hover);
 }
 
 .btn-danger-pill:active:not(:disabled) {
@@ -272,7 +329,7 @@
 /* Stationery Inputs */
 .stationery-input {
   background-color: var(--surface-white);
-  border: 2px solid var(--ink-primary);
+  border: 2px solid var(--border-ink);
   border-radius: 14px;
   color: var(--ink-primary);
   transition: border-color 150ms ease, background-color 150ms ease;

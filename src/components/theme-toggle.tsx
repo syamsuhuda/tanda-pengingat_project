@@ -2,19 +2,34 @@
 
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
-import { THEME_STORAGE_KEY, type ThemeMode } from "@/lib/theme";
 
-function applyThemeToDocument(mode: ThemeMode) {
-  const root = document.documentElement;
-  root.classList.toggle("dark", mode === "dark");
-  root.setAttribute("data-theme", mode);
-  root.style.colorScheme = mode;
+const TANDA_THEME_STORAGE_KEY = "tanda-theme";
+type TandaThemeMode = "light" | "dark";
+
+function updateMetaThemeColor(mode: TandaThemeMode) {
+  const color = mode === "dark" ? "#0B1120" : "#FAFBFD";
+  const metas = document.querySelectorAll('meta[name="theme-color"]');
+  if (metas.length > 0) {
+    metas.forEach((meta) => meta.setAttribute("content", color));
+  } else {
+    const meta = document.createElement("meta");
+    meta.name = "theme-color";
+    meta.content = color;
+    document.head.appendChild(meta);
+  }
 }
 
-function readPersistedOrDomTheme(): ThemeMode {
+function applyThemeToDocument(mode: TandaThemeMode) {
+  const root = document.documentElement;
+  root.classList.toggle("dark", mode === "dark");
+  root.style.colorScheme = mode;
+  updateMetaThemeColor(mode);
+}
+
+function readStoredTheme(): TandaThemeMode {
   try {
-    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved === "light" || saved === "dark") {
+    const saved = window.localStorage.getItem(TANDA_THEME_STORAGE_KEY);
+    if (saved === "dark" || saved === "light") {
       return saved;
     }
   } catch {
@@ -24,18 +39,18 @@ function readPersistedOrDomTheme(): ThemeMode {
 }
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<ThemeMode>("dark");
+  const [theme, setTheme] = useState<TandaThemeMode>("light");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const actual = readPersistedOrDomTheme();
-    applyThemeToDocument(actual);
-    setTheme(actual);
+    const current = readStoredTheme();
+    applyThemeToDocument(current);
+    setTheme(current);
     setMounted(true);
 
     function handleStorage(event: StorageEvent) {
-      if (event.key !== THEME_STORAGE_KEY) return;
-      const next: ThemeMode = event.newValue === "light" ? "light" : "dark";
+      if (event.key !== TANDA_THEME_STORAGE_KEY) return;
+      const next: TandaThemeMode = event.newValue === "dark" ? "dark" : "light";
       applyThemeToDocument(next);
       setTheme(next);
     }
@@ -45,14 +60,14 @@ export function ThemeToggle() {
   }, []);
 
   function toggleTheme() {
-    const current = readPersistedOrDomTheme();
-    const next: ThemeMode = current === "dark" ? "light" : "dark";
+    const current = readStoredTheme();
+    const next: TandaThemeMode = current === "dark" ? "light" : "dark";
     applyThemeToDocument(next);
     setTheme(next);
     try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+      window.localStorage.setItem(TANDA_THEME_STORAGE_KEY, next);
     } catch {
-      // Abaikan jika penyimpanan lokal dibatasi browser.
+      // Abaikan jika localStorage dibatasi browser.
     }
   }
 
@@ -60,7 +75,7 @@ export function ThemeToggle() {
     ? theme === "dark"
       ? "Ganti ke mode terang"
       : "Ganti ke mode gelap"
-    : "Ubah tema tampilan";
+    : "Ubah mode terang atau gelap";
 
   return (
     <button
@@ -68,12 +83,12 @@ export function ThemeToggle() {
       onClick={toggleTheme}
       aria-label={label}
       title={label}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--border-control)] bg-[var(--surface)] text-sm font-medium text-[var(--ink)] transition-colors hover:bg-[var(--surface-muted)] active:scale-[0.97] sm:min-h-[44px] sm:min-w-[44px] sm:px-3"
+      className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--surface-white)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
     >
-      {mounted && theme === "light" ? (
-        <Moon className="h-3.5 w-3.5 text-sky-700 sm:h-4 sm:w-4" strokeWidth={1.9} aria-hidden="true" />
+      {mounted && theme === "dark" ? (
+        <Sun className="h-4 w-4 text-[#FCD34D]" strokeWidth={2} aria-hidden="true" />
       ) : (
-        <Sun className="h-3.5 w-3.5 text-sky-300 sm:h-4 sm:w-4" strokeWidth={1.9} aria-hidden="true" />
+        <Moon className="h-4 w-4 text-[var(--hero-dark)]" strokeWidth={2} aria-hidden="true" />
       )}
     </button>
   );

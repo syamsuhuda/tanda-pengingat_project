@@ -88,31 +88,38 @@ const TIMELINE_META: Record<
 > = {
   sent: {
     label: "Terkirim",
-    className: "border-[#1E293B] bg-[#DCFCE7] text-[#166534]",
+    className:
+      "border-[var(--border-ink)] bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]",
   },
   waiting: {
     label: "Menunggu",
-    className: "border-[#1E293B] bg-[#EFF6FF] text-[#1D4ED8]",
+    className:
+      "border-[var(--border-ink)] bg-[var(--hero-soft)] text-[var(--hero-dark)]",
   },
   missed: {
     label: "Terlewat",
-    className: "border-[#1E293B] bg-[#FEE2E2] text-[#991B1B]",
+    className:
+      "border-[var(--border-ink)] bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]",
   },
   cancelled: {
     label: "Dibatalkan",
-    className: "border-[#CBD5E1] bg-white text-[#64748B]",
+    className:
+      "border-[var(--border-dashed)] bg-[var(--surface-white)] text-[var(--ink-secondary)]",
   },
   paused: {
     label: "Dijeda",
-    className: "border-[#1E293B] bg-[#FEF3C7] text-[#92400E]",
+    className:
+      "border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)]",
   },
   off_day: {
     label: "Libur",
-    className: "border-[#1E293B] bg-[#DCFCE7] text-[#166534]",
+    className:
+      "border-[var(--border-ink)] bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]",
   },
   disabled: {
     label: "Nonaktif",
-    className: "border-[#CBD5E1] bg-[#F1F5F9] text-[#64748B]",
+    className:
+      "border-[var(--border-dashed)] bg-[var(--surface-muted)] text-[var(--ink-secondary)]",
   },
 };
 
@@ -575,26 +582,26 @@ export function AttendanceTab({
   })();
 
   const statusHighlightClass = isConfirmed
-    ? "bg-[#DCFCE7] text-[#166534]"
+    ? "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
     : isTodayOff
-      ? "bg-[#DBEAFE] text-[#1D4ED8]"
+      ? "bg-[var(--hero-soft)] text-[var(--hero-dark)]"
       : pauseDraft
-        ? "bg-[#FEF3C7] text-[#92400E]"
-        : "bg-[#DBEAFE] text-[#1E293B]";
+        ? "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)]"
+        : "bg-[var(--hero-soft)] text-[var(--ink-primary)]";
 
   const schedulerBadgeClass =
     effectiveBotHealth.severity === "error"
-      ? "bg-[#FEE2E2] text-[#991B1B]"
+      ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)] border-[var(--border-ink)]"
       : effectiveBotHealth.severity === "warning" || hasChannelIssue
-        ? "bg-[#FEF3C7] text-[#92400E]"
-        : "bg-[#DCFCE7] text-[#166534]";
+        ? "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)] border-[var(--border-ink)]"
+        : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)] border-[var(--border-ink)]";
 
   const schedulerDotClass =
     effectiveBotHealth.severity === "error"
-      ? "bg-[#991B1B]"
+      ? "bg-[var(--pastel-red-fg)]"
       : effectiveBotHealth.severity === "warning" || hasChannelIssue
-        ? "bg-[#92400E]"
-        : "bg-[#166534] animate-status-dot";
+        ? "bg-[var(--pastel-amber-fg)]"
+        : "bg-[var(--pastel-green-fg)] animate-status-dot";
 
   const channelBadgeLabel =
     activeChannel === "both"
@@ -608,7 +615,7 @@ export function AttendanceTab({
       {data.pinMigrationRecommended ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#FEF3C7] px-4 py-3 text-xs font-semibold leading-relaxed text-[#92400E]"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] px-4 py-3 text-xs font-semibold leading-relaxed text-[var(--pastel-amber-fg)]"
         >
           <div className="flex items-start gap-2">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -631,6 +638,83 @@ export function AttendanceTab({
         </div>
       ) : null}
 
+      {/* POSISI PALING ATAS: Pemantauan Kesehatan Sistem (Ringkas & Kontras Tinggi) */}
+      <section
+        aria-labelledby="scheduler-status-heading"
+        className="stationery-dark-card px-4 py-3.5 sm:px-5 sm:py-4"
+      >
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 text-[11px] font-extrabold ${schedulerBadgeClass}`}
+              >
+                <span className={`h-2 w-2 rounded-full ${schedulerDotClass}`} aria-hidden="true" />
+                <span>{primaryBadgeLabel}</span>
+              </span>
+              {effectiveBotHealth.state === "scheduler_delayed" ||
+              effectiveBotHealth.state === "scheduler_down" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--pastel-amber-bg)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--pastel-amber-fg)]">
+                  <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
+                  <span>Scheduler Perlu Dicek</span>
+                </span>
+              ) : null}
+              <h2
+                id="scheduler-status-heading"
+                className="font-display text-sm font-extrabold text-white sm:text-base"
+              >
+                Scheduler &amp; Koneksi Pengingat Otomatis
+              </h2>
+            </div>
+
+            <p className="text-xs font-medium leading-relaxed text-slate-300">
+              {effectiveBotHealth.checks.scheduler.detail}
+              {effectiveBotHealth.severity !== "ok" ? (
+                <span className="ml-1.5 font-semibold text-[#FCD34D]">
+                  · {effectiveBotHealth.summary}
+                </span>
+              ) : null}
+            </p>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCronGuideOpen(true)}
+              className="btn-hero inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-extrabold"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              <span>Panduan Cron</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHealthDialogOpen(true)}
+              aria-expanded={healthDialogOpen}
+              className="tactile-squish inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-white/25 bg-white/10 px-3.5 text-xs font-bold text-white hover:bg-white/20"
+            >
+              <Activity className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+              <span>Diagnosa</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={healthCheckBusy}
+              onClick={() => void handleRunHealthCheck()}
+              aria-label="Cek ulang koneksi sistem"
+              title="Cek ulang koneksi sistem"
+              className="tactile-squish inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-white/25 bg-white/10 text-white hover:bg-white/20 disabled:opacity-50"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${healthCheckBusy ? "animate-spin" : ""}`}
+                strokeWidth={2}
+                aria-hidden="true"
+              />
+            </button>
+          </div>
+        </div>
+      </section>
+
       {/* HERO CARD: Status Hari Ini dengan Candy-Stripe Stationery Ribbon */}
       <section
         aria-labelledby="today-status-heading"
@@ -641,34 +725,34 @@ export function AttendanceTab({
         <div className="p-4 sm:p-6">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-stretch lg:gap-5">
             {/* Kolom Kiri: Status Utama Hari Ini */}
-            <div className="flex h-full flex-col justify-between gap-4 lg:col-span-6">
+            <div className="flex h-full min-w-0 flex-col justify-between gap-4 lg:col-span-6">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center rounded-full border-2 border-[#1E293B] bg-[#EFF6FF] px-3 py-1 text-xs font-bold text-[#1D4ED8]">
+                <span className="inline-flex items-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] px-3 py-1 text-xs font-bold text-[var(--hero-dark)]">
                   Untuk {data.recipient.name}
                 </span>
-                <span className="inline-flex items-center rounded-full border-2 border-[#1E293B] bg-white px-3 py-1 text-xs font-bold text-[#1E293B]">
+                <span className="inline-flex items-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-3 py-1 text-xs font-bold text-[var(--ink-primary)]">
                   Kanal: {channelBadgeLabel}
                 </span>
               </div>
 
-              <div className={`rounded-2xl border-2 border-[#1E293B] p-4 sm:p-5 ${statusHighlightClass}`}>
+              <div className={`rounded-2xl border-2 border-[var(--border-ink)] p-4 sm:p-5 ${statusHighlightClass}`}>
                 <div className="flex items-start gap-3.5">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-white text-[#1E293B]">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--surface-white)] text-[var(--ink-primary)]">
                     {isConfirmed ? (
-                      <CheckCircle2 className="h-6 w-6 text-[#166534]" strokeWidth={2.2} aria-hidden="true" />
+                      <CheckCircle2 className="h-6 w-6 text-[var(--pastel-green-fg)]" strokeWidth={2.2} aria-hidden="true" />
                     ) : isTodayOff ? (
-                      <CalendarOff className="h-6 w-6 text-[#1D4ED8]" strokeWidth={2.2} aria-hidden="true" />
+                      <CalendarOff className="h-6 w-6 text-[var(--hero-dark)]" strokeWidth={2.2} aria-hidden="true" />
                     ) : pauseDraft ? (
-                      <PauseCircle className="h-6 w-6 text-[#92400E]" strokeWidth={2.2} aria-hidden="true" />
+                      <PauseCircle className="h-6 w-6 text-[var(--pastel-amber-fg)]" strokeWidth={2.2} aria-hidden="true" />
                     ) : (
-                      <Clock className="h-6 w-6 text-[#3B82F6]" strokeWidth={2.2} aria-hidden="true" />
+                      <Clock className="h-6 w-6 text-[var(--hero)]" strokeWidth={2.2} aria-hidden="true" />
                     )}
                   </div>
 
                   <div className="min-w-0">
                     <h1
                       id="today-status-heading"
-                      className="font-display text-[28px] font-extrabold leading-tight tracking-tight text-[#1E293B] sm:text-[34px]"
+                      className="font-display text-[28px] font-extrabold leading-tight tracking-tight text-[var(--ink-primary)] sm:text-[34px]"
                     >
                       {isConfirmed
                         ? "Sudah Absen"
@@ -676,11 +760,11 @@ export function AttendanceTab({
                           ? "Hari Ini Libur"
                           : "Belum Absen"}
                     </h1>
-                    <p className="mt-1 text-xs font-semibold leading-relaxed text-[#1E293B]/85 sm:text-sm">
+                    <p className="mt-1 text-xs font-semibold leading-relaxed text-[var(--ink-primary)]/85 sm:text-sm">
                       {data.attendance ? (
                         <>
                           Tercatat jam{" "}
-                          <strong className="font-mono-num text-[#1E293B]">
+                          <strong className="font-mono-num text-[var(--ink-primary)]">
                             {formatIsoToWibTime(data.attendance.confirmedAt)}
                           </strong>{" "}
                           (
@@ -725,7 +809,7 @@ export function AttendanceTab({
               </div>
 
               {/* Strip Progress & Info Catatan */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] px-3.5 py-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-xs">
                 <div className="flex items-center gap-2">
                   <span className="flex items-center gap-1" aria-hidden="true">
                     {data.timeline.map((item) => {
@@ -736,21 +820,21 @@ export function AttendanceTab({
                         nextWaitingStage?.stage === item.stage;
                       const segClass =
                         item.status === "sent"
-                          ? "bg-[#166534]"
+                          ? "bg-[var(--pastel-green-fg)]"
                           : isNext
-                            ? "bg-[#3B82F6]"
+                            ? "bg-[var(--hero)]"
                             : item.status === "missed"
-                              ? "bg-[#991B1B]"
-                              : "bg-[#CBD5E1]";
+                              ? "bg-[var(--pastel-red-fg)]"
+                              : "bg-[var(--border-dashed)]";
                       return (
                         <span
                           key={item.stage}
-                          className={`h-2 w-4 rounded-full border border-[#1E293B] ${segClass}`}
+                          className={`h-2 w-4 rounded-full border border-[var(--border-ink)] ${segClass}`}
                         />
                       );
                     })}
                   </span>
-                  <span className="font-mono-num font-extrabold text-[#1E293B]">
+                  <span className="font-mono-num font-extrabold text-[var(--ink-primary)]">
                     {isConfirmed
                       ? "Beres hari ini"
                       : isTodayOff
@@ -759,22 +843,22 @@ export function AttendanceTab({
                   </span>
                 </div>
 
-                <span className="hidden h-3.5 w-0.5 bg-[#CBD5E1] sm:inline-block" aria-hidden="true" />
+                <span className="hidden h-3.5 w-0.5 bg-[var(--border-dashed)] sm:inline-block" aria-hidden="true" />
 
-                <span className="font-mono-num font-semibold text-[#64748B]">
+                <span className="font-mono-num font-semibold text-[var(--ink-secondary)]">
                   {nextScheduleCountdownText}
                 </span>
 
-                <span className="hidden h-3.5 w-0.5 bg-[#CBD5E1] sm:inline-block" aria-hidden="true" />
+                <span className="hidden h-3.5 w-0.5 bg-[var(--border-dashed)] sm:inline-block" aria-hidden="true" />
 
                 <button
                   type="button"
                   onClick={scrollToCustomMessage}
-                  className="tactile-squish inline-flex items-center gap-1.5 font-bold text-[#1D4ED8] hover:underline"
+                  className="tactile-squish inline-flex items-center gap-1.5 font-bold text-[var(--hero-dark)] hover:underline"
                 >
                   <span
-                    className={`h-2 w-2 rounded-full border border-[#1E293B] ${
-                      data.customMessage ? "bg-[#3B82F6]" : "bg-[#CBD5E1]"
+                    className={`h-2 w-2 rounded-full border border-[var(--border-ink)] ${
+                      data.customMessage ? "bg-[var(--hero)]" : "bg-[var(--border-dashed)]"
                     }`}
                     aria-hidden="true"
                   />
@@ -783,21 +867,21 @@ export function AttendanceTab({
                       Catatan aktif ({data.customMessage.scope === "always" ? "Terus" : "Hari ini"})
                     </span>
                   ) : (
-                    <span className="text-[#64748B]">Belum ada catatan</span>
+                    <span className="text-[var(--ink-secondary)]">Belum ada catatan</span>
                   )}
                 </button>
               </div>
             </div>
 
             {/* Kolom Kanan: Rangkaian Pengingat Hari Ini */}
-            <div className="flex flex-col justify-between space-y-2.5 lg:col-span-6">
+            <div className="flex min-w-0 flex-col justify-between space-y-2.5 lg:col-span-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-[#1E293B]">
+                <span className="text-xs font-extrabold text-[var(--ink-primary)]">
                   Rangkaian Pengingat Hari Ini
                 </span>
                 {!isConfirmed && !isTodayOff && !pauseDraft && nextWaitingStage ? (
-                  <span className="font-mono-num inline-flex items-center gap-1.5 rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#1D4ED8]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#1D4ED8]" aria-hidden="true" />
+                  <span className="font-mono-num inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-soft)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--hero-dark)]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--hero-dark)]" aria-hidden="true" />
                     <span>Berikutnya: {nextWaitingStage.scheduledTimeWib}</span>
                   </span>
                 ) : null}
@@ -816,21 +900,21 @@ export function AttendanceTab({
                   return (
                     <div
                       key={item.stage}
-                      className={`flex h-full min-w-0 flex-col justify-between rounded-2xl border-2 border-[#1E293B] p-3 ${
-                        isNextStage ? "bg-[#EFF6FF]" : "bg-[#FAFBFD]"
+                      className={`flex h-full min-w-0 flex-col justify-between rounded-2xl border-2 border-[var(--border-ink)] p-3 ${
+                        isNextStage ? "bg-[var(--hero-tint)]" : "bg-[var(--bg-canvas)]"
                       }`}
                     >
                       <div className="min-w-0">
-                        <p className="font-mono-num flex items-center gap-1.5 whitespace-nowrap text-sm font-extrabold text-[#1E293B]">
+                        <p className="font-mono-num flex items-center gap-1.5 whitespace-nowrap text-sm font-extrabold text-[var(--ink-primary)]">
                           {isNextStage ? (
                             <span
-                              className="h-2 w-2 shrink-0 rounded-full bg-[#3B82F6]"
+                              className="h-2 w-2 shrink-0 rounded-full bg-[var(--hero)]"
                               aria-hidden="true"
                             />
                           ) : null}
                           <span>{item.scheduledTimeWib}</span>
                         </p>
-                        <p className="mt-0.5 truncate whitespace-nowrap text-xs font-semibold text-[#64748B]">
+                        <p className="mt-0.5 truncate whitespace-nowrap text-xs font-semibold text-[var(--ink-secondary)]">
                           {item.stage === "morning"
                             ? "Pagi"
                             : item.stage === "afternoon"
@@ -852,13 +936,13 @@ export function AttendanceTab({
                             return (
                               <span
                                 title={waIssue ? waIssueTitle : "Pengingat dikirim via WhatsApp"}
-                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1E293B] bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#166534]"
+                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-ink)] bg-[var(--pastel-green-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--pastel-green-fg)]"
                               >
                                 <MessageCircle className="h-3 w-3 shrink-0" strokeWidth={2} aria-hidden="true" />
                                 <span>WA</span>
                                 {waIssue ? (
                                   <span
-                                    className="ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#92400E]"
+                                    className="ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--pastel-amber-fg)]"
                                     aria-label={waIssueTitle}
                                   />
                                 ) : null}
@@ -869,19 +953,19 @@ export function AttendanceTab({
                           if (activeChannel === "both") {
                             return (
                               <>
-                                <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1E293B] bg-white px-2 py-0.5 text-[10px] font-bold text-[#1E293B]">
+                                <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-ink)] bg-[var(--surface-white)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-primary)]">
                                   <Mail className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                                   <span>Email</span>
                                 </span>
                                 <span
                                   title={waIssue ? waIssueTitle : "WhatsApp aktif"}
-                                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1E293B] bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#166534]"
+                                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-ink)] bg-[var(--pastel-green-bg)] px-2 py-0.5 text-[10px] font-bold text-[var(--pastel-green-fg)]"
                                 >
                                   <MessageCircle className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                                   <span>WA</span>
                                   {waIssue ? (
                                     <span
-                                      className="ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#92400E]"
+                                      className="ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--pastel-amber-fg)]"
                                       aria-label={waIssueTitle}
                                     />
                                   ) : null}
@@ -889,7 +973,7 @@ export function AttendanceTab({
                                 {hasIcs ? (
                                   <span
                                     title="Lampiran kalender .ics pada email"
-                                    className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border border-[#1E293B] bg-[#DBEAFE] px-1.5 py-0.5 text-[10px] font-bold text-[#1D4ED8]"
+                                    className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full border border-[var(--border-ink)] bg-[var(--hero-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--hero-dark)]"
                                   >
                                     <Calendar className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                                     <span>.ics</span>
@@ -901,17 +985,17 @@ export function AttendanceTab({
 
                           return hasIcs ? (
                             <>
-                              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1E293B] bg-white px-2 py-0.5 text-[10px] font-bold text-[#1E293B]">
+                              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-ink)] bg-[var(--surface-white)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-primary)]">
                                 <Mail className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                                 <span>Email</span>
                               </span>
-                              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1E293B] bg-[#DBEAFE] px-2 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
+                              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-ink)] bg-[var(--hero-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--hero-dark)]">
                                 <Calendar className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                                 <span>.ics</span>
                               </span>
                             </>
                           ) : (
-                            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[#1E293B] bg-white px-2 py-0.5 text-[10px] font-bold text-[#1E293B]">
+                            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-ink)] bg-[var(--surface-white)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-primary)]">
                               <Mail className="h-2.5 w-2.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                               <span>Email</span>
                             </span>
@@ -951,10 +1035,10 @@ export function AttendanceTab({
           {statusFeedback ? (
             <div
               role={statusFeedback.type === "error" ? "alert" : "status"}
-              className={`mt-4 flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2.5 text-sm font-semibold ${
+              className={`mt-4 flex items-start gap-2 rounded-2xl border-2 border-[var(--border-ink)] px-3.5 py-2.5 text-sm font-semibold ${
                 statusFeedback.type === "error"
-                  ? "bg-[#FEE2E2] text-[#991B1B]"
-                  : "bg-[#DCFCE7] text-[#166534]"
+                  ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]"
+                  : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
               }`}
             >
               {statusFeedback.type === "error" ? (
@@ -967,7 +1051,7 @@ export function AttendanceTab({
           ) : null}
 
           {/* Tombol Aksi Cepat Kapsul: 2 Grup Jelas (1 Baris Sejajar di Desktop, Grid Simetris di Mobile) */}
-          <div className="mt-4 flex flex-col gap-2.5 border-t-2 border-[#1E293B] pt-4 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+          <div className="mt-4 flex flex-col gap-2.5 border-t-2 border-[var(--border-ink)] pt-4 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
             {/* Grup Kiri: Aksi Harian */}
             <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
               <button
@@ -1010,12 +1094,12 @@ export function AttendanceTab({
                       ? "Aktifkan pengingat khusus hari ini tanpa mengubah jadwal libur rutin minggu depan"
                       : undefined
                   }
-                  className={`tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#1E293B] px-3.5 py-2 text-xs font-bold disabled:opacity-50 ${
+                  className={`tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[var(--border-ink)] px-3.5 py-2 text-xs font-bold disabled:opacity-50 ${
                     isTodayOff
-                      ? "bg-[#DBEAFE] text-[#1D4ED8]"
+                      ? "bg-[var(--hero-soft)] text-[var(--hero-dark)]"
                       : todayOffStatus.overriddenActive
-                        ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                        : "bg-white text-[#1E293B] hover:bg-[#EFF6FF]"
+                        ? "bg-[var(--hero-tint)] text-[var(--hero-dark)]"
+                        : "bg-[var(--surface-white)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
                   }`}
                 >
                   <CalendarOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -1041,12 +1125,12 @@ export function AttendanceTab({
                       ? "Aktifkan pengingat khusus besok tanpa mengubah jadwal libur rutin minggu depan"
                       : undefined
                   }
-                  className={`tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#1E293B] px-3.5 py-2 text-xs font-bold disabled:opacity-50 ${
+                  className={`tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[var(--border-ink)] px-3.5 py-2 text-xs font-bold disabled:opacity-50 ${
                     isTomorrowOff
-                      ? "bg-[#DBEAFE] text-[#1D4ED8]"
+                      ? "bg-[var(--hero-soft)] text-[var(--hero-dark)]"
                       : tomorrowOffStatus.overriddenActive
-                        ? "bg-[#EFF6FF] text-[#1D4ED8]"
-                        : "bg-white text-[#1E293B] hover:bg-[#EFF6FF]"
+                        ? "bg-[var(--hero-tint)] text-[var(--hero-dark)]"
+                        : "bg-[var(--surface-white)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
                   }`}
                 >
                   <CalendarOff className="h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -1109,7 +1193,7 @@ export function AttendanceTab({
           </div>
 
           {pauseNoteExpanded ? (
-            <div className="mt-3 flex flex-col gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-3 sm:flex-row sm:items-center">
+            <div className="mt-3 flex flex-col gap-2 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-3 sm:flex-row sm:items-center">
               <label htmlFor="quick-pause-note" className="sr-only">
                 Catatan jeda bot
               </label>
@@ -1135,84 +1219,6 @@ export function AttendanceTab({
               </button>
             </div>
           ) : null}
-        </div>
-      </section>
-
-      {/* DARK ACCENT CARD (#141A33) — 1 Blok Kontras Tinggi untuk Status Scheduler & Koneksi */}
-      <section
-        aria-labelledby="scheduler-status-heading"
-        className="stationery-dark-card p-5 sm:p-6"
-      >
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border-2 border-[#1E293B] px-3 py-1 text-xs font-extrabold ${schedulerBadgeClass}`}
-              >
-                <span className={`h-2 w-2 rounded-full ${schedulerDotClass}`} aria-hidden="true" />
-                <span>{primaryBadgeLabel}</span>
-              </span>
-              {effectiveBotHealth.state === "scheduler_delayed" ||
-              effectiveBotHealth.state === "scheduler_down" ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-1 text-[11px] font-extrabold text-[#92400E]">
-                  <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
-                  <span>Scheduler Perlu Dicek</span>
-                </span>
-              ) : null}
-            </div>
-
-            <div>
-              <h2
-                id="scheduler-status-heading"
-                className="font-display text-lg font-extrabold text-white sm:text-xl"
-              >
-                Scheduler &amp; Koneksi Pengingat Otomatis
-              </h2>
-              <p className="mt-0.5 text-xs leading-relaxed text-slate-300 sm:text-sm">
-                {effectiveBotHealth.checks.scheduler.detail}
-              </p>
-              {effectiveBotHealth.severity !== "ok" ? (
-                <p className="mt-1 text-xs font-medium text-[#FEF3C7]">
-                  {effectiveBotHealth.summary} {effectiveBotHealth.detail}
-                </p>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCronGuideOpen(true)}
-              className="btn-hero inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold"
-            >
-              <SlidersHorizontal className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              <span>Panduan Cron</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setHealthDialogOpen(true)}
-              aria-expanded={healthDialogOpen}
-              className="tactile-squish inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border-2 border-white/25 bg-white/10 px-4 text-xs font-bold text-white hover:bg-white/20"
-            >
-              <Activity className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-              <span>Diagnosa</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={healthCheckBusy}
-              onClick={() => void handleRunHealthCheck()}
-              aria-label="Cek ulang koneksi sistem"
-              className="tactile-squish inline-flex h-11 w-11 items-center justify-center rounded-full border-2 border-white/25 bg-white/10 text-white hover:bg-white/20 disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${healthCheckBusy ? "animate-spin" : ""}`}
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-            </button>
-          </div>
         </div>
       </section>
 
@@ -1283,14 +1289,14 @@ export function AttendanceTab({
         extraContent={
           <label
             htmlFor="reset-clear-locks"
-            className="flex min-h-[44px] items-start gap-2.5 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-3 text-xs font-medium leading-relaxed text-[#1E293B]"
+            className="flex min-h-[44px] items-start gap-2.5 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-3 text-xs font-medium leading-relaxed text-[var(--ink-primary)]"
           >
             <input
               id="reset-clear-locks"
               type="checkbox"
               checked={clearSentLocks}
               onChange={(event) => setClearSentLocks(event.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[#3B82F6]"
+              className="mt-0.5 h-4 w-4 accent-[var(--hero)]"
             />
             <span>
               Hapus juga penanda tahap terkirim hari ini ({activeStageTimesText || "semua tahap"}) biar tahap yang sama bisa dikirim ulang oleh cron.
@@ -1310,24 +1316,24 @@ export function AttendanceTab({
           role="dialog"
           aria-modal="true"
           aria-labelledby="bot-health-dialog-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 sm:items-center sm:p-4"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setHealthDialogOpen(false);
             }
           }}
         >
-          <div className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:rounded-[24px]">
-            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[#1E293B] bg-white px-5 py-4">
+          <div className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[24px] border-2 border-[var(--border-ink)] bg-[var(--surface-white)] sm:rounded-[24px]">
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-5 py-4">
               <div>
-                <div className={`inline-flex items-center gap-1.5 rounded-full border-2 border-[#1E293B] px-2.5 py-0.5 text-xs font-extrabold ${schedulerBadgeClass}`}>
+                <div className={`inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 text-xs font-extrabold ${schedulerBadgeClass}`}>
                   <span className={`h-2 w-2 rounded-full ${schedulerDotClass}`} aria-hidden="true" />
                   <span>{effectiveBotHealth.label}</span>
                 </div>
-                <h2 id="bot-health-dialog-title" className="font-display mt-2 text-lg font-extrabold text-[#1E293B]">
+                <h2 id="bot-health-dialog-title" className="font-display mt-2 text-lg font-extrabold text-[var(--ink-primary)]">
                   Diagnosa Kesehatan Bot
                 </h2>
-                <p className="mt-0.5 text-xs text-[#64748B]">
+                <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
                   {effectiveBotHealth.summary}
                 </p>
               </div>
@@ -1335,7 +1341,7 @@ export function AttendanceTab({
                 type="button"
                 aria-label="Tutup diagnosa kesehatan bot"
                 onClick={() => setHealthDialogOpen(false)}
-                className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
+                className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
               >
                 <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
               </button>
@@ -1412,27 +1418,27 @@ export function AttendanceTab({
                 return unifiedChecks.map((check) => {
                   const dotColor =
                     check.status === "ok"
-                      ? "bg-[#166534]"
+                      ? "bg-[var(--pastel-green-fg)]"
                       : check.status === "warning"
-                        ? "bg-[#92400E]"
-                        : "bg-[#991B1B]";
+                        ? "bg-[var(--pastel-amber-fg)]"
+                        : "bg-[var(--pastel-red-fg)]";
                   const rowBg =
                     check.status === "ok"
-                      ? "bg-[#FAFBFD]"
+                      ? "bg-[var(--bg-canvas)]"
                       : check.status === "warning"
-                        ? "bg-[#FEF3C7]/60"
-                        : "bg-[#FEE2E2]/60";
+                        ? "bg-[var(--pastel-amber-bg)]"
+                        : "bg-[var(--pastel-red-bg)]";
                   return (
                     <div
                       key={check.label}
-                      className={`flex items-start gap-2.5 rounded-2xl border-2 border-[#1E293B] px-3.5 py-3 ${rowBg}`}
+                      className={`flex items-start gap-2.5 rounded-2xl border-2 border-[var(--border-ink)] px-3.5 py-3 ${rowBg}`}
                     >
                       <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${dotColor}`} aria-hidden="true" />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <p className="text-xs font-extrabold text-[#1E293B]">{check.label}</p>
+                          <p className="text-xs font-extrabold text-[var(--ink-primary)]">{check.label}</p>
                           {check.badgeText ? (
-                            <span className="rounded-full border border-[#1E293B] bg-white px-2 py-0.5 text-[10px] font-bold text-[#1E293B]">
+                            <span className="rounded-full border border-[var(--border-ink)] bg-[var(--surface-white)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-primary)]">
                               {check.badgeText}
                             </span>
                           ) : check.actionLabel && check.onAction ? (
@@ -1445,7 +1451,7 @@ export function AttendanceTab({
                             </button>
                           ) : null}
                         </div>
-                        <p className="mt-1 text-[11px] font-medium leading-relaxed text-[#64748B]">
+                        <p className="mt-1 text-[11px] font-medium leading-relaxed text-[var(--ink-secondary)]">
                           {check.detail}
                         </p>
                       </div>
@@ -1488,20 +1494,20 @@ export function AttendanceTab({
           role="dialog"
           aria-modal="true"
           aria-labelledby="cron-guide-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 sm:items-center sm:p-4"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setCronGuideOpen(false);
             }
           }}
         >
-          <div className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:rounded-[24px]">
-            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[#1E293B] bg-white px-5 py-4">
+          <div className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border-2 border-[var(--border-ink)] bg-[var(--surface-white)] sm:rounded-[24px]">
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-5 py-4">
               <div>
-                <h2 id="cron-guide-title" className="font-display text-lg font-extrabold text-[#1E293B]">
+                <h2 id="cron-guide-title" className="font-display text-lg font-extrabold text-[var(--ink-primary)]">
                   Hubungkan Scheduler Otomatis
                 </h2>
-                <p className="mt-0.5 text-xs text-[#64748B]">
+                <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
                   Pilih <strong>cron-job.org</strong> (presisi 1-5 menit) atau <strong>GitHub Actions</strong>.
                 </p>
               </div>
@@ -1509,20 +1515,20 @@ export function AttendanceTab({
                 type="button"
                 aria-label="Tutup panduan cron"
                 onClick={() => setCronGuideOpen(false)}
-                className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
+                className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
               >
                 <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
               </button>
             </div>
 
             <div
-              className="custom-scrollbar flex-1 space-y-3 overflow-y-auto overscroll-contain p-5 text-xs leading-relaxed text-[#1E293B]"
+              className="custom-scrollbar flex-1 space-y-3 overflow-y-auto overscroll-contain p-5 text-xs leading-relaxed text-[var(--ink-primary)]"
               style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
             >
-              <div className="rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-3.5">
-                <p className="font-extrabold text-[#1E293B]">1. Endpoint Cron Server</p>
+              <div className="rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-3.5">
+                <p className="font-extrabold text-[var(--ink-primary)]">1. Endpoint Cron Server</p>
                 <div className="mt-2 flex items-center gap-2">
-                  <code className="font-mono-num min-w-0 flex-1 overflow-x-auto rounded-xl border-2 border-[#1E293B] bg-white px-3 py-2 text-[11px] font-bold text-[#1E293B]">
+                  <code className="font-mono-num min-w-0 flex-1 overflow-x-auto rounded-xl border-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-3 py-2 text-[11px] font-bold text-[var(--ink-primary)]">
                     {cronEndpointUrl}
                   </code>
                   <button
@@ -1540,23 +1546,23 @@ export function AttendanceTab({
                 </div>
               </div>
 
-              <div className="space-y-1.5 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] p-3.5">
-                <p className="font-extrabold text-[#1E293B]">2. Pengaturan di cron-job.org (Gratis, 1-5 Menit)</p>
-                <p className="text-[#64748B]">
-                  Method: <code className="font-mono-num font-bold text-[#1E293B]">POST</code> (atau <code className="font-mono-num font-bold text-[#1E293B]">GET</code>) · Interval: <strong className="text-[#1E293B]">Every 1 minute</strong> / <strong className="text-[#1E293B]">5 minutes</strong>
+              <div className="space-y-1.5 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] p-3.5">
+                <p className="font-extrabold text-[var(--ink-primary)]">2. Pengaturan di cron-job.org (Gratis, 1-5 Menit)</p>
+                <p className="text-[var(--ink-secondary)]">
+                  Method: <code className="font-mono-num font-bold text-[var(--ink-primary)]">POST</code> (atau <code className="font-mono-num font-bold text-[var(--ink-primary)]">GET</code>) · Interval: <strong className="text-[var(--ink-primary)]">Every 1 minute</strong> / <strong className="text-[var(--ink-primary)]">5 minutes</strong>
                 </p>
-                <p className="text-[#64748B]">
-                  Header: <code className="font-mono-num font-bold text-[#1E293B]">Authorization: Bearer &lt;CRON_SECRET_VERCEL&gt;</code>
+                <p className="text-[var(--ink-secondary)]">
+                  Header: <code className="font-mono-num font-bold text-[var(--ink-primary)]">Authorization: Bearer &lt;CRON_SECRET_VERCEL&gt;</code>
                 </p>
-                <p className="text-[#64748B]">
-                  Body JSON (untuk POST): <code className="font-mono-num font-bold text-[#1E293B]">{`{"stage":"auto"}`}</code>
+                <p className="text-[var(--ink-secondary)]">
+                  Body JSON (untuk POST): <code className="font-mono-num font-bold text-[var(--ink-primary)]">{`{"stage":"auto"}`}</code>
                 </p>
               </div>
 
-              <div className="space-y-1 rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] p-3.5">
-                <p className="font-extrabold text-[#1E293B]">3. Alternatif GitHub Actions</p>
-                <p className="text-[#64748B]">
-                  Isi Repository Secrets <strong className="text-[#1E293B]">APP_URL</strong> &amp; <strong className="text-[#1E293B]">CRON_SECRET</strong> di GitHub, lalu aktifkan workflow <em>Daily Attendance Reminder Cron</em>.
+              <div className="space-y-1 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] p-3.5">
+                <p className="font-extrabold text-[var(--ink-primary)]">3. Alternatif GitHub Actions</p>
+                <p className="text-[var(--ink-secondary)]">
+                  Isi Repository Secrets <strong className="text-[var(--ink-primary)]">APP_URL</strong> &amp; <strong className="text-[var(--ink-primary)]">CRON_SECRET</strong> di GitHub, lalu aktifkan workflow <em>Daily Attendance Reminder Cron</em>.
                 </p>
               </div>
 

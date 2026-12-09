@@ -218,139 +218,141 @@ export function OffDaysCard({
       aria-labelledby="off-days-heading"
       className={`stationery-card flex h-full min-w-0 flex-col justify-between overflow-hidden p-4 sm:p-6 ${className}`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2
-            id="off-days-heading"
-            className="font-display text-lg font-extrabold text-[#1E293B]"
-          >
-            Jadwal Libur
-          </h2>
-          <p className="mt-0.5 text-xs font-medium text-[#64748B]">
-            Atur libur rutin mingguan atau tanggal cuti khusus (WIB).
-          </p>
-        </div>
-      </div>
-
-      {/* Bagian 1: Libur Rutin Mingguan */}
-      <div className="mt-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <Repeat className="h-4 w-4 text-[#3B82F6]" strokeWidth={2} aria-hidden="true" />
-            <h3 className="text-xs font-extrabold text-[#1E293B]">
-              Libur Rutin Mingguan
-            </h3>
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2
+              id="off-days-heading"
+              className="font-display text-lg font-extrabold text-[var(--ink-primary)]"
+            >
+              Jadwal Libur
+            </h2>
+            <p className="mt-0.5 text-xs font-medium text-[var(--ink-secondary)]">
+              Atur libur rutin mingguan atau tanggal cuti khusus (WIB).
+            </p>
           </div>
-          {weeklyDraft.length > 0 ? (
-            <span className="font-mono-num rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] px-2.5 py-0.5 text-[11px] font-extrabold text-[#1D4ED8]">
-              {weeklyDraft.length} hari/mgg
-            </span>
-          ) : null}
         </div>
 
-        <div
-          className="grid grid-cols-7 gap-1 sm:gap-1.5"
-          role="group"
-          aria-label="Pilih hari libur rutin mingguan"
-        >
-          {WEEKDAY_OPTIONS.map((option) => {
-            const selected = weeklyDraft.includes(option.day);
-            return (
-              <button
-                key={option.day}
-                type="button"
-                aria-pressed={selected}
-                title={`Libur rutin hari ${option.full}`}
-                disabled={savingWeekly}
-                onClick={() => toggleWeekday(option.day)}
-                className={`tactile-squish flex min-h-[44px] items-center justify-center rounded-xl border-2 border-[#1E293B] px-0.5 text-[11px] font-extrabold disabled:opacity-50 sm:text-xs ${
-                  selected
-                    ? "bg-[#3B82F6] text-white"
-                    : "bg-[#FAFBFD] text-[#64748B] hover:bg-[#EFF6FF] hover:text-[#1E293B]"
-                }`}
-              >
-                {option.short}
-              </button>
-            );
-          })}
-        </div>
+        {/* Bagian 1: Libur Rutin Mingguan */}
+        <div className="mt-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Repeat className="h-4 w-4 text-[var(--hero)]" strokeWidth={2} aria-hidden="true" />
+              <h3 className="text-xs font-extrabold text-[var(--ink-primary)]">
+                Libur Rutin Mingguan
+              </h3>
+            </div>
+            {weeklyDraft.length > 0 ? (
+              <span className="font-mono-num rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-soft)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--hero-dark)]">
+                {weeklyDraft.length} hari/mgg
+              </span>
+            ) : null}
+          </div>
 
-        <p className="text-xs font-medium leading-relaxed text-[#64748B]">
-          {weeklySummary.isNone ? (
-            <>
-              Nggak ada libur rutin · <strong className="text-[#1E293B]">Bot aktif tiap hari</strong>
-            </>
-          ) : weeklySummary.isAllOff ? (
-            <span className="inline-flex items-start gap-1.5 font-bold text-[#92400E]">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-              <span>Semua hari dipilih libur rutin, jadi bot otomatis nggak jalan di hari apa pun.</span>
-            </span>
-          ) : (
-            <>
-              Libur rutin: <strong className="text-[#1E293B]">{weeklySummary.offDaysText}</strong> · Aktif:{" "}
-              <strong className="text-[#1E293B]">{weeklySummary.activeDaysText}</strong>
-            </>
-          )}
-        </p>
-
-        {weeklyFeedback ? (
           <div
-            role={weeklyFeedback.type === "error" ? "alert" : "status"}
-            className={`flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2 text-xs font-bold ${
-              weeklyFeedback.type === "error"
-                ? "bg-[#FEE2E2] text-[#991B1B]"
-                : "bg-[#DCFCE7] text-[#166534]"
-            }`}
+            className="grid grid-cols-7 gap-1 sm:gap-1.5"
+            role="group"
+            aria-label="Pilih hari libur rutin mingguan"
           >
-            {weeklyFeedback.type === "error" ? (
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-            ) : (
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
-            )}
-            <span>{weeklyFeedback.text}</span>
+            {WEEKDAY_OPTIONS.map((option) => {
+              const selected = weeklyDraft.includes(option.day);
+              return (
+                <button
+                  key={option.day}
+                  type="button"
+                  aria-pressed={selected}
+                  title={`Libur rutin hari ${option.full}`}
+                  disabled={savingWeekly}
+                  onClick={() => toggleWeekday(option.day)}
+                  className={`tactile-squish flex min-h-[44px] items-center justify-center rounded-xl border-2 border-[var(--border-ink)] px-0.5 text-[11px] font-extrabold disabled:opacity-50 sm:text-xs ${
+                    selected
+                      ? "bg-[var(--hero)] text-white"
+                      : "bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:bg-[var(--hero-tint)] hover:text-[var(--ink-primary)]"
+                  }`}
+                >
+                  {option.short}
+                </button>
+              );
+            })}
           </div>
-        ) : null}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={savingWeekly || !hasWeeklyChanges}
-            onClick={() => void saveWeeklyOffDays()}
-            className={`inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-xs font-extrabold disabled:cursor-not-allowed ${
-              hasWeeklyChanges
-                ? "btn-hero"
-                : "border-2 border-[#CBD5E1] bg-[#FAFBFD] text-[#64748B] opacity-70"
-            }`}
-          >
-            {savingWeekly ? "Menyimpan..." : "Simpan Libur Rutin"}
-          </button>
+          <p className="text-xs font-medium leading-relaxed text-[var(--ink-secondary)]">
+            {weeklySummary.isNone ? (
+              <>
+                Nggak ada libur rutin · <strong className="text-[var(--ink-primary)]">Bot aktif tiap hari</strong>
+              </>
+            ) : weeklySummary.isAllOff ? (
+              <span className="inline-flex items-start gap-1.5 font-bold text-[var(--pastel-amber-fg)]">
+                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                <span>Semua hari dipilih libur rutin, jadi bot otomatis nggak jalan di hari apa pun.</span>
+              </span>
+            ) : (
+              <>
+                Libur rutin: <strong className="text-[var(--ink-primary)]">{weeklySummary.offDaysText}</strong> · Aktif:{" "}
+                <strong className="text-[var(--ink-primary)]">{weeklySummary.activeDaysText}</strong>
+              </>
+            )}
+          </p>
 
-          {hasWeeklyChanges ? (
+          {weeklyFeedback ? (
+            <div
+              role={weeklyFeedback.type === "error" ? "alert" : "status"}
+              className={`flex items-start gap-2 rounded-2xl border-2 border-[var(--border-ink)] px-3.5 py-2 text-xs font-bold ${
+                weeklyFeedback.type === "error"
+                  ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]"
+                  : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
+              }`}
+            >
+              {weeklyFeedback.type === "error" ? (
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+              )}
+              <span>{weeklyFeedback.text}</span>
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={savingWeekly}
-              onClick={() => {
-                setWeeklyDraft(normalizeWeeklyOffDays(weeklyOffDays));
-                setWeeklyDirty(false);
-                setWeeklyFeedback(null);
-              }}
-              className="btn-secondary inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-xs font-bold"
+              disabled={savingWeekly || !hasWeeklyChanges}
+              onClick={() => void saveWeeklyOffDays()}
+              className={`inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-xs font-extrabold disabled:cursor-not-allowed ${
+                hasWeeklyChanges
+                  ? "btn-hero"
+                  : "border-2 border-[var(--border-dashed)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] opacity-70"
+              }`}
             >
-              Batal
+              {savingWeekly ? "Menyimpan..." : "Simpan Libur Rutin"}
             </button>
-          ) : null}
+
+            {hasWeeklyChanges ? (
+              <button
+                type="button"
+                disabled={savingWeekly}
+                onClick={() => {
+                  setWeeklyDraft(normalizeWeeklyOffDays(weeklyOffDays));
+                  setWeeklyDirty(false);
+                  setWeeklyFeedback(null);
+                }}
+                className="btn-secondary inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-xs font-bold"
+              >
+                Batal
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
 
       {/* Bagian 2: Libur Tanggal Khusus */}
-      <div className="mt-5 border-t-2 border-[#1E293B] pt-4">
+      <div className="mt-5 border-t-2 border-[var(--border-ink)] pt-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h3 className="text-xs font-extrabold text-[#1E293B]">
+            <h3 className="text-xs font-extrabold text-[var(--ink-primary)]">
               Libur Tanggal Khusus (Shift / Cuti)
             </h3>
             {upcomingOffDays.length > 0 ? (
-              <p className="mt-0.5 text-[11px] font-medium text-[#64748B]">
+              <p className="mt-0.5 text-[11px] font-medium text-[var(--ink-secondary)]">
                 {upcomingOffDays.length} tanggal libur khusus tersimpan.
               </p>
             ) : null}
@@ -377,13 +379,13 @@ export function OffDaysCard({
         {formOpen ? (
           <form
             onSubmit={addCustomDate}
-            className="mt-3 space-y-3 rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-3.5"
+            className="mt-3 space-y-3 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-3.5"
           >
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="off-day-date"
-                  className="block text-xs font-bold text-[#1E293B]"
+                  className="block text-xs font-bold text-[var(--ink-primary)]"
                 >
                   Tanggal (WIB)
                 </label>
@@ -401,7 +403,7 @@ export function OffDaysCard({
               <div>
                 <label
                   htmlFor="off-day-note"
-                  className="block text-xs font-bold text-[#1E293B]"
+                  className="block text-xs font-bold text-[var(--ink-primary)]"
                 >
                   Catatan (opsional)
                 </label>
@@ -431,10 +433,10 @@ export function OffDaysCard({
         {feedback ? (
           <div
             role={feedback.type === "error" ? "alert" : "status"}
-            className={`mt-3 flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2 text-xs font-bold ${
+            className={`mt-3 flex items-start gap-2 rounded-2xl border-2 border-[var(--border-ink)] px-3.5 py-2 text-xs font-bold ${
               feedback.type === "error"
-                ? "bg-[#FEE2E2] text-[#991B1B]"
-                : "bg-[#DCFCE7] text-[#166534]"
+                ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]"
+                : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
             }`}
           >
             {feedback.type === "error" ? (
@@ -448,15 +450,15 @@ export function OffDaysCard({
 
         <div className="mt-3">
           {upcomingOffDays.length === 0 ? (
-            <p className="stationery-dashed-box px-3.5 py-3 text-xs font-medium text-[#64748B]">
-              Belum ada tanggal libur khusus nih. Tekan <strong className="text-[#1E293B]">Tambah Tanggal</strong> kalau ada cuti atau libur shift.
+            <p className="stationery-dashed-box px-3.5 py-3 text-xs font-medium text-[var(--ink-secondary)]">
+              Belum ada tanggal libur khusus nih. Tekan <strong className="text-[var(--ink-primary)]">Tambah Tanggal</strong> kalau ada cuti atau libur shift.
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">
               {upcomingOffDays.map((item) => (
                 <div
                   key={item.date}
-                  className="inline-flex max-w-full items-center gap-1.5 rounded-full border-2 border-[#1E293B] bg-[#DCFCE7] py-1 pr-1 pl-3 text-xs font-bold text-[#166534]"
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-green-bg)] py-1 pr-1 pl-3 text-xs font-bold text-[var(--pastel-green-fg)]"
                 >
                   <span className="truncate">
                     {formatWibDateCompactIndonesian(item.date)}
@@ -467,7 +469,7 @@ export function OffDaysCard({
                     disabled={busyKey !== null}
                     onClick={() => void removeDate(item.date)}
                     aria-label={`Hapus libur ${formatWibDateCompactIndonesian(item.date)}`}
-                    className="tactile-squish inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-transparent hover:border-[#1E293B] hover:bg-white disabled:opacity-40"
+                    className="tactile-squish inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-transparent hover:border-[var(--border-ink)] hover:bg-[var(--surface-white)] disabled:opacity-40"
                   >
                     <X className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
                   </button>

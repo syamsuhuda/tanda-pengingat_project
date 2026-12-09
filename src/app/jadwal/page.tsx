@@ -39,21 +39,21 @@ export default async function JadwalPage({ searchParams }: JadwalPageProps) {
   const allowed = await hasScheduleAccess();
   if (!allowed) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">
+      <div className="flex min-h-dvh flex-col items-center justify-center px-4 py-10 text-[var(--ink-primary)]">
         <div className="stationery-card w-full max-w-md overflow-hidden text-center">
           <div className="candy-stripe-ribbon" aria-hidden="true" />
           <div className="p-6 sm:p-8">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] text-[#1D4ED8]">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-soft)] text-[var(--hero-dark)]">
               {params.invalid ? (
                 <LockKeyhole className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
               ) : (
                 <CalendarDays className="h-6 w-6" strokeWidth={2} aria-hidden="true" />
               )}
             </div>
-            <h1 className="font-display mt-4 text-xl font-extrabold text-[#1E293B]">
+            <h1 className="font-display mt-4 text-xl font-extrabold text-[var(--ink-primary)]">
               Jadwal Dinas
             </h1>
-            <p className="mt-2 text-sm font-medium leading-relaxed text-[#64748B]">
+            <p className="mt-2 text-sm font-medium leading-relaxed text-[var(--ink-secondary)]">
               {params.invalid
                 ? "Tautan jadwal ini udah nggak berlaku. Minta tautan terbaru yang dibagikan ke kamu ya."
                 : "Halaman ini khusus dibuka lewat tautan jadwal yang dibagikan ke kamu."}

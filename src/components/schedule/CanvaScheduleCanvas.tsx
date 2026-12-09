@@ -500,7 +500,7 @@ export function ResponsiveCanvaSchedulePreview(props: CanvaScheduleCanvasProps) 
   return (
     <div
       ref={containerRef}
-      className="relative w-full overflow-hidden rounded-[18px] border-2 border-[#1E293B] bg-[#051336]"
+      className="relative w-full overflow-hidden rounded-[18px] border-2 border-[var(--border-ink)] bg-[#051336]"
       style={{
         height: containerWidth > 0 ? `${scaledHeight}px` : undefined,
         aspectRatio: containerWidth > 0 ? undefined : `${canonicalWidth} / ${canonicalHeight}`,

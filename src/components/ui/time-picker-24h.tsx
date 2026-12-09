@@ -170,7 +170,7 @@ export function TimePicker24h({
   return (
     <div ref={containerRef} className={`relative w-full min-w-0 ${className}`}>
       <div
-        className={`inline-flex min-h-[46px] w-full min-w-0 items-center justify-between gap-1 rounded-[14px] border-2 border-[#1E293B] bg-white pl-3 pr-1 text-[#1E293B] transition-colors focus-within:border-[#3B82F6] ${
+        className={`inline-flex min-h-[46px] w-full min-w-0 items-center justify-between gap-1 rounded-[14px] border-2 border-[var(--border-ink)] bg-[var(--surface-white)] pl-3 pr-1 text-[var(--ink-primary)] transition-colors focus-within:border-[var(--hero)] ${
           disabled ? "opacity-55" : ""
         }`}
       >
@@ -191,10 +191,10 @@ export function TimePicker24h({
           onChange={(event) => handleInputChange(event.target.value)}
           onBlur={() => commitText(draftText)}
           onKeyDown={handleInputKeyDown}
-          className="font-mono-num min-h-[40px] w-full min-w-0 flex-1 bg-transparent py-1 text-base font-bold tracking-tight text-[#1E293B] placeholder:text-[#64748B] focus:outline-none disabled:cursor-not-allowed sm:text-sm"
+          className="font-mono-num min-h-[40px] w-full min-w-0 flex-1 bg-transparent py-1 text-base font-bold tracking-tight text-[var(--ink-primary)] placeholder:text-[var(--ink-secondary)] focus:outline-none disabled:cursor-not-allowed sm:text-sm"
         />
 
-        <span className="font-mono-num shrink-0 rounded-full border border-[#1E293B] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-extrabold text-[#1D4ED8]">
+        <span className="font-mono-num shrink-0 rounded-full border border-[var(--border-ink)] bg-[var(--hero-tint)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--hero-dark)]">
           WIB
         </span>
 
@@ -204,7 +204,7 @@ export function TimePicker24h({
           aria-label={`Buka pemilih jam & menit untuk ${ariaLabel}`}
           aria-expanded={pickerOpen}
           onClick={() => setPickerOpen((prev) => !prev)}
-          className="tactile-squish inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full text-[#1E293B] hover:bg-[#EFF6FF] disabled:cursor-not-allowed"
+          className="tactile-squish inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-full text-[var(--ink-primary)] hover:bg-[var(--hero-tint)] disabled:cursor-not-allowed"
         >
           <Clock className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
         </button>
@@ -214,18 +214,18 @@ export function TimePicker24h({
         <div
           role="dialog"
           aria-label={`Pemilih waktu 24 jam: ${ariaLabel}`}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:block sm:w-[290px] sm:bg-transparent sm:p-0"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 sm:absolute sm:inset-auto sm:right-0 sm:top-full sm:mt-2 sm:block sm:w-[290px] sm:bg-transparent sm:p-0"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               setPickerOpen(false);
             }
           }}
         >
-          <div className="w-full max-w-sm rounded-t-[24px] border-2 border-[#1E293B] bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:w-[290px] sm:rounded-[20px] sm:p-3.5">
-            <div className="flex items-center justify-between gap-2 border-b-2 border-[#1E293B] pb-2.5">
+          <div className="w-full max-w-sm rounded-t-[24px] border-2 border-[var(--border-ink)] bg-[var(--surface-white)] p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:w-[290px] sm:rounded-[20px] sm:p-3.5">
+            <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--border-ink)] pb-2.5">
               <div>
-                <p className="text-xs font-extrabold text-[#1E293B]">Pilih Waktu (24 Jam)</p>
-                <p className="font-mono-num text-sm font-extrabold text-[#3B82F6]">
+                <p className="text-xs font-extrabold text-[var(--ink-primary)]">Pilih Waktu (24 Jam)</p>
+                <p className="font-mono-num text-sm font-extrabold text-[var(--hero)]">
                   {hour}:{minute} WIB
                 </p>
               </div>
@@ -233,7 +233,7 @@ export function TimePicker24h({
                 type="button"
                 aria-label="Tutup pemilih waktu"
                 onClick={() => setPickerOpen(false)}
-                className="tactile-squish inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
+                className="tactile-squish inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
               >
                 <X className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
               </button>
@@ -253,8 +253,8 @@ export function TimePicker24h({
                     }}
                     className={`tactile-squish font-mono-num min-h-[38px] flex-1 rounded-full border-2 px-2 text-xs font-bold ${
                       active
-                        ? "border-[#1E293B] bg-[#3B82F6] text-white"
-                        : "border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
+                        ? "border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                        : "border-[var(--border-ink)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
                     }`}
                   >
                     :{presetMin}
@@ -265,8 +265,8 @@ export function TimePicker24h({
 
             <div className="mt-3 grid grid-cols-2 gap-2">
               <div>
-                <p className="mb-1 text-[11px] font-bold text-[#64748B]">Jam (00-23)</p>
-                <div className="custom-scrollbar max-h-48 space-y-1 overflow-y-auto overscroll-contain rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] p-1">
+                <p className="mb-1 text-[11px] font-bold text-[var(--ink-secondary)]">Jam (00-23)</p>
+                <div className="custom-scrollbar max-h-48 space-y-1 overflow-y-auto overscroll-contain rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] p-1">
                   {HOURS_24.map((h) => {
                     const selected = h === hour;
                     return (
@@ -280,8 +280,8 @@ export function TimePicker24h({
                         }}
                         className={`tactile-squish font-mono-num flex min-h-[38px] w-full items-center justify-center rounded-xl text-sm font-bold ${
                           selected
-                            ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
-                            : "text-[#1E293B] hover:bg-[#DBEAFE]"
+                            ? "border-2 border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                            : "text-[var(--ink-primary)] hover:bg-[var(--hero-soft)]"
                         }`}
                       >
                         {h}
@@ -292,8 +292,8 @@ export function TimePicker24h({
               </div>
 
               <div>
-                <p className="mb-1 text-[11px] font-bold text-[#64748B]">Menit (00-59)</p>
-                <div className="custom-scrollbar max-h-48 space-y-1 overflow-y-auto overscroll-contain rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] p-1">
+                <p className="mb-1 text-[11px] font-bold text-[var(--ink-secondary)]">Menit (00-59)</p>
+                <div className="custom-scrollbar max-h-48 space-y-1 overflow-y-auto overscroll-contain rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] p-1">
                   {minuteOptions.map((m) => {
                     const selected = m === minute;
                     return (
@@ -307,8 +307,8 @@ export function TimePicker24h({
                         }}
                         className={`tactile-squish font-mono-num flex min-h-[38px] w-full items-center justify-center rounded-xl text-sm font-bold ${
                           selected
-                            ? "border-2 border-[#1E293B] bg-[#3B82F6] text-white"
-                            : "text-[#1E293B] hover:bg-[#DBEAFE]"
+                            ? "border-2 border-[var(--border-ink)] bg-[var(--hero)] text-white"
+                            : "text-[var(--ink-primary)] hover:bg-[var(--hero-soft)]"
                         }`}
                       >
                         {m}

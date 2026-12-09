@@ -132,11 +132,11 @@ export function CustomMessageCard({
         <div>
           <h2
             id="custom-message-heading"
-            className="font-display text-lg font-extrabold text-[#1E293B]"
+            className="font-display text-lg font-extrabold text-[var(--ink-primary)]"
           >
             Catatan Kecil untuk {recipientName}
           </h2>
-          <p className="mt-0.5 text-xs font-medium text-[#64748B]">
+          <p className="mt-0.5 text-xs font-medium text-[var(--ink-secondary)]">
             {channel === "whatsapp"
               ? "Bakal nyelip manis di pengingat WhatsApp otomatis."
               : channel === "both"
@@ -146,7 +146,7 @@ export function CustomMessageCard({
         </div>
 
         {customMessage ? (
-          <span className="inline-flex items-center gap-1 rounded-full border-2 border-[#1E293B] bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-extrabold text-[#92400E]">
+          <span className="inline-flex items-center gap-1 rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--pastel-amber-fg)]">
             <MessageSquareHeart className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
             <span>{customMessage.scope === "today_only" ? "Hari ini" : "Aktif terus"}</span>
           </span>
@@ -163,7 +163,7 @@ export function CustomMessageCard({
               setIsDirty(true);
               if (feedback) setFeedback(null);
             }}
-            className="tactile-squish min-h-[40px] rounded-full border-2 border-[#1E293B] bg-[#FEF3C7] px-3.5 py-1.5 text-xs font-bold text-[#92400E] hover:bg-[#FDE68A]"
+            className="tactile-squish min-h-[40px] rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] px-3.5 py-1.5 text-xs font-bold text-[var(--pastel-amber-fg)] hover:bg-[var(--pastel-amber-hover)]"
           >
             {preset}
           </button>
@@ -188,7 +188,7 @@ export function CustomMessageCard({
               placeholder="Tulis pesan penyemangat atau pilih preset di atas..."
               className="stationery-input w-full px-3.5 py-2.5 text-base sm:text-sm"
             />
-            <div className="mt-1.5 flex items-center justify-between text-xs font-semibold text-[#64748B]">
+            <div className="mt-1.5 flex items-center justify-between text-xs font-semibold text-[var(--ink-secondary)]">
               <span>{isDirty ? "Belum disimpan" : "Udah kesimpan"}</span>
               <span className="font-mono-num">{messageText.length}/500</span>
             </div>
@@ -199,10 +199,10 @@ export function CustomMessageCard({
             <div className="grid grid-cols-2 gap-2">
               <label
                 htmlFor="scope-today-only"
-                className={`tactile-squish flex min-h-[44px] items-center justify-center gap-2 rounded-full border-2 border-[#1E293B] px-3 text-xs font-bold ${
+                className={`tactile-squish flex min-h-[44px] items-center justify-center gap-2 rounded-full border-2 border-[var(--border-ink)] px-3 text-xs font-bold ${
                   scope === "today_only"
-                    ? "bg-[#DBEAFE] text-[#1D4ED8]"
-                    : "bg-[#FAFBFD] text-[#64748B] hover:text-[#1E293B]"
+                    ? "bg-[var(--hero-soft)] text-[var(--hero-dark)]"
+                    : "bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                 }`}
               >
                 <input
@@ -215,17 +215,17 @@ export function CustomMessageCard({
                     setScope("today_only");
                     setIsDirty(true);
                   }}
-                  className="h-4 w-4 accent-[#3B82F6]"
+                  className="h-4 w-4 accent-[var(--hero)]"
                 />
                 <span>Hanya hari ini</span>
               </label>
 
               <label
                 htmlFor="scope-always"
-                className={`tactile-squish flex min-h-[44px] items-center justify-center gap-2 rounded-full border-2 border-[#1E293B] px-3 text-xs font-bold ${
+                className={`tactile-squish flex min-h-[44px] items-center justify-center gap-2 rounded-full border-2 border-[var(--border-ink)] px-3 text-xs font-bold ${
                   scope === "always"
-                    ? "bg-[#DBEAFE] text-[#1D4ED8]"
-                    : "bg-[#FAFBFD] text-[#64748B] hover:text-[#1E293B]"
+                    ? "bg-[var(--hero-soft)] text-[var(--hero-dark)]"
+                    : "bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                 }`}
               >
                 <input
@@ -238,7 +238,7 @@ export function CustomMessageCard({
                     setScope("always");
                     setIsDirty(true);
                   }}
-                  className="h-4 w-4 accent-[#3B82F6]"
+                  className="h-4 w-4 accent-[var(--hero)]"
                 />
                 <span>Pakai terus</span>
               </label>
@@ -248,10 +248,10 @@ export function CustomMessageCard({
           {feedback ? (
             <div
               role={feedback.type === "error" ? "alert" : "status"}
-              className={`flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2.5 text-xs font-bold ${
+              className={`flex items-start gap-2 rounded-2xl border-2 border-[var(--border-ink)] px-3.5 py-2.5 text-xs font-bold ${
                 feedback.type === "error"
-                  ? "bg-[#FEE2E2] text-[#991B1B]"
-                  : "bg-[#DCFCE7] text-[#166534]"
+                  ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]"
+                  : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
               }`}
             >
               {feedback.type === "error" ? (

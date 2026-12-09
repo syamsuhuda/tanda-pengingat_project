@@ -111,7 +111,7 @@ export function ConfirmAttendanceCard({
       <section className="stationery-card overflow-hidden">
         <div className="candy-stripe-ribbon" aria-hidden="true" />
         <div className="flex flex-col items-center p-6 text-center sm:p-8">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#DCFCE7] text-[#166534]">
+          <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]">
             <CheckCircle2
               className={`h-9 w-9 ${justCelebrated ? "animate-celebrate-pop" : ""}`}
               strokeWidth={2.2}
@@ -119,20 +119,20 @@ export function ConfirmAttendanceCard({
             />
           </div>
 
-          <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border-2 border-[#1E293B] bg-[#DCFCE7] px-3 py-1 text-xs font-extrabold text-[#166534]">
+          <div className="mt-4 inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-green-bg)] px-3 py-1 text-xs font-extrabold text-[var(--pastel-green-fg)]">
             <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
             <span>Absen Udah Tercatat</span>
           </div>
 
-          <h1 className="font-display mt-3.5 text-2xl font-extrabold text-[#1E293B] sm:text-3xl">
+          <h1 className="font-display mt-3.5 text-2xl font-extrabold text-[var(--ink-primary)] sm:text-3xl">
             {partnerName ? `Oke beres, ${partnerName}!` : "Oke beres, absen udah tercatat!"}
           </h1>
-          <p className="font-mono-num mt-1.5 text-sm font-bold text-[#64748B]">{dateFormatted}</p>
+          <p className="font-mono-num mt-1.5 text-sm font-bold text-[var(--ink-secondary)]">{dateFormatted}</p>
 
-          <div className="mt-5 w-full rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD] p-4 text-left text-sm text-[#64748B]">
+          <div className="mt-5 w-full rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] p-4 text-left text-sm text-[var(--ink-secondary)]">
             {confirmedTime ? (
-              <p className="flex items-center gap-2 font-semibold text-[#1E293B]">
-                <Clock className="h-4 w-4 shrink-0 text-[#3B82F6]" strokeWidth={2} aria-hidden="true" />
+              <p className="flex items-center gap-2 font-semibold text-[var(--ink-primary)]">
+                <Clock className="h-4 w-4 shrink-0 text-[var(--hero)]" strokeWidth={2} aria-hidden="true" />
                 <span>
                   Tercatat jam <strong className="font-mono-num">{confirmedTime}</strong>
                   {confirmedBy === "dashboard_manual"
@@ -177,20 +177,20 @@ export function ConfirmAttendanceCard({
       <section className="stationery-card overflow-hidden">
         <div className="candy-stripe-ribbon" aria-hidden="true" />
         <div className="p-6 sm:p-8">
-          <div className="inline-flex items-center gap-2 rounded-full border-2 border-[#1E293B] bg-[#FEE2E2] px-3 py-1 text-xs font-extrabold text-[#991B1B]">
+          <div className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--border-ink)] bg-[var(--pastel-red-bg)] px-3 py-1 text-xs font-extrabold text-[var(--pastel-red-fg)]">
             <ShieldAlert className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             <span>Belum Bisa Diproses</span>
           </div>
 
-          <h1 className="font-display mt-4 text-2xl font-extrabold text-[#1E293B]">
+          <h1 className="font-display mt-4 text-2xl font-extrabold text-[var(--ink-primary)]">
             {titleByState[status]}
           </h1>
           {dateFormatted ? (
-            <p className="font-mono-num mt-1 text-sm font-semibold text-[#64748B]">
+            <p className="font-mono-num mt-1 text-sm font-semibold text-[var(--ink-secondary)]">
               {dateFormatted}
             </p>
           ) : null}
-          <p className="mt-3 text-sm leading-relaxed text-[#64748B]">
+          <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
             {errorDetail ?? defaultMessageByState[status]}
           </p>
         </div>
@@ -202,26 +202,26 @@ export function ConfirmAttendanceCard({
     <section className="stationery-card overflow-hidden">
       <div className="candy-stripe-ribbon" aria-hidden="true" />
       <div className="p-6 sm:p-8">
-        <span className="font-mono-num inline-flex items-center rounded-full border-2 border-[#1E293B] bg-[#DBEAFE] px-3 py-1 text-xs font-extrabold text-[#1D4ED8]">
+        <span className="font-mono-num inline-flex items-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-soft)] px-3 py-1 text-xs font-extrabold text-[var(--hero-dark)]">
           Konfirmasi Absen · WIB
         </span>
 
-        <h1 className="font-display mt-3.5 text-2xl font-extrabold leading-snug text-[#1E293B] sm:text-3xl">
+        <h1 className="font-display mt-3.5 text-2xl font-extrabold leading-snug text-[var(--ink-primary)] sm:text-3xl">
           {partnerName ? `Hai ${partnerName}, udah absen?` : "Udah absen hari ini?"}
         </h1>
 
-        <p className="font-mono-num mt-1.5 text-sm font-bold text-[#64748B]">
+        <p className="font-mono-num mt-1.5 text-sm font-bold text-[var(--ink-secondary)]">
           {dateFormatted}
         </p>
 
-        <p className="mt-3 text-sm leading-relaxed text-[#64748B]">
+        <p className="mt-3 text-sm leading-relaxed text-[var(--ink-secondary)]">
           Kalau udah beres absen, tinggal tekan tombol di bawah ya biar hari ini nggak dikirim pengingat lagi.
         </p>
 
         {submitError ? (
           <div
             role="alert"
-            className="mt-5 flex items-start gap-2.5 rounded-2xl border-2 border-[#1E293B] bg-[#FEE2E2] p-3.5 text-sm font-semibold text-[#991B1B]"
+            className="mt-5 flex items-start gap-2.5 rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--pastel-red-bg)] p-3.5 text-sm font-semibold text-[var(--pastel-red-fg)]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
             <span>{submitError}</span>
@@ -238,7 +238,7 @@ export function ConfirmAttendanceCard({
           <span>{submitting ? "Lagi nyimpan absen..." : "Aku Udah Absen"}</span>
         </button>
 
-        <p className="mt-4 text-center text-xs font-medium leading-relaxed text-[#64748B]">
+        <p className="mt-4 text-center text-xs font-medium leading-relaxed text-[var(--ink-secondary)]">
           Absenmu baru tercatat setelah tombol di atas ditekan ya.
         </p>
       </div>

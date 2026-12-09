@@ -13,8 +13,8 @@ export function PinSixDotIndicator({ length }: { length: number }) {
         return (
           <span
             key={idx}
-            className={`h-3 w-3 rounded-full border-2 border-[#1E293B] transition-transform duration-150 ${
-              filled ? "scale-110 bg-[#3B82F6]" : "bg-[#FAFBFD]"
+            className={`h-3 w-3 rounded-full border-2 border-[var(--border-ink)] transition-transform duration-150 ${
+              filled ? "scale-110 bg-[var(--hero)]" : "bg-[var(--bg-canvas)]"
             }`}
           />
         );

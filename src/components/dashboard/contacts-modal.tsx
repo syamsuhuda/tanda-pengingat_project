@@ -172,7 +172,7 @@ export function ContactsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/55 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 sm:items-center sm:p-4"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget) {
@@ -184,17 +184,17 @@ export function ContactsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="contacts-modal-title"
-        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[24px] border-2 border-[#1E293B] bg-white sm:rounded-[24px]"
+        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-t-[24px] border-2 border-[var(--border-ink)] bg-[var(--surface-white)] sm:rounded-[24px]"
       >
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b-2 border-[#1E293B] bg-white px-5 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-5 py-4">
           <div>
             <h2
               id="contacts-modal-title"
-              className="font-display text-lg font-extrabold text-[#1E293B]"
+              className="font-display text-lg font-extrabold text-[var(--ink-primary)]"
             >
               Kelola Kontak Undangan
             </h2>
-            <p className="text-xs font-medium text-[#64748B]">
+            <p className="text-xs font-medium text-[var(--ink-secondary)]">
               Simpan kontak teman, keluarga, rekan kerja, atau komunitas per grup.
             </p>
           </div>
@@ -202,7 +202,7 @@ export function ContactsModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup modal kelola kontak"
-            className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#1E293B] bg-[#FAFBFD] text-[#1E293B] hover:bg-[#EFF6FF]"
+            className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
           >
             <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
           </button>
@@ -214,17 +214,17 @@ export function ContactsModal({
         >
           <form
             onSubmit={handleSubmit}
-            className="rounded-2xl border-2 border-[#1E293B] bg-[#EFF6FF] p-4"
+            className="rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] p-4"
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-extrabold text-[#1E293B]">
+              <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
                 {editingId ? "Edit Kontak" : "Tambah Kontak Baru"}
               </h3>
               {editingId ? (
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="text-xs font-bold text-[#1D4ED8] hover:underline"
+                  className="text-xs font-bold text-[var(--hero-dark)] hover:underline"
                 >
                   Batal Edit
                 </button>
@@ -235,7 +235,7 @@ export function ContactsModal({
               <div>
                 <label
                   htmlFor="contact-name"
-                  className="block text-xs font-bold text-[#1E293B]"
+                  className="block text-xs font-bold text-[var(--ink-primary)]"
                 >
                   Nama
                 </label>
@@ -255,7 +255,7 @@ export function ContactsModal({
               <div>
                 <label
                   htmlFor="contact-email"
-                  className="block text-xs font-bold text-[#1E293B]"
+                  className="block text-xs font-bold text-[var(--ink-primary)]"
                 >
                   Email
                 </label>
@@ -274,9 +274,9 @@ export function ContactsModal({
               <div>
                 <label
                   htmlFor="contact-whatsapp"
-                  className="block text-xs font-bold text-[#1E293B]"
+                  className="block text-xs font-bold text-[var(--ink-primary)]"
                 >
-                  WhatsApp <span className="font-medium text-[#64748B]">(Opsional)</span>
+                  WhatsApp <span className="font-medium text-[var(--ink-secondary)]">(Opsional)</span>
                 </label>
                 <input
                   id="contact-whatsapp"
@@ -293,7 +293,7 @@ export function ContactsModal({
               <div>
                 <label
                   htmlFor="contact-group"
-                  className="block text-xs font-bold text-[#1E293B]"
+                  className="block text-xs font-bold text-[var(--ink-primary)]"
                 >
                   Nama Grup
                 </label>
@@ -339,10 +339,10 @@ export function ContactsModal({
           {feedback ? (
             <div
               role={feedback.type === "error" ? "alert" : "status"}
-              className={`flex items-start gap-2 rounded-2xl border-2 border-[#1E293B] px-3.5 py-2.5 text-sm font-bold ${
+              className={`flex items-start gap-2 rounded-2xl border-2 border-[var(--border-ink)] px-3.5 py-2.5 text-sm font-bold ${
                 feedback.type === "error"
-                  ? "bg-[#FEE2E2] text-[#991B1B]"
-                  : "bg-[#DCFCE7] text-[#166534]"
+                  ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]"
+                  : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
               }`}
             >
               {feedback.type === "error" ? (
@@ -356,7 +356,7 @@ export function ContactsModal({
 
           <div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <h3 className="text-sm font-extrabold text-[#1E293B]">
+              <h3 className="text-sm font-extrabold text-[var(--ink-primary)]">
                 Daftar Tersimpan ({contacts.length})
               </h3>
               <div className="sm:w-64">
@@ -375,13 +375,13 @@ export function ContactsModal({
             </div>
 
             {filteredContacts.length === 0 ? (
-              <div className="stationery-dashed-box mt-3 p-5 text-center text-sm font-medium text-[#64748B]">
+              <div className="stationery-dashed-box mt-3 p-5 text-center text-sm font-medium text-[var(--ink-secondary)]">
                 {contacts.length === 0
                   ? "Belum ada kontak tersimpan nih. Tambahin kontak pertamamu lewat form di atas yuk."
                   : "Nggak ada kontak yang cocok sama pencarianmu."}
               </div>
             ) : (
-              <ul className="mt-3 divide-y-2 divide-[#1E293B] overflow-hidden rounded-2xl border-2 border-[#1E293B] bg-[#FAFBFD]">
+              <ul className="mt-3 divide-y-2 divide-[var(--border-ink)] overflow-hidden rounded-2xl border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)]">
                 {filteredContacts.map((contact) => (
                   <li
                     key={contact.id}
@@ -389,12 +389,12 @@ export function ContactsModal({
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-extrabold text-[#1E293B]">{contact.name}</span>
-                        <span className="rounded-full border border-[#1E293B] bg-[#DBEAFE] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4ED8]">
+                        <span className="font-extrabold text-[var(--ink-primary)]">{contact.name}</span>
+                        <span className="rounded-full border border-[var(--border-ink)] bg-[var(--hero-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--hero-dark)]">
                           {contact.group}
                         </span>
                       </div>
-                      <p className="truncate text-xs font-medium text-[#64748B]">{contact.email}</p>
+                      <p className="truncate text-xs font-medium text-[var(--ink-secondary)]">{contact.email}</p>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5">
