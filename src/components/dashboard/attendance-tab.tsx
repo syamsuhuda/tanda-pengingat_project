@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
-  Activity,
   AlertCircle,
   AlertTriangle,
   Ban,
@@ -11,6 +10,7 @@ import {
   CalendarOff,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Copy,
   Mail,
@@ -21,7 +21,6 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
-  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -591,10 +590,10 @@ export function AttendanceTab({
 
   const schedulerBadgeClass =
     effectiveBotHealth.severity === "error"
-      ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)] border-[var(--border-ink)]"
+      ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)] border-[var(--border-ink)] dark:border-[#F87171]/50"
       : effectiveBotHealth.severity === "warning" || hasChannelIssue
-        ? "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)] border-[var(--border-ink)]"
-        : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)] border-[var(--border-ink)]";
+        ? "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)] border-[var(--border-ink)] dark:border-[#FBBF24]/50"
+        : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)] border-[var(--border-ink)] dark:border-[#34D399]/50";
 
   const schedulerDotClass =
     effectiveBotHealth.severity === "error"
@@ -638,83 +637,6 @@ export function AttendanceTab({
         </div>
       ) : null}
 
-      {/* POSISI PALING ATAS: Pemantauan Kesehatan Sistem (Ringkas & Kontras Tinggi) */}
-      <section
-        aria-labelledby="scheduler-status-heading"
-        className="stationery-dark-card px-4 py-3.5 sm:px-5 sm:py-4"
-      >
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 text-[11px] font-extrabold ${schedulerBadgeClass}`}
-              >
-                <span className={`h-2 w-2 rounded-full ${schedulerDotClass}`} aria-hidden="true" />
-                <span>{primaryBadgeLabel}</span>
-              </span>
-              {effectiveBotHealth.state === "scheduler_delayed" ||
-              effectiveBotHealth.state === "scheduler_down" ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--pastel-amber-bg)] px-2.5 py-0.5 text-[11px] font-extrabold text-[var(--pastel-amber-fg)]">
-                  <AlertTriangle className="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
-                  <span>Scheduler Perlu Dicek</span>
-                </span>
-              ) : null}
-              <h2
-                id="scheduler-status-heading"
-                className="font-display text-sm font-extrabold text-white sm:text-base"
-              >
-                Scheduler &amp; Koneksi Pengingat Otomatis
-              </h2>
-            </div>
-
-            <p className="text-xs font-medium leading-relaxed text-slate-300">
-              {effectiveBotHealth.checks.scheduler.detail}
-              {effectiveBotHealth.severity !== "ok" ? (
-                <span className="ml-1.5 font-semibold text-[#FCD34D]">
-                  · {effectiveBotHealth.summary}
-                </span>
-              ) : null}
-            </p>
-          </div>
-
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setCronGuideOpen(true)}
-              className="btn-hero inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-extrabold"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-              <span>Panduan Cron</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setHealthDialogOpen(true)}
-              aria-expanded={healthDialogOpen}
-              className="tactile-squish inline-flex min-h-[40px] items-center justify-center gap-1.5 whitespace-nowrap rounded-full border-2 border-white/25 bg-white/10 px-3.5 text-xs font-bold text-white hover:bg-white/20"
-            >
-              <Activity className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
-              <span>Diagnosa</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={healthCheckBusy}
-              onClick={() => void handleRunHealthCheck()}
-              aria-label="Cek ulang koneksi sistem"
-              title="Cek ulang koneksi sistem"
-              className="tactile-squish inline-flex h-10 w-10 items-center justify-center rounded-full border-2 border-white/25 bg-white/10 text-white hover:bg-white/20 disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${healthCheckBusy ? "animate-spin" : ""}`}
-                strokeWidth={2}
-                aria-hidden="true"
-              />
-            </button>
-          </div>
-        </div>
-      </section>
-
       {/* HERO CARD: Status Hari Ini dengan Candy-Stripe Stationery Ribbon */}
       <section
         aria-labelledby="today-status-heading"
@@ -727,10 +649,29 @@ export function AttendanceTab({
             {/* Kolom Kiri: Status Utama Hari Ini */}
             <div className="flex h-full min-w-0 flex-col justify-between gap-4 lg:col-span-6">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] px-3 py-1 text-xs font-bold text-[var(--hero-dark)]">
+                <button
+                  type="button"
+                  onClick={() => setHealthDialogOpen((prev) => !prev)}
+                  aria-expanded={healthDialogOpen}
+                  title="Klik untuk melihat Diagnosa Kesehatan Bot"
+                  className={`tactile-squish inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border-2 px-3.5 py-1 text-xs font-extrabold ${schedulerBadgeClass}`}
+                >
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${schedulerDotClass}`} aria-hidden="true" />
+                  <span>{primaryBadgeLabel}</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 shrink-0 opacity-80 transition-transform duration-200 ${
+                      healthDialogOpen ? "rotate-180" : ""
+                    }`}
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
+                </button>
+
+                <span className="inline-flex min-h-[36px] items-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--hero-tint)] px-3 py-1 text-xs font-bold text-[var(--hero-dark)]">
                   Untuk {data.recipient.name}
                 </span>
-                <span className="inline-flex items-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-3 py-1 text-xs font-bold text-[var(--ink-primary)]">
+
+                <span className="inline-flex min-h-[36px] items-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-3 py-1 text-xs font-bold text-[var(--ink-primary)]">
                   Kanal: {channelBadgeLabel}
                 </span>
               </div>
@@ -1031,6 +972,62 @@ export function AttendanceTab({
               </div>
             </div>
           </div>
+
+          {/* Banner Peringatan Inline: HANYA tampil saat scheduler/sistem sedang bermasalah atau lambat */}
+          {effectiveBotHealth.severity !== "ok" ? (
+            <div
+              role="status"
+              className={`mt-4 flex flex-col gap-3 rounded-2xl border-2 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between ${
+                effectiveBotHealth.severity === "error"
+                  ? "border-[var(--border-ink)] bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)] dark:border-[#F87171]/50"
+                  : "border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)] dark:border-[#FBBF24]/50"
+              }`}
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+                <div>
+                  <p className="font-extrabold">{effectiveBotHealth.summary}</p>
+                  <p className="mt-0.5 font-medium leading-relaxed opacity-90">
+                    {effectiveBotHealth.detail}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {effectiveBotHealth.state === "scheduler_down" ||
+                effectiveBotHealth.state === "scheduler_delayed" ? (
+                  <button
+                    type="button"
+                    onClick={() => setCronGuideOpen(true)}
+                    className="btn-hero inline-flex min-h-[42px] items-center justify-center rounded-full px-4 text-xs font-extrabold"
+                  >
+                    Panduan Cron
+                  </button>
+                ) : effectiveBotHealth.state === "no_schedule" ? (
+                  <a
+                    href="#bot-settings-heading"
+                    className="btn-hero inline-flex min-h-[42px] items-center justify-center rounded-full px-4 text-xs font-extrabold"
+                  >
+                    Buka Jam Kirim
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={healthCheckBusy}
+                    onClick={() => void handleRunHealthCheck()}
+                    className="btn-secondary inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${healthCheckBusy ? "animate-spin" : ""}`}
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                    <span>{healthCheckBusy ? "Mengecek..." : "Cek Koneksi"}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : null}
 
           {statusFeedback ? (
             <div
