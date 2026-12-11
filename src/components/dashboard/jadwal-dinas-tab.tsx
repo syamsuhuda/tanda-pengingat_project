@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   Check,
@@ -107,6 +107,11 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
   const [deletingMonth, setDeletingMonth] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const currentRevisionRef = useRef<number>(0);
+  const activeMonthRef = useRef<string>(selectedMonth);
+  const syncInFlightRef = useRef<boolean>(false);
+
+  activeMonthRef.current = selectedMonth;
 
   async function handleDeleteActiveMonth() {
     setDeletingMonth(true);
@@ -119,10 +124,18 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
           cache: "no-store",
         },
       );
-      const body = (await response.json()) as { ok: boolean; message?: string };
+      const body = (await response.json()) as {
+        ok: boolean;
+        message?: string;
+        data?: { revision?: number };
+      };
       if (!response.ok || !body.ok) {
         setFeedback({ kind: "err", text: body.message ?? "Gagal menghapus jadwal." });
         return;
+      }
+
+      if (typeof body.data?.revision === "number") {
+        currentRevisionRef.current = body.data.revision;
       }
 
       setMonthExists(false);
@@ -178,13 +191,18 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
         data?: {
           exists: boolean;
           record: ScheduleMonthRecord;
+          revision?: number;
           counts: ShiftCountsSummary;
         };
       };
       if (monthRes.ok && monthBody.ok && monthBody.data) {
-        setMonthExists(monthBody.data.exists);
-        setMonthRecord(monthBody.data.record);
-        setMonthCounts(monthBody.data.counts);
+        if (targetMonth === activeMonthRef.current) {
+          currentRevisionRef.current =
+            typeof monthBody.data.revision === "number" ? monthBody.data.revision : 0;
+          setMonthExists(monthBody.data.exists);
+          setMonthRecord(monthBody.data.record);
+          setMonthCounts(monthBody.data.counts);
+        }
       }
     } catch {
       setFeedback({ kind: "err", text: "Gagal memuat data jadwal dinas." });
@@ -197,6 +215,105 @@ export function JadwalDinasTab({ todayWib, onScheduleChanged }: JadwalDinasTabPr
   useEffect(() => {
     void loadData(selectedMonth, true);
   }, [loadData, selectedMonth]);
+
+  const isSyncPaused =
+    loading || loadingMonth || savingProfile || rotatingToken || deletingMonth || deleteModalOpen;
+
+  const checkMonthRevision = useCallback(async () => {
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+    if (isSyncPaused || syncInFlightRef.current) return;
+
+    const targetMonth = activeMonthRef.current;
+    syncInFlightRef.current = true;
+    try {
+      const metaRes = await fetch(
+        `/api/schedule?month=${encodeURIComponent(targetMonth)}&metaOnly=1`,
+        { cache: "no-store" },
+      );
+      if (!metaRes.ok || targetMonth !== activeMonthRef.current) return;
+      const metaBody = (await metaRes.json()) as {
+        ok: boolean;
+        data?: { revision?: number };
+      };
+      const serverRev =
+        metaBody.ok && typeof metaBody.data?.revision === "number" ? metaBody.data.revision : 0;
+      if (serverRev <= currentRevisionRef.current) return;
+
+      const fullRes = await fetch(`/api/schedule?month=${encodeURIComponent(targetMonth)}`, {
+        cache: "no-store",
+      });
+      if (!fullRes.ok || targetMonth !== activeMonthRef.current) return;
+      const fullBody = (await fullRes.json()) as {
+        ok: boolean;
+        data?: {
+          exists: boolean;
+          record: ScheduleMonthRecord;
+          revision?: number;
+          counts: ShiftCountsSummary;
+        };
+      };
+      if (!fullBody.ok || !fullBody.data) return;
+
+      const resolvedRev =
+        typeof fullBody.data.revision === "number" ? fullBody.data.revision : serverRev;
+      if (resolvedRev < currentRevisionRef.current) return;
+
+      currentRevisionRef.current = resolvedRev;
+      setMonthExists(fullBody.data.exists);
+      setMonthRecord(fullBody.data.record);
+      setMonthCounts(fullBody.data.counts);
+    } catch {
+      // Abaikan gangguan jaringan sementara.
+    } finally {
+      syncInFlightRef.current = false;
+    }
+  }, [isSyncPaused]);
+
+  useEffect(() => {
+    if (isSyncPaused) return;
+
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+    const stopTimer = () => {
+      if (intervalId !== null) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+    const startTimer = () => {
+      if (intervalId !== null || document.visibilityState !== "visible") return;
+      intervalId = setInterval(() => {
+        void checkMonthRevision();
+      }, 12_000);
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void checkMonthRevision();
+        startTimer();
+      } else {
+        stopTimer();
+      }
+    };
+    const handleWakeUp = () => {
+      if (document.visibilityState === "visible") {
+        void checkMonthRevision();
+      }
+    };
+
+    if (document.visibilityState === "visible") {
+      startTimer();
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("focus", handleWakeUp);
+    window.addEventListener("online", handleWakeUp);
+
+    return () => {
+      stopTimer();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("focus", handleWakeUp);
+      window.removeEventListener("online", handleWakeUp);
+    };
+  }, [checkMonthRevision, isSyncPaused]);
 
   async function handleSaveProfile(rotateToken = false) {
     if (!fullName.trim()) {

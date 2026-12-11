@@ -134,7 +134,7 @@ export const ScheduleMonthRecordSchema = z.object({
     format: "landscape",
   }),
   updatedAt: z.string().default(""),
-  updatedBy: z.enum(["admin", "partner"]).default("admin"),
+  updatedBy: z.enum(["admin", "partner", "laras-app"]).default("admin"),
 });
 
 export type ScheduleMonthRecord = z.infer<typeof ScheduleMonthRecordSchema>;

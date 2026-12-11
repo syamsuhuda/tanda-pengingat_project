@@ -10,6 +10,13 @@ import {
   type ScheduleProfile,
   type ScheduleProfileUpdateInput,
 } from "./schedule-schema";
+import {
+  buildEmptySyncPayload,
+  bumpScheduleMonthRevision,
+  recordToSyncPayload,
+  withScheduleMonthLock,
+  type ScheduleSyncPayload,
+} from "./scheduleSync";
 import { SCHEDULE_PROFILE_REDIS_KEY } from "./security";
 import { appendActivityLog } from "./store";
 import { getNowWibIso } from "./timezone";
@@ -257,60 +264,76 @@ export async function saveScheduleMonth(params: {
   updatedBy: "admin" | "partner";
 }): Promise<
   | { conflict: true; serverRecord: ScheduleMonthRecord }
-  | { conflict: false; record: ScheduleMonthRecord }
+  | { conflict: false; record: ScheduleMonthRecord; syncPayload: ScheduleSyncPayload }
 > {
   const { input, updatedBy } = params;
-  const [existing, profile] = await Promise.all([
-    getScheduleMonth(input.month),
-    getScheduleProfile(),
-  ]);
 
-  if (
-    input.expectedUpdatedAt !== undefined &&
-    !input.forceOverwrite &&
-    existing.record.updatedAt !== input.expectedUpdatedAt
-  ) {
-    return {
-      conflict: true,
-      serverRecord: existing.record,
-    };
-  }
+  const lockResult = await withScheduleMonthLock(input.month, async () => {
+    const [existing, profile] = await Promise.all([
+      getScheduleMonth(input.month),
+      getScheduleProfile(),
+    ]);
 
-  const normalizedDays = normalizeDaysForMonth(input.month, input.days);
-  const resolvedUniformColors =
-    input.uniformDayColors ??
-    existing.record.uniformDayColors ??
-    profile.uniformDayColors ??
-    DEFAULT_UNIFORM_DAY_COLORS;
+    if (
+      input.expectedUpdatedAt !== undefined &&
+      !input.forceOverwrite &&
+      existing.record.updatedAt !== input.expectedUpdatedAt
+    ) {
+      return {
+        conflict: true as const,
+        serverRecord: existing.record,
+      };
+    }
 
-  const record: ScheduleMonthRecord = {
-    month: input.month,
-    days: normalizedDays,
-    legend: input.legend ?? [],
-    reportedOffTotal: input.reportedOffTotal ?? null,
-    warnings: input.warnings ?? [],
-    uniformDayColors: resolvedUniformColors,
-    exportPreferences: input.exportPreferences ?? existing.record.exportPreferences,
-    updatedAt: getNowWibIso(),
-    updatedBy,
-  };
+    const normalizedDays = normalizeDaysForMonth(input.month, input.days);
+    const resolvedUniformColors =
+      input.uniformDayColors ??
+      existing.record.uniformDayColors ??
+      profile.uniformDayColors ??
+      DEFAULT_UNIFORM_DAY_COLORS;
 
-  const redis = getRedis();
-  const writes: Array<Promise<unknown>> = [
-    redis.set(SCHEDULE_KEYS.month(input.month), JSON.stringify(record)),
-    redis.sadd(SCHEDULE_KEYS.monthsIndex, input.month),
-  ];
-
-  // Simpan juga warna seragam ke profil sebagai default bulan berikutnya
-  if (input.uniformDayColors) {
-    const updatedProfile: ScheduleProfile = {
-      ...profile,
+    const record: ScheduleMonthRecord = {
+      month: input.month,
+      days: normalizedDays,
+      legend: input.legend ?? [],
+      reportedOffTotal: input.reportedOffTotal ?? null,
+      warnings: input.warnings ?? [],
       uniformDayColors: resolvedUniformColors,
+      exportPreferences: input.exportPreferences ?? existing.record.exportPreferences,
+      updatedAt: getNowWibIso(),
+      updatedBy,
     };
-    writes.push(redis.set(SCHEDULE_KEYS.profile, JSON.stringify(updatedProfile)));
-  }
 
-  await Promise.all(writes);
+    const redis = getRedis();
+    const meta = await bumpScheduleMonthRevision(input.month, "tanda-dashboard");
+    const writes: Array<Promise<unknown>> = [
+      redis.set(SCHEDULE_KEYS.month(input.month), JSON.stringify(record)),
+      redis.sadd(SCHEDULE_KEYS.monthsIndex, input.month),
+    ];
+
+    // Simpan juga warna seragam ke profil sebagai default bulan berikutnya
+    if (input.uniformDayColors) {
+      const updatedProfile: ScheduleProfile = {
+        ...profile,
+        uniformDayColors: resolvedUniformColors,
+      };
+      writes.push(redis.set(SCHEDULE_KEYS.profile, JSON.stringify(updatedProfile)));
+    }
+
+    await Promise.all(writes);
+
+    const syncPayload = recordToSyncPayload(record, {
+      revision: meta.revision,
+      updatedAtMs: meta.updatedAtMs,
+      source: "tanda-dashboard",
+    });
+
+    return { conflict: false as const, record, syncPayload };
+  });
+
+  if (lockResult.conflict) {
+    return lockResult;
+  }
 
   const monthLabel = formatMonthIndonesian(input.month);
   await appendActivityLog({
@@ -319,22 +342,31 @@ export async function saveScheduleMonth(params: {
     result: "success",
   });
 
-  return { conflict: false, record };
+  return lockResult;
 }
 
 export async function deleteScheduleMonth(monthYyyyMm: string): Promise<{
   deletedMonth: string;
   savedMonths: string[];
+  syncPayload: ScheduleSyncPayload;
 }> {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthYyyyMm)) {
     throw new Error("Format bulan harus YYYY-MM.");
   }
 
-  const redis = getRedis();
-  await Promise.all([
-    redis.del(SCHEDULE_KEYS.month(monthYyyyMm)),
-    redis.srem(SCHEDULE_KEYS.monthsIndex, monthYyyyMm),
-  ]);
+  const syncPayload = await withScheduleMonthLock(monthYyyyMm, async () => {
+    const redis = getRedis();
+    await Promise.all([
+      redis.del(SCHEDULE_KEYS.month(monthYyyyMm)),
+      redis.srem(SCHEDULE_KEYS.monthsIndex, monthYyyyMm),
+    ]);
+    const meta = await bumpScheduleMonthRevision(monthYyyyMm, "tanda-dashboard");
+    return buildEmptySyncPayload(monthYyyyMm, {
+      revision: meta.revision,
+      updatedAtMs: meta.updatedAtMs,
+      source: "tanda-dashboard",
+    });
+  });
 
   const monthLabel = formatMonthIndonesian(monthYyyyMm);
   await appendActivityLog({
@@ -347,5 +379,6 @@ export async function deleteScheduleMonth(monthYyyyMm: string): Promise<{
   return {
     deletedMonth: monthYyyyMm,
     savedMonths,
+    syncPayload,
   };
 }

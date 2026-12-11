@@ -136,6 +136,7 @@ interface JadwalClientShellProps {
   initialMonth: string;
   initialExists: boolean;
   initialRecord: ScheduleMonthRecord;
+  initialRevision?: number;
   initialProfile: ScheduleProfile;
   initialPartnerBotEnabled: boolean;
 }
@@ -144,6 +145,7 @@ export function JadwalClientShell({
   initialMonth,
   initialExists,
   initialRecord,
+  initialRevision = 0,
   initialProfile,
   initialPartnerBotEnabled,
 }: JadwalClientShellProps) {
@@ -201,6 +203,12 @@ export function JadwalClientShell({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const exportNodeRef = useRef<HTMLDivElement | null>(null);
+  const currentRevisionRef = useRef<number>(initialRevision);
+  const activeMonthRef = useRef<string>(initialMonth);
+  const remoteConflictRevisionRef = useRef<number>(initialRevision);
+  const syncInFlightRef = useRef<boolean>(false);
+
+  activeMonthRef.current = month;
 
   const counts = useMemo(() => computeShiftCounts(days), [days]);
 
@@ -230,7 +238,11 @@ export function JadwalClientShell({
   }, [selectedDayEntry, deleteModalOpen, deleting]);
 
   const applyServerRecord = useCallback(
-    (rec: ScheduleMonthRecord, existsFlag: boolean) => {
+    (rec: ScheduleMonthRecord, existsFlag: boolean, nextRevision?: number) => {
+      activeMonthRef.current = rec.month;
+      if (typeof nextRevision === "number" && Number.isFinite(nextRevision)) {
+        currentRevisionRef.current = Math.max(0, Math.trunc(nextRevision));
+      }
       setMonth(rec.month);
       setMonthExists(existsFlag);
       setServerUpdatedAt(rec.updatedAt);
@@ -250,6 +262,18 @@ export function JadwalClientShell({
     [initialProfile.uniformDayColors],
   );
 
+  const isSyncPaused =
+    parsing ||
+    saving ||
+    exportingPng ||
+    isSendingWa ||
+    deleting ||
+    loadingMonth ||
+    selectedDayNum !== null ||
+    deleteModalOpen ||
+    activeHeaderDay !== null ||
+    stagedPhotos.length > 0;
+
   const checkRemoteUpdates = useCallback(async () => {
     if (
       typeof document !== "undefined" &&
@@ -257,20 +281,59 @@ export function JadwalClientShell({
     ) {
       return;
     }
-    if (parsing || saving || exportingPng || deleting || loadingMonth) {
+    if (isSyncPaused || syncInFlightRef.current) {
       return;
     }
 
+    const targetMonth = activeMonthRef.current;
+    syncInFlightRef.current = true;
+
     try {
-      const response = await fetch(`/api/schedule?month=${encodeURIComponent(month)}`, {
+      // Tahap 1: Cek revisi super ringan (?metaOnly=1 -> 1 command Redis GET)
+      const metaResponse = await fetch(
+        `/api/schedule?month=${encodeURIComponent(targetMonth)}&metaOnly=1`,
+        { cache: "no-store" },
+      );
+      if (!metaResponse.ok || targetMonth !== activeMonthRef.current) return;
+
+      const metaBody = (await metaResponse.json()) as {
+        ok: boolean;
+        data?: { month: string; revision: number; updatedAtMs: number };
+      };
+      if (!metaBody.ok || !metaBody.data) return;
+
+      const serverRevision =
+        typeof metaBody.data.revision === "number" ? metaBody.data.revision : 0;
+
+      // Tidak ada revisi lebih baru -> hentikan tanpa menarik payload penuh.
+      if (serverRevision <= currentRevisionRef.current) {
+        return;
+      }
+
+      // Tahap 2: Revisi naik -> tarik data jadwal penuh secara mulus di tempat.
+      const response = await fetch(`/api/schedule?month=${encodeURIComponent(targetMonth)}`, {
         cache: "no-store",
       });
-      if (!response.ok) return;
+      if (!response.ok || targetMonth !== activeMonthRef.current) return;
+
       const body = (await response.json()) as {
         ok: boolean;
-        data?: { exists: boolean; record: ScheduleMonthRecord; partnerBotEnabled?: boolean };
+        data?: {
+          exists: boolean;
+          record: ScheduleMonthRecord;
+          revision?: number;
+          partnerBotEnabled?: boolean;
+        };
       };
       if (!body.ok || !body.data) return;
+
+      const resolvedRevision =
+        typeof body.data.revision === "number" ? body.data.revision : serverRevision;
+
+      // Anti-stale guard: abaikan respons lama yang revisinya di bawah revisi saat ini.
+      if (resolvedRevision < currentRevisionRef.current) {
+        return;
+      }
 
       if (typeof body.data.partnerBotEnabled === "boolean" && !togglingBot) {
         setPartnerBotEnabled(body.data.partnerBotEnabled);
@@ -278,48 +341,70 @@ export function JadwalClientShell({
 
       const remoteRec = body.data.record;
       const remoteExists = body.data.exists;
-      if (remoteRec.updatedAt !== serverUpdatedAt || remoteExists !== monthExists) {
-        if (!hasUnsavedChanges) {
-          applyServerRecord(remoteRec, remoteExists);
-        } else {
-          setRemoteConflictRecord(remoteRec);
-        }
+      if (!hasUnsavedChanges) {
+        applyServerRecord(remoteRec, remoteExists, resolvedRevision);
+      } else {
+        remoteConflictRevisionRef.current = resolvedRevision;
+        setRemoteConflictRecord(remoteRec);
       }
     } catch {
       // Abaikan gangguan polling sementara
+    } finally {
+      syncInFlightRef.current = false;
     }
-  }, [
-    applyServerRecord,
-    deleting,
-    exportingPng,
-    hasUnsavedChanges,
-    loadingMonth,
-    month,
-    monthExists,
-    parsing,
-    saving,
-    serverUpdatedAt,
-    togglingBot,
-  ]);
+  }, [applyServerRecord, hasUnsavedChanges, isSyncPaused, togglingBot]);
 
   useEffect(() => {
-    const onFocusOrVisible = () => {
+    if (isSyncPaused) {
+      return;
+    }
+
+    let intervalId: ReturnType<typeof setInterval> | null = null;
+
+    const stopTimer = () => {
+      if (intervalId !== null) {
+        clearInterval(intervalId);
+        intervalId = null;
+      }
+    };
+
+    const startTimer = () => {
+      if (intervalId !== null || document.visibilityState !== "visible") return;
+      intervalId = setInterval(() => {
+        void checkRemoteUpdates();
+      }, 12_000);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void checkRemoteUpdates();
+        startTimer();
+      } else {
+        stopTimer();
+      }
+    };
+
+    const handleWakeUp = () => {
       if (document.visibilityState === "visible") {
         void checkRemoteUpdates();
       }
     };
-    window.addEventListener("focus", onFocusOrVisible);
-    document.addEventListener("visibilitychange", onFocusOrVisible);
-    const interval = setInterval(() => {
-      void checkRemoteUpdates();
-    }, 15_000);
+
+    if (document.visibilityState === "visible") {
+      startTimer();
+    }
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("focus", handleWakeUp);
+    window.addEventListener("online", handleWakeUp);
 
     return () => {
-      window.removeEventListener("focus", onFocusOrVisible);
-      document.removeEventListener("visibilitychange", onFocusOrVisible);
-      clearInterval(interval);
+      stopTimer();
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("focus", handleWakeUp);
+      window.removeEventListener("online", handleWakeUp);
     };
-  }, [checkRemoteUpdates]);
+  }, [checkRemoteUpdates, isSyncPaused]);
 
   const canDeleteMonth = useMemo(
     () =>
@@ -341,7 +426,7 @@ export function JadwalClientShell({
       const body = (await response.json()) as {
         ok: boolean;
         message?: string;
-        data?: { exists: boolean; record: ScheduleMonthRecord };
+        data?: { exists: boolean; record: ScheduleMonthRecord; revision?: number };
       };
       if (!response.ok || !body.ok || !body.data) {
         setFeedback({ kind: "err", text: body.message ?? "Gagal memuat bulan tersebut." });
@@ -349,7 +434,11 @@ export function JadwalClientShell({
       }
 
       setActiveHeaderDay(null);
-      applyServerRecord(body.data.record, body.data.exists);
+      applyServerRecord(
+        body.data.record,
+        body.data.exists,
+        typeof body.data.revision === "number" ? body.data.revision : 0,
+      );
     } catch {
       setFeedback({ kind: "err", text: "Koneksi lagi bermasalah. Coba sebentar lagi ya." });
     } finally {
@@ -579,10 +668,13 @@ export function JadwalClientShell({
         ok: boolean;
         error?: string;
         message?: string;
-        data?: { record: ScheduleMonthRecord };
+        data?: { record: ScheduleMonthRecord; revision?: number };
       };
 
       if (response.status === 409 && body.data?.record) {
+        if (typeof body.data.revision === "number") {
+          remoteConflictRevisionRef.current = body.data.revision;
+        }
         setRemoteConflictRecord(body.data.record);
         setFeedback({
           kind: "err",
@@ -598,6 +690,9 @@ export function JadwalClientShell({
         return;
       }
 
+      if (typeof body.data.revision === "number") {
+        currentRevisionRef.current = body.data.revision;
+      }
       setMonthExists(true);
       setServerUpdatedAt(body.data.record.updatedAt);
       setDays(body.data.record.days);
@@ -623,10 +718,18 @@ export function JadwalClientShell({
         method: "DELETE",
         cache: "no-store",
       });
-      const body = (await response.json()) as { ok: boolean; message?: string };
+      const body = (await response.json()) as {
+        ok: boolean;
+        message?: string;
+        data?: { revision?: number };
+      };
       if (!response.ok || !body.ok) {
         setFeedback({ kind: "err", text: body.message ?? "Gagal menghapus jadwal." });
         return;
+      }
+
+      if (typeof body.data?.revision === "number") {
+        currentRevisionRef.current = body.data.revision;
       }
 
       setDays((prev) =>
@@ -1184,7 +1287,11 @@ export function JadwalClientShell({
               <button
                 type="button"
                 onClick={() => {
-                  applyServerRecord(remoteConflictRecord, true);
+                  applyServerRecord(
+                    remoteConflictRecord,
+                    true,
+                    remoteConflictRevisionRef.current,
+                  );
                   setFeedback({ kind: "ok", text: "Versi jadwal terbaru udah dimuat." });
                 }}
                 className="btn-hero min-h-[42px] rounded-full px-4 text-xs font-extrabold"

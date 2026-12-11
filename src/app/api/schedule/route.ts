@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import {
   handleRouteError,
   jsonError,
@@ -5,6 +6,7 @@ import {
   parseJsonBody,
   withNoStore,
 } from "@/lib/api-helpers";
+import { notifyLarasScheduleChanged } from "@/lib/larasWebhook";
 import { computeShiftCounts, SaveScheduleRequestSchema } from "@/lib/schedule-schema";
 import {
   deleteScheduleMonth,
@@ -13,6 +15,7 @@ import {
   listSavedScheduleMonths,
   saveScheduleMonth,
 } from "@/lib/schedule-store";
+import { getScheduleRevisionMeta } from "@/lib/scheduleSync";
 import { getScheduleAccessState, hasScheduleAccess } from "@/lib/security";
 import { getPartnerBotEnabled } from "@/lib/store";
 import { getTodayWibDate } from "@/lib/timezone";
@@ -40,11 +43,24 @@ export async function GET(request: Request) {
         ? requestedMonth
         : getTodayWibDate().slice(0, 7);
 
-    const [{ record, exists }, savedMonths, profile, partnerBotEnabled] = await Promise.all([
+    // Mode polling super ringan: hanya 1 command Redis GET untuk mengecek perubahan revisi.
+    if (url.searchParams.get("metaOnly") === "1") {
+      const meta = await getScheduleRevisionMeta(month);
+      return withNoStore(
+        jsonOk("Metadata revisi jadwal dinas berhasil dimuat.", {
+          month: meta.month,
+          revision: meta.revision,
+          updatedAtMs: meta.updatedAtMs,
+        }),
+      );
+    }
+
+    const [{ record, exists }, savedMonths, profile, partnerBotEnabled, meta] = await Promise.all([
       getScheduleMonth(month),
       listSavedScheduleMonths(),
       getScheduleProfile(),
       getPartnerBotEnabled(),
+      getScheduleRevisionMeta(month),
     ]);
 
     return withNoStore(
@@ -52,6 +68,8 @@ export async function GET(request: Request) {
         month,
         exists,
         record,
+        revision: meta.revision,
+        updatedAtMs: meta.updatedAtMs,
         counts: computeShiftCounts(record.days),
         savedMonths,
         profile,
@@ -85,6 +103,7 @@ export async function PUT(request: Request) {
     });
 
     if (result.conflict) {
+      const meta = await getScheduleRevisionMeta(result.serverRecord.month);
       return withNoStore(
         jsonError(
           "Jadwal baru saja diperbarui di perangkat lain. Pilih muat versi terbaru atau timpa.",
@@ -93,11 +112,17 @@ export async function PUT(request: Request) {
           {
             month: result.serverRecord.month,
             record: result.serverRecord,
+            revision: meta.revision,
+            updatedAtMs: meta.updatedAtMs,
             counts: computeShiftCounts(result.serverRecord.days),
           },
         ),
       );
     }
+
+    after(async () => {
+      await notifyLarasScheduleChanged(result.syncPayload);
+    });
 
     const savedMonths = await listSavedScheduleMonths();
 
@@ -105,6 +130,8 @@ export async function PUT(request: Request) {
       jsonOk("Jadwal berhasil disimpan.", {
         month: result.record.month,
         record: result.record,
+        revision: result.syncPayload.revision,
+        updatedAtMs: result.syncPayload.updatedAtMs,
         counts: computeShiftCounts(result.record.days),
         savedMonths,
       }),
@@ -132,10 +159,17 @@ export async function DELETE(request: Request) {
     }
 
     const deleted = await deleteScheduleMonth(month);
+
+    after(async () => {
+      await notifyLarasScheduleChanged(deleted.syncPayload);
+    });
+
     return withNoStore(
       jsonOk("Jadwal bulan ini berhasil dihapus.", {
         deletedMonth: deleted.deletedMonth,
         savedMonths: deleted.savedMonths,
+        revision: deleted.syncPayload.revision,
+        updatedAtMs: deleted.syncPayload.updatedAtMs,
       }),
     );
   } catch (error) {
