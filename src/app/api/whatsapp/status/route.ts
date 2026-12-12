@@ -7,12 +7,13 @@ import {
 import { getWhatsAppGatewayHealth } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export async function GET() {
   try {
     const authFailure = await requireAuthenticatedSession();
     if (authFailure) {
-      return authFailure;
+      return withNoStore(authFailure);
     }
 
     const health = await getWhatsAppGatewayHealth();

@@ -12,6 +12,7 @@ import { getTodayWibDate, resolveDateOffStatus } from "@/lib/timezone";
 import { getWhatsAppGatewayHealth, type WhatsAppGatewayHealth } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export async function GET() {
   try {
@@ -53,14 +54,26 @@ export async function GET() {
         : {
             configured: true,
             ok: false,
+            paused: false,
+            outboundEnabled: true,
+            healthState: "error",
             status: "error",
-            label: "Gagal Memeriksa",
-            detail: "Tidak dapat menghubungi WhatsApp Gateway.",
+            label: "Terputus",
+            detail: "Gateway tidak merespons",
             uptimeSec: null,
             connectedAt: null,
             memoryMb: null,
             lastError: "Diagnostics timeout",
           };
+
+    const smtpDetail = smtpStatus.ok
+      ? `Gmail · ${smtpStatus.latencyMs} ms`
+      : smtpStatus.error ?? "Koneksi SMTP gagal";
+    const redisDetail = redisStatus.ok
+      ? redisStatus.latencyMs !== null
+        ? `${redisStatus.latencyMs} ms`
+        : "Terhubung"
+      : "Koneksi Redis gagal";
 
     if (!snapshot) {
       return withNoStore(
@@ -69,16 +82,12 @@ export async function GET() {
           smtp: {
             ok: smtpStatus.ok,
             latencyMs: smtpStatus.latencyMs,
-            detail: smtpStatus.ok
-              ? `Gmail SMTP siap (${smtpStatus.latencyMs} ms)`
-              : smtpStatus.error ?? "Gmail SMTP gagal dihubungi.",
+            detail: smtpDetail,
           },
           redis: {
             ok: redisStatus.ok,
             latencyMs: redisStatus.latencyMs,
-            detail: redisStatus.ok
-              ? `Upstash Redis terhubung (${redisStatus.latencyMs} ms)`
-              : "Koneksi ke Upstash Redis gagal.",
+            detail: redisDetail,
           },
         }),
       );
@@ -117,16 +126,12 @@ export async function GET() {
         smtp: {
           ok: smtpStatus.ok,
           latencyMs: smtpStatus.latencyMs,
-          detail: smtpStatus.ok
-            ? `Gmail SMTP siap (${smtpStatus.latencyMs} ms)`
-            : smtpStatus.error ?? "Gmail SMTP gagal dihubungi.",
+          detail: smtpDetail,
         },
         redis: {
           ok: redisStatus.ok,
           latencyMs: redisStatus.latencyMs,
-          detail: redisStatus.ok
-            ? `Upstash Redis terhubung (${redisStatus.latencyMs} ms)`
-            : "Koneksi ke Upstash Redis gagal.",
+          detail: redisDetail,
         },
       }),
     );

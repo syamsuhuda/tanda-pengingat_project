@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
@@ -28,7 +28,10 @@ import { ActivityLogsCard } from "@/components/dashboard/activity-logs-card";
 import { AttendanceCalendarCard } from "@/components/dashboard/attendance-calendar-card";
 import { BotSettingsCard } from "@/components/dashboard/bot-settings-card";
 import { CustomMessageCard } from "@/components/dashboard/custom-message-card";
-import { ManualTriggerModal } from "@/components/dashboard/manual-trigger-modal";
+import {
+  ManualTriggerModal,
+  type WaGatewayHealthState,
+} from "@/components/dashboard/manual-trigger-modal";
 import { OffDaysCard } from "@/components/dashboard/off-days-card";
 import type { LiveConnectionState } from "@/hooks/useLiveDashboardStatus";
 import {
@@ -55,7 +58,10 @@ interface AttendanceTabProps {
 interface WhatsAppDiagnosticsInfo {
   configured: boolean;
   ok: boolean;
-  status: "connected" | "pairing" | "disconnected" | "unconfigured" | "error";
+  paused?: boolean;
+  outboundEnabled?: boolean;
+  healthState?: WaGatewayHealthState;
+  status: "connected" | "paused" | "pairing" | "disconnected" | "unconfigured" | "error";
   label: string;
   detail: string;
   uptimeSec: number | null;
@@ -70,15 +76,15 @@ interface UnifiedDiagnosticsData {
   redis: { ok: boolean; latencyMs: number | null; detail: string };
 }
 
-function formatUptimeIndonesian(uptimeSec: number | null): string | null {
-  if (uptimeSec === null || uptimeSec < 0) return null;
-  const totalMinutes = Math.floor(uptimeSec / 60);
-  if (totalMinutes < 1) return `${uptimeSec} dtk`;
-  const hours = Math.floor(totalMinutes / 60);
-  const mins = totalMinutes % 60;
-  if (hours === 0) return `${mins} mnt`;
-  if (mins === 0) return `${hours} jam`;
-  return `${hours} jam ${mins} mnt`;
+function resolveWaHealthState(
+  info: WhatsAppDiagnosticsInfo | null,
+): WaGatewayHealthState | null {
+  if (!info) return null;
+  if (info.healthState) return info.healthState;
+  if (info.paused || info.status === "paused" || info.outboundEnabled === false) {
+    return "paused";
+  }
+  return info.ok ? "ok" : "error";
 }
 
 const TIMELINE_META: Record<
@@ -156,41 +162,107 @@ export function AttendanceTab({
   const [copiedCronUrl, setCopiedCronUrl] = useState(false);
   const [nowWibMinutes, setNowWibMinutes] = useState(() => getCurrentWibMinutes());
 
+  const waStatusAbortRef = useRef<AbortController | null>(null);
+  const diagnosticsAbortRef = useRef<AbortController | null>(null);
+  const diagnosticsInFlightRef = useRef(false);
+  const lastAutoSyncAtRef = useRef(0);
+
   const fetchWaStatus = useCallback(async () => {
+    waStatusAbortRef.current?.abort();
+    const controller = new AbortController();
+    waStatusAbortRef.current = controller;
+
     try {
-      const response = await fetch("/api/whatsapp/status", { cache: "no-store" });
+      const response = await fetch("/api/whatsapp/status", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
       const body = (await response.json()) as {
         ok: boolean;
         data?: WhatsAppDiagnosticsInfo;
       };
-      if (response.ok && body.ok && body.data) {
+      if (!controller.signal.aborted && response.ok && body.ok && body.data) {
         setWaGatewayStatus(body.data);
+        lastAutoSyncAtRef.current = Date.now();
       }
     } catch {
-      // Abaikan jika browser sedang offline; status akan ditangani oleh connectionState.
+      // Abaikan abort atau browser offline; status ditangani oleh connectionState.
+    } finally {
+      if (waStatusAbortRef.current === controller) {
+        waStatusAbortRef.current = null;
+      }
     }
   }, []);
 
-  const fetchUnifiedDiagnostics = useCallback(async () => {
+  const fetchUnifiedDiagnostics = useCallback(async (options?: { background?: boolean }) => {
+    if (options?.background && diagnosticsInFlightRef.current) {
+      return;
+    }
+
+    diagnosticsAbortRef.current?.abort();
+    const controller = new AbortController();
+    diagnosticsAbortRef.current = controller;
+    diagnosticsInFlightRef.current = true;
     setDiagnosticsLoading(true);
+
     try {
-      const response = await fetch("/api/health/diagnostics", { cache: "no-store" });
+      const response = await fetch("/api/health/diagnostics", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
       const body = (await response.json()) as {
         ok: boolean;
         data?: UnifiedDiagnosticsData;
       };
-      if (response.ok && body.ok && body.data) {
+      if (!controller.signal.aborted && response.ok && body.ok && body.data) {
         setDiagnosticsData(body.data);
         setWaGatewayStatus(body.data.whatsapp);
         if (body.data.botHealth) {
           setLiveBotHealthOverride(body.data.botHealth);
         }
+        lastAutoSyncAtRef.current = Date.now();
       }
     } catch {
       // Biarkan panel diagnosa tetap menampilkan data terakhir yang tersedia.
     } finally {
-      setDiagnosticsLoading(false);
+      if (diagnosticsAbortRef.current === controller) {
+        diagnosticsAbortRef.current = null;
+        diagnosticsInFlightRef.current = false;
+        setDiagnosticsLoading(false);
+      }
     }
+  }, []);
+
+  const handleWaPausedDetected = useCallback(() => {
+    const buildPausedInfo = (
+      prev: WhatsAppDiagnosticsInfo | null,
+    ): WhatsAppDiagnosticsInfo => ({
+      configured: true,
+      ok: false,
+      paused: true,
+      outboundEnabled: false,
+      healthState: "paused",
+      status: "paused",
+      label: "Dijeda",
+      detail:
+        typeof prev?.memoryMb === "number"
+          ? `Dijeda via /bot off · RAM ${prev.memoryMb} MB`
+          : "Dijeda via /bot off",
+      uptimeSec: prev?.uptimeSec ?? null,
+      memoryMb: prev?.memoryMb ?? null,
+      lastError: null,
+    });
+
+    setWaGatewayStatus((prev) => buildPausedInfo(prev));
+    setDiagnosticsData((prev) =>
+      prev
+        ? {
+            ...prev,
+            whatsapp: buildPausedInfo(prev.whatsapp),
+          }
+        : prev,
+    );
+    lastAutoSyncAtRef.current = Date.now();
   }, []);
 
   useEffect(() => {
@@ -198,10 +270,63 @@ export function AttendanceTab({
   }, [fetchWaStatus, data.recipient.channel, data.recipient.whatsapp]);
 
   useEffect(() => {
-    if (healthDialogOpen) {
-      void fetchUnifiedDiagnostics();
+    if (!manualModalOpen) return;
+    void fetchWaStatus();
+  }, [manualModalOpen, fetchWaStatus]);
+
+  useEffect(() => {
+    if (!healthDialogOpen) {
+      diagnosticsAbortRef.current?.abort();
+      diagnosticsAbortRef.current = null;
+      diagnosticsInFlightRef.current = false;
+      setDiagnosticsLoading(false);
+      return;
     }
+
+    void fetchUnifiedDiagnostics();
+    const pollInterval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void fetchUnifiedDiagnostics({ background: true });
+      }
+    }, 12_000);
+
+    return () => {
+      window.clearInterval(pollInterval);
+      diagnosticsAbortRef.current?.abort();
+      diagnosticsAbortRef.current = null;
+      diagnosticsInFlightRef.current = false;
+    };
   }, [healthDialogOpen, fetchUnifiedDiagnostics]);
+
+  useEffect(() => {
+    const THROTTLE_MS = 5_000;
+
+    function syncOnReturn() {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastAutoSyncAtRef.current < THROTTLE_MS) return;
+      lastAutoSyncAtRef.current = now;
+      if (healthDialogOpen) {
+        void fetchUnifiedDiagnostics({ background: true });
+      } else {
+        void fetchWaStatus();
+      }
+    }
+
+    document.addEventListener("visibilitychange", syncOnReturn);
+    window.addEventListener("focus", syncOnReturn);
+    return () => {
+      document.removeEventListener("visibilitychange", syncOnReturn);
+      window.removeEventListener("focus", syncOnReturn);
+    };
+  }, [healthDialogOpen, fetchUnifiedDiagnostics, fetchWaStatus]);
+
+  useEffect(() => {
+    return () => {
+      waStatusAbortRef.current?.abort();
+      diagnosticsAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     setNowWibMinutes(getCurrentWibMinutes());
@@ -253,7 +378,7 @@ export function AttendanceTab({
 
     try {
       const [checkRes] = await Promise.all([
-        fetch("/api/health/check", { method: "POST" }),
+        fetch("/api/health/check", { method: "POST", cache: "no-store" }),
         fetchUnifiedDiagnostics(),
       ]);
       const body = (await checkRes.json()) as {
@@ -557,22 +682,32 @@ export function AttendanceTab({
   const activeChannel = data.recipient.channel ?? "email";
   const usesWa = activeChannel === "whatsapp" || activeChannel === "both";
   const missingWaNumber = usesWa && !data.recipient.whatsapp;
-  const waDisconnected =
-    usesWa && Boolean(data.recipient.whatsapp) && waGatewayStatus !== null && !waGatewayStatus.ok;
-  const hasChannelIssue = missingWaNumber || waDisconnected;
+  const waState = resolveWaHealthState(waGatewayStatus);
+  const waPaused = waState === "paused";
+  const waDisconnected = usesWa && Boolean(data.recipient.whatsapp) && waState === "error";
+
+  const heroPillSeverity: "error" | "warning" | "ok" =
+    effectiveBotHealth.severity === "error" || waDisconnected
+      ? "error"
+      : effectiveBotHealth.severity === "warning" || waPaused || missingWaNumber
+        ? "warning"
+        : "ok";
 
   const primaryBadgeLabel = (() => {
     if (effectiveBotHealth.severity === "error") {
       return isTodayOff ? "Libur · Perlu Cek" : effectiveBotHealth.label;
     }
+    if (waDisconnected) {
+      return isTodayOff ? "Libur · WA Terputus" : "WA Terputus";
+    }
     if (effectiveBotHealth.severity === "warning") {
       return effectiveBotHealth.label;
     }
+    if (waPaused) {
+      return isTodayOff ? "Libur · WA Dijeda" : "WA Dijeda";
+    }
     if (missingWaNumber) {
       return isTodayOff ? "Libur · Nomor WA Kosong" : "Bot Aktif · Nomor WA Kosong";
-    }
-    if (waDisconnected) {
-      return isTodayOff ? "Libur · WA Terputus" : "Bot Aktif · WA Terputus";
     }
     if (effectiveBotHealth.state === "holiday") {
       return "Libur · Sistem Sehat";
@@ -589,16 +724,16 @@ export function AttendanceTab({
         : "bg-[var(--hero-soft)] text-[var(--ink-primary)]";
 
   const schedulerBadgeClass =
-    effectiveBotHealth.severity === "error"
+    heroPillSeverity === "error"
       ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)] border-[var(--border-ink)] dark:border-[#F87171]/50"
-      : effectiveBotHealth.severity === "warning" || hasChannelIssue
+      : heroPillSeverity === "warning"
         ? "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)] border-[var(--border-ink)] dark:border-[#FBBF24]/50"
         : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)] border-[var(--border-ink)] dark:border-[#34D399]/50";
 
   const schedulerDotClass =
-    effectiveBotHealth.severity === "error"
+    heroPillSeverity === "error"
       ? "bg-[var(--pastel-red-fg)]"
-      : effectiveBotHealth.severity === "warning" || hasChannelIssue
+      : heroPillSeverity === "warning"
         ? "bg-[var(--pastel-amber-fg)]"
         : "bg-[var(--pastel-green-fg)] animate-status-dot";
 
@@ -868,10 +1003,16 @@ export function AttendanceTab({
                         {(() => {
                           const waIssue =
                             usesWa &&
-                            (!data.recipient.whatsapp || (waGatewayStatus !== null && !waGatewayStatus.ok));
+                            (!data.recipient.whatsapp || waState === "paused" || waState === "error");
                           const waIssueTitle = !data.recipient.whatsapp
                             ? "Nomor WA belum diisi"
-                            : "WA Gateway sedang terputus";
+                            : waState === "paused"
+                              ? "WA dijeda via /bot off"
+                              : "WA Gateway sedang terputus";
+                          const waIssueDotClass =
+                            waState === "error"
+                              ? "bg-[var(--pastel-red-fg)]"
+                              : "bg-[var(--pastel-amber-fg)]";
 
                           if (activeChannel === "whatsapp") {
                             return (
@@ -883,7 +1024,7 @@ export function AttendanceTab({
                                 <span>WA</span>
                                 {waIssue ? (
                                   <span
-                                    className="ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--pastel-amber-fg)]"
+                                    className={`ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${waIssueDotClass}`}
                                     aria-label={waIssueTitle}
                                   />
                                 ) : null}
@@ -906,7 +1047,7 @@ export function AttendanceTab({
                                   <span>WA</span>
                                   {waIssue ? (
                                     <span
-                                      className="ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--pastel-amber-fg)]"
+                                      className={`ml-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${waIssueDotClass}`}
                                       aria-label={waIssueTitle}
                                     />
                                   ) : null}
@@ -1266,6 +1407,7 @@ export function AttendanceTab({
         recipientEmail={data.recipient.email}
         recipientWhatsapp={data.recipient.whatsapp}
         recipientChannel={data.recipient.channel}
+        waGatewayState={waState}
         waGatewayOk={waGatewayStatus?.ok ?? null}
         waGatewayLabel={waGatewayStatus?.label}
         defaultSenderName={data.senderName}
@@ -1274,6 +1416,7 @@ export function AttendanceTab({
         icsConfig={data.icsConfig}
         onClose={() => setManualModalOpen(false)}
         onSent={onRefresh}
+        onWaPausedDetected={handleWaPausedDetected}
       />
 
       <ConfirmDialog
@@ -1309,180 +1452,252 @@ export function AttendanceTab({
 
       {/* Bottom Sheet / Modal: Diagnosa Kesehatan Bot */}
       {healthDialogOpen ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="bot-health-dialog-title"
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 sm:items-center sm:p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              setHealthDialogOpen(false);
-            }
-          }}
-        >
-          <div className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[24px] border-2 border-[var(--border-ink)] bg-[var(--surface-white)] sm:rounded-[24px]">
-            <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-5 py-4">
-              <div>
-                <div className={`inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 text-xs font-extrabold ${schedulerBadgeClass}`}>
-                  <span className={`h-2 w-2 rounded-full ${schedulerDotClass}`} aria-hidden="true" />
-                  <span>{effectiveBotHealth.label}</span>
-                </div>
-                <h2 id="bot-health-dialog-title" className="font-display mt-2 text-lg font-extrabold text-[var(--ink-primary)]">
-                  Diagnosa Kesehatan Bot
-                </h2>
-                <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                  {effectiveBotHealth.summary}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Tutup diagnosa kesehatan bot"
-                onClick={() => setHealthDialogOpen(false)}
-                className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
-              >
-                <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-              </button>
-            </div>
+        (() => {
+          const waInfo = diagnosticsData?.whatsapp ?? waGatewayStatus;
+          const waModalState = resolveWaHealthState(waInfo);
 
-            <div
-              className="custom-scrollbar flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-5"
-              style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
-            >
-              {(() => {
-                const waInfo = diagnosticsData?.whatsapp ?? waGatewayStatus;
-                const waUptime = formatUptimeIndonesian(waInfo?.uptimeSec ?? null);
-                const waMetaParts: string[] = [];
-                if (waUptime) waMetaParts.push(`Uptime: ${waUptime}`);
-                if (typeof waInfo?.memoryMb === "number") waMetaParts.push(`RAM: ${waInfo.memoryMb} MB`);
-                const waMetaSuffix = waMetaParts.length > 0 ? ` (${waMetaParts.join(" · ")})` : "";
-
-                const unifiedChecks: Array<{
-                  label: string;
-                  status: "ok" | "warning" | "error";
-                  badgeText?: string;
-                  detail: string;
-                  actionLabel?: string;
-                  onAction?: () => void;
-                }> = [
-                  {
-                    label: "WhatsApp Gateway (VPS)",
-                    status: diagnosticsLoading && !waInfo
+          const unifiedChecks: Array<{
+            label: string;
+            status: "ok" | "warning" | "error";
+            badgeText?: string;
+            detail: string;
+            actionLabel?: string;
+            onAction?: () => void;
+          }> = [
+            {
+              label: "WhatsApp Gateway (VPS)",
+              status:
+                diagnosticsLoading && !waInfo
+                  ? "warning"
+                  : waModalState === "ok"
+                    ? "ok"
+                    : waModalState === "paused" ||
+                        waInfo?.status === "unconfigured" ||
+                        waInfo?.status === "pairing"
                       ? "warning"
-                      : waInfo?.ok
-                        ? "ok"
-                        : waInfo?.status === "unconfigured" || waInfo?.status === "pairing"
-                          ? "warning"
-                          : "error",
-                    badgeText: diagnosticsLoading && !waInfo ? "Memeriksa..." : waInfo?.label ?? "Belum dicek",
-                    detail: waInfo
-                      ? `${waInfo.detail}${waMetaSuffix}${waInfo.lastError ? ` · Error: ${waInfo.lastError}` : ""}`
-                      : "Lagi cek koneksi ke WhatsApp Gateway...",
-                  },
-                  {
-                    label: "Layanan Email (SMTP)",
-                    status: diagnosticsData
-                      ? diagnosticsData.smtp.ok
-                        ? "ok"
-                        : "error"
-                      : effectiveBotHealth.checks.delivery.status,
-                    detail: diagnosticsData
-                      ? diagnosticsData.smtp.detail
-                      : effectiveBotHealth.checks.delivery.detail,
-                  },
-                  {
-                    label: "Database / Penyimpanan (Upstash Redis)",
-                    status: diagnosticsData
-                      ? diagnosticsData.redis.ok
-                        ? "ok"
-                        : "error"
-                      : effectiveBotHealth.checks.redis.status,
-                    detail: diagnosticsData
-                      ? diagnosticsData.redis.detail
-                      : effectiveBotHealth.checks.redis.detail,
-                  },
-                  {
-                    label: "Scheduler Otomatis (cron-job.org)",
-                    status: effectiveBotHealth.checks.scheduler.status,
-                    detail: effectiveBotHealth.checks.scheduler.detail,
-                    actionLabel: "Panduan Cron",
-                    onAction: () => {
-                      setHealthDialogOpen(false);
-                      setCronGuideOpen(true);
-                    },
-                  },
-                ];
+                      : "error",
+              badgeText:
+                diagnosticsLoading && !waInfo
+                  ? "Memeriksa..."
+                  : waModalState === "ok"
+                    ? "Terhubung"
+                    : waModalState === "paused"
+                      ? "Dijeda"
+                      : waInfo?.label ?? "Terputus",
+              detail: waInfo ? waInfo.detail : "Memeriksa gateway...",
+            },
+            {
+              label: "Layanan Email (SMTP)",
+              status: diagnosticsData
+                ? diagnosticsData.smtp.ok
+                  ? "ok"
+                  : "error"
+                : effectiveBotHealth.checks.delivery.status,
+              detail: diagnosticsData
+                ? diagnosticsData.smtp.detail
+                : effectiveBotHealth.checks.delivery.detail,
+            },
+            {
+              label: "Database / Penyimpanan (Upstash Redis)",
+              status: diagnosticsData
+                ? diagnosticsData.redis.ok
+                  ? "ok"
+                  : "error"
+                : effectiveBotHealth.checks.redis.status,
+              detail: diagnosticsData
+                ? diagnosticsData.redis.detail
+                : effectiveBotHealth.checks.redis.detail,
+            },
+            {
+              label: "Scheduler Otomatis",
+              status: effectiveBotHealth.checks.scheduler.status,
+              detail: effectiveBotHealth.checks.scheduler.detail,
+              actionLabel: "Panduan Cron",
+              onAction: () => {
+                setHealthDialogOpen(false);
+                setCronGuideOpen(true);
+              },
+            },
+          ];
 
-                return unifiedChecks.map((check) => {
-                  const dotColor =
-                    check.status === "ok"
-                      ? "bg-[var(--pastel-green-fg)]"
-                      : check.status === "warning"
-                        ? "bg-[var(--pastel-amber-fg)]"
-                        : "bg-[var(--pastel-red-fg)]";
-                  const rowBg =
-                    check.status === "ok"
-                      ? "bg-[var(--bg-canvas)]"
-                      : check.status === "warning"
-                        ? "bg-[var(--pastel-amber-bg)]"
-                        : "bg-[var(--pastel-red-bg)]";
-                  return (
+          const hasAnyRowError =
+            effectiveBotHealth.severity === "error" ||
+            unifiedChecks.some((check) => check.status === "error");
+
+          const modalHeaderMeta: {
+            severity: "ok" | "warning" | "error";
+            badgeLabel: string;
+            subtitle: string;
+          } = hasAnyRowError
+            ? {
+                severity: "error",
+                badgeLabel: "Ada Gangguan",
+                subtitle: "Ada layanan yang perlu dicek.",
+              }
+            : waModalState === "paused"
+              ? {
+                  severity: "warning",
+                  badgeLabel: "WA Dijeda",
+                  subtitle: "WA sedang dijeda (/bot off).",
+                }
+              : effectiveBotHealth.state === "scheduler_delayed" ||
+                  effectiveBotHealth.checks.scheduler.status === "warning"
+                ? {
+                    severity: "warning",
+                    badgeLabel: "Scheduler Lambat",
+                    subtitle: "Ping scheduler melewati batas normal.",
+                  }
+                : effectiveBotHealth.severity === "warning"
+                  ? {
+                      severity: "warning",
+                      badgeLabel: effectiveBotHealth.label,
+                      subtitle: effectiveBotHealth.summary,
+                    }
+                  : {
+                      severity: "ok",
+                      badgeLabel: "Bot Aktif",
+                      subtitle: "Semua layanan normal.",
+                    };
+
+          const modalBadgeClass =
+            modalHeaderMeta.severity === "error"
+              ? "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)] border-[var(--border-ink)] dark:border-[#F87171]/50"
+              : modalHeaderMeta.severity === "warning"
+                ? "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)] border-[var(--border-ink)] dark:border-[#FBBF24]/50"
+                : "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)] border-[var(--border-ink)] dark:border-[#34D399]/50";
+
+          const modalDotClass =
+            modalHeaderMeta.severity === "error"
+              ? "bg-[var(--pastel-red-fg)]"
+              : modalHeaderMeta.severity === "warning"
+                ? "bg-[var(--pastel-amber-fg)]"
+                : "bg-[var(--pastel-green-fg)] animate-status-dot";
+
+          return (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="bot-health-dialog-title"
+              className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 p-0 sm:items-center sm:p-4"
+              onClick={(event) => {
+                if (event.target === event.currentTarget) {
+                  setHealthDialogOpen(false);
+                }
+              }}
+            >
+              <div className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[24px] border-2 border-[var(--border-ink)] bg-[var(--surface-white)] sm:rounded-[24px]">
+                <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b-2 border-[var(--border-ink)] bg-[var(--surface-white)] px-5 py-4">
+                  <div>
                     <div
-                      key={check.label}
-                      className={`flex items-start gap-2.5 rounded-2xl border-2 border-[var(--border-ink)] px-3.5 py-3 ${rowBg}`}
+                      className={`inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 text-xs font-extrabold ${modalBadgeClass}`}
                     >
-                      <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${dotColor}`} aria-hidden="true" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center justify-between gap-1.5">
-                          <p className="text-xs font-extrabold text-[var(--ink-primary)]">{check.label}</p>
-                          {check.badgeText ? (
-                            <span className="rounded-full border border-[var(--border-ink)] bg-[var(--surface-white)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-primary)]">
-                              {check.badgeText}
-                            </span>
-                          ) : check.actionLabel && check.onAction ? (
-                            <button
-                              type="button"
-                              onClick={check.onAction}
-                              className="btn-secondary rounded-full px-2.5 py-1 text-[10px] font-bold"
-                            >
-                              {check.actionLabel}
-                            </button>
-                          ) : null}
-                        </div>
-                        <p className="mt-1 text-[11px] font-medium leading-relaxed text-[var(--ink-secondary)]">
-                          {check.detail}
-                        </p>
-                      </div>
+                      <span className={`h-2 w-2 rounded-full ${modalDotClass}`} aria-hidden="true" />
+                      <span>{modalHeaderMeta.badgeLabel}</span>
                     </div>
-                  );
-                });
-              })()}
+                    <h2
+                      id="bot-health-dialog-title"
+                      className="font-display mt-2 text-lg font-extrabold text-[var(--ink-primary)]"
+                    >
+                      Diagnosa Kesehatan Bot
+                    </h2>
+                    <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+                      {modalHeaderMeta.subtitle}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Tutup diagnosa kesehatan bot"
+                    onClick={() => setHealthDialogOpen(false)}
+                    className="tactile-squish inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[var(--border-ink)] bg-[var(--bg-canvas)] text-[var(--ink-primary)] hover:bg-[var(--hero-tint)]"
+                  >
+                    <X className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+                  </button>
+                </div>
 
-              <div className="flex flex-col gap-2 pt-2 sm:flex-row">
-                <button
-                  type="button"
-                  disabled={healthCheckBusy || diagnosticsLoading}
-                  onClick={() => void handleRunHealthCheck()}
-                  className="btn-hero inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold disabled:opacity-50"
+                <div
+                  className="custom-scrollbar flex-1 space-y-2.5 overflow-y-auto overscroll-contain p-5"
+                  style={{ paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))" }}
                 >
-                  <RefreshCw
-                    className={`h-3.5 w-3.5 ${healthCheckBusy || diagnosticsLoading ? "animate-spin" : ""}`}
-                    strokeWidth={2}
-                    aria-hidden="true"
-                  />
-                  <span>{healthCheckBusy || diagnosticsLoading ? "Mengecek..." : "Cek Ulang Semua"}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={checkingNow}
-                  onClick={() => void handleCheckNow()}
-                  className="btn-secondary inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-xs font-bold disabled:opacity-50"
-                >
-                  {checkingNow ? "Mengecek..." : "Evaluasi Jadwal"}
-                </button>
+                  {unifiedChecks.map((check) => {
+                    const dotColor =
+                      check.status === "ok"
+                        ? "bg-[var(--pastel-green-fg)]"
+                        : check.status === "warning"
+                          ? "bg-[var(--pastel-amber-fg)]"
+                          : "bg-[var(--pastel-red-fg)]";
+                    const rowBg =
+                      check.status === "ok"
+                        ? "bg-[var(--bg-canvas)]"
+                        : check.status === "warning"
+                          ? "bg-[var(--pastel-amber-bg)]"
+                          : "bg-[var(--pastel-red-bg)]";
+                    const badgeToneClass =
+                      check.status === "ok"
+                        ? "text-[var(--pastel-green-fg)]"
+                        : check.status === "warning"
+                          ? "text-[var(--pastel-amber-fg)]"
+                          : "text-[var(--pastel-red-fg)]";
+                    return (
+                      <div
+                        key={check.label}
+                        className={`flex items-start gap-2.5 rounded-2xl border-2 border-[var(--border-ink)] px-3.5 py-3 ${rowBg}`}
+                      >
+                        <span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${dotColor}`} aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <p className="text-xs font-extrabold text-[var(--ink-primary)]">{check.label}</p>
+                            {check.badgeText ? (
+                              <span
+                                className={`rounded-full border border-[var(--border-ink)] bg-[var(--surface-white)] px-2 py-0.5 text-[10px] font-extrabold ${badgeToneClass}`}
+                              >
+                                {check.badgeText}
+                              </span>
+                            ) : check.actionLabel && check.onAction ? (
+                              <button
+                                type="button"
+                                onClick={check.onAction}
+                                className="btn-secondary rounded-full px-2.5 py-1 text-[10px] font-bold"
+                              >
+                                {check.actionLabel}
+                              </button>
+                            ) : null}
+                          </div>
+                          <p className="mt-1 text-[11px] font-medium leading-relaxed text-[var(--ink-secondary)]">
+                            {check.detail}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  <div className="flex flex-col gap-2 pt-2 sm:flex-row">
+                    <button
+                      type="button"
+                      disabled={healthCheckBusy || diagnosticsLoading}
+                      onClick={() => void handleRunHealthCheck()}
+                      className="btn-hero inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-extrabold disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${healthCheckBusy || diagnosticsLoading ? "animate-spin" : ""}`}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
+                      <span>{healthCheckBusy || diagnosticsLoading ? "Mengecek..." : "Cek Ulang Semua"}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={checkingNow}
+                      onClick={() => void handleCheckNow()}
+                      className="btn-secondary inline-flex min-h-[44px] items-center justify-center rounded-full px-4 text-xs font-bold disabled:opacity-50"
+                    >
+                      {checkingNow ? "Mengecek..." : "Evaluasi Jadwal"}
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
+          );
+        })()
       ) : null}
 
       {/* Bottom Sheet / Modal: Hubungkan Scheduler Otomatis */}

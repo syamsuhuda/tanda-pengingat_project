@@ -56,7 +56,7 @@ const MAX_JSON_BODY_BYTES = 64 * 1024; // 64 KB batas aman payload JSON
 export function withNoStore<T>(response: NextResponse<T>): NextResponse<T> {
   response.headers.set(
     "Cache-Control",
-    "no-store, no-cache, must-revalidate, proxy-revalidate",
+    "no-store, no-cache, must-revalidate, max-age=0",
   );
   return response;
 }

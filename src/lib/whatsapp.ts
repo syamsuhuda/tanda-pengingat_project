@@ -1,7 +1,10 @@
 export interface WhatsAppGatewayHealth {
   configured: boolean;
   ok: boolean;
-  status: "connected" | "pairing" | "disconnected" | "unconfigured" | "error";
+  paused: boolean;
+  outboundEnabled: boolean;
+  healthState: "ok" | "paused" | "error";
+  status: "connected" | "paused" | "pairing" | "disconnected" | "unconfigured" | "error";
   label: string;
   detail: string;
   uptimeSec: number | null;
@@ -15,6 +18,7 @@ export interface WhatsAppSendResult {
   to: string;
   messageId?: string;
   mentionedCount?: number;
+  paused?: boolean;
   error?: string;
 }
 
@@ -153,15 +157,44 @@ export function isWhatsAppConfigured(): boolean {
   return getWhatsAppConfig() !== null;
 }
 
+function formatGatewayUptimeShort(uptimeSec: number | null): string | null {
+  if (uptimeSec === null || uptimeSec < 0) return null;
+  const totalMinutes = Math.floor(uptimeSec / 60);
+  if (totalMinutes < 1) return `${uptimeSec} dtk`;
+  const hours = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  if (hours === 0) return `${mins} mnt`;
+  if (mins === 0) return `${hours} jam`;
+  return `${hours} jam ${mins} mnt`;
+}
+
+function buildConnectedMetricsDetail(uptimeSec: number | null, memoryMb: number | null): string {
+  const parts: string[] = [];
+  const uptimeText = formatGatewayUptimeShort(uptimeSec);
+  if (uptimeText) parts.push(`Uptime ${uptimeText}`);
+  if (memoryMb !== null) parts.push(`RAM ${memoryMb} MB`);
+  return parts.length > 0 ? parts.join(" · ") : "Terhubung";
+}
+
+function parseFiniteNumber(raw: unknown): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return raw;
+  }
+  return null;
+}
+
 export async function getWhatsAppGatewayHealth(): Promise<WhatsAppGatewayHealth> {
   const config = getWhatsAppConfig();
   if (!config) {
     return {
       configured: false,
       ok: false,
+      paused: false,
+      outboundEnabled: true,
+      healthState: "error",
       status: "unconfigured",
       label: "Belum Dikonfigurasi",
-      detail: "Variabel WA_GATEWAY_URL atau WA_API_KEY belum diatur di server.",
+      detail: "WA_GATEWAY_URL / WA_API_KEY belum diatur.",
       uptimeSec: null,
       connectedAt: null,
       memoryMb: null,
@@ -173,16 +206,19 @@ export async function getWhatsAppGatewayHealth(): Promise<WhatsAppGatewayHealth>
     const response = await fetch(`${config.baseUrl}/health`, {
       method: "GET",
       cache: "no-store",
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(4500),
     });
 
     if (!response.ok) {
       return {
         configured: true,
         ok: false,
+        paused: false,
+        outboundEnabled: true,
+        healthState: "error",
         status: "error",
-        label: "Gateway Bermasalah",
-        detail: `WhatsApp Gateway merespons HTTP ${response.status}.`,
+        label: "Terputus",
+        detail: `Gateway error (HTTP ${response.status})`,
         uptimeSec: null,
         connectedAt: null,
         memoryMb: null,
@@ -195,41 +231,82 @@ export async function getWhatsAppGatewayHealth(): Promise<WhatsAppGatewayHealth>
       status?: unknown;
       lastError?: unknown;
       uptimeSec?: unknown;
+      uptimeSeconds?: unknown;
+      uptime?: unknown;
       connectedAt?: unknown;
       memoryMb?: unknown;
+      memory?: { rssMb?: unknown } | null;
+      outboundEnabled?: unknown;
+      botState?: { outboundEnabled?: unknown } | null;
     };
 
-    const gatewayStatus = typeof payload.status === "string" ? payload.status.toLowerCase() : "unknown";
-    const isConnected = payload.ok === true && gatewayStatus === "connected";
+    const gatewayStatus =
+      typeof payload.status === "string" ? payload.status.trim().toLowerCase() : "unknown";
+    const isConnected = gatewayStatus === "connected" && payload.ok !== false;
+    const isConflict = gatewayStatus === "conflict";
     const isPairing =
       gatewayStatus === "pairing" ||
       gatewayStatus === "connecting" ||
       gatewayStatus === "qr" ||
       gatewayStatus === "waiting_qr";
-    const uptimeSec =
-      typeof payload.uptimeSec === "number" && Number.isFinite(payload.uptimeSec)
-        ? Math.max(0, Math.floor(payload.uptimeSec))
-        : null;
+
+    const rawOutbound =
+      payload.botState && typeof payload.botState === "object"
+        ? payload.botState.outboundEnabled
+        : payload.outboundEnabled;
+    // Perlakukan undefined sebagai true demi backward compatibility.
+    const outboundEnabled = rawOutbound === false ? false : true;
+
+    const rawUptime =
+      parseFiniteNumber(payload.uptimeSec) ??
+      parseFiniteNumber(payload.uptimeSeconds) ??
+      parseFiniteNumber(payload.uptime);
+    const uptimeSec = rawUptime !== null ? Math.max(0, Math.floor(rawUptime)) : null;
+
     const connectedAt = typeof payload.connectedAt === "string" ? payload.connectedAt : null;
-    const memoryMb =
-      typeof payload.memoryMb === "number" && Number.isFinite(payload.memoryMb)
-        ? Math.round(payload.memoryMb)
-        : null;
+
+    const rawMemory =
+      parseFiniteNumber(payload.memoryMb) ??
+      (payload.memory && typeof payload.memory === "object"
+        ? parseFiniteNumber(payload.memory.rssMb)
+        : null);
+    const memoryMb = rawMemory !== null ? Math.max(0, Math.round(rawMemory)) : null;
+
     const lastError =
       typeof payload.lastError === "string" && payload.lastError.trim()
-        ? sanitizeGatewayErrorMessage(payload.lastError, "Gangguan koneksi WhatsApp.")
+        ? sanitizeGatewayErrorMessage(payload.lastError, "Koneksi WA terputus")
         : null;
+
+    if (isConnected && !outboundEnabled) {
+      return {
+        configured: true,
+        ok: false,
+        paused: true,
+        outboundEnabled: false,
+        healthState: "paused",
+        status: "paused",
+        label: "Dijeda",
+        detail:
+          memoryMb !== null
+            ? `Dijeda via /bot off · RAM ${memoryMb} MB`
+            : "Dijeda via /bot off",
+        uptimeSec,
+        connectedAt,
+        memoryMb,
+        lastError: null,
+      };
+    }
 
     if (isConnected) {
       return {
         configured: true,
         ok: true,
+        paused: false,
+        outboundEnabled: true,
+        healthState: "ok",
         status: "connected",
         label: "Terhubung",
-        detail:
-          uptimeSec !== null
-            ? `WhatsApp Gateway aktif dan siap kirim (uptime ${Math.floor(uptimeSec / 60)} mnt).`
-            : "WhatsApp Gateway aktif dan siap kirim.",
+        detail: buildConnectedMetricsDetail(uptimeSec, memoryMb),
         uptimeSec,
         connectedAt,
         memoryMb,
@@ -237,13 +314,36 @@ export async function getWhatsAppGatewayHealth(): Promise<WhatsAppGatewayHealth>
       };
     }
 
+    if (isConflict) {
+      return {
+        configured: true,
+        ok: false,
+        paused: false,
+        outboundEnabled,
+        healthState: "error",
+        status: "disconnected",
+        label: "Terputus",
+        detail: "Sesi konflik (440)",
+        uptimeSec,
+        connectedAt,
+        memoryMb,
+        lastError: lastError ?? "Sesi konflik (440)",
+      };
+    }
+
     if (isPairing) {
       return {
         configured: true,
         ok: false,
+        paused: false,
+        outboundEnabled,
+        healthState: "error",
         status: "pairing",
-        label: "Menunggu Pairing",
-        detail: "Bot WhatsApp sedang menunggu pairing / scan QR di VPS.",
+        label: "Terputus",
+        detail:
+          gatewayStatus === "connecting"
+            ? "Menyambungkan ke WhatsApp..."
+            : "Menunggu scan QR / pairing",
         uptimeSec,
         connectedAt,
         memoryMb,
@@ -254,11 +354,12 @@ export async function getWhatsAppGatewayHealth(): Promise<WhatsAppGatewayHealth>
     return {
       configured: true,
       ok: false,
+      paused: false,
+      outboundEnabled,
+      healthState: "error",
       status: "disconnected",
       label: "Terputus",
-      detail: lastError
-        ? `Bot WhatsApp belum terhubung (${lastError}).`
-        : `Status gateway saat ini: ${gatewayStatus}.`,
+      detail: lastError ?? "Koneksi WA terputus",
       uptimeSec,
       connectedAt,
       memoryMb,
@@ -270,15 +371,16 @@ export async function getWhatsAppGatewayHealth(): Promise<WhatsAppGatewayHealth>
     return {
       configured: true,
       ok: false,
+      paused: false,
+      outboundEnabled: true,
+      healthState: "error",
       status: "error",
-      label: isTimeout ? "Timeout" : "Tidak Terjangkau",
-      detail: isTimeout
-        ? "Koneksi ke WhatsApp Gateway timeout (> 8 detik)."
-        : sanitizeGatewayErrorMessage(error, "Gagal menghubungi WhatsApp Gateway."),
+      label: "Terputus",
+      detail: isTimeout ? "Gateway tidak merespons" : "Gateway tidak terjangkau",
       uptimeSec: null,
       connectedAt: null,
       memoryMb: null,
-      lastError: isTimeout ? "Request timeout" : "Network error",
+      lastError: isTimeout ? "Gateway tidak merespons" : "Network error",
     };
   }
 }
@@ -575,6 +677,9 @@ export async function sendWhatsAppMessage(
       messageId?: unknown;
       id?: unknown;
       mentionedCount?: unknown;
+      paused?: unknown;
+      outboundEnabled?: unknown;
+      code?: unknown;
       error?: unknown;
       message?: unknown;
     } | null = null;
@@ -584,6 +689,9 @@ export async function sendWhatsAppMessage(
         messageId?: unknown;
         id?: unknown;
         mentionedCount?: unknown;
+        paused?: unknown;
+        outboundEnabled?: unknown;
+        code?: unknown;
         error?: unknown;
         message?: unknown;
       };
@@ -596,9 +704,17 @@ export async function sendWhatsAppMessage(
         (typeof bodyData?.error === "string" && bodyData.error) ||
         (typeof bodyData?.message === "string" && bodyData.message) ||
         `Gateway mengembalikan status HTTP ${response.status}.`;
+      const serverCode = typeof bodyData?.code === "string" ? bodyData.code.toLowerCase() : "";
+      const isPausedRejection =
+        bodyData?.paused === true ||
+        bodyData?.outboundEnabled === false ||
+        serverCode.includes("paused") ||
+        serverCode.includes("outbound_disabled") ||
+        /\/bot\s*off|paused|dijeda|outbound\s*(is\s*)?disabled/i.test(serverErr);
       return {
         ok: false,
         to: targetRecipient,
+        ...(isPausedRejection ? { paused: true } : {}),
         error: sanitizeGatewayErrorMessage(serverErr, "Gagal mengirim pesan melalui WhatsApp Gateway."),
       };
     }

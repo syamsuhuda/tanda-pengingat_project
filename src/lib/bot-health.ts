@@ -97,15 +97,15 @@ export function evaluateBotHealth(input: EvaluateBotHealthInput): BotHealthSumma
         label: "Server & Redis",
         detail:
           typeof input.redisLatencyMs === "number"
-            ? `Terhubung (${input.redisLatencyMs} ms)`
-            : "Terhubung normal",
+            ? `${input.redisLatencyMs} ms`
+            : "Terhubung",
         latencyMs: input.redisLatencyMs ?? null,
       }
     : {
         ok: false,
         status: "error",
         label: "Server & Redis",
-        detail: "Koneksi ke Upstash Redis gagal.",
+        detail: "Koneksi Redis gagal.",
         latencyMs: null,
       };
 
@@ -130,7 +130,8 @@ export function evaluateBotHealth(input: EvaluateBotHealthInput): BotHealthSumma
         };
 
   const pingAge = input.cronHealth.minutesSinceLastPing;
-  const sourceLabel = input.cronHealth.source ? ` (${input.cronHealth.source})` : "";
+  const viaSource = input.cronHealth.source ? ` via ${input.cronHealth.source}` : "";
+  const ageText = pingAge === 0 ? "baru saja" : `${pingAge} mnt lalu`;
   let schedulerCheck: BotHealthCheckItem;
 
   if (input.cronHealth.status === "never" || pingAge === null) {
@@ -138,31 +139,28 @@ export function evaluateBotHealth(input: EvaluateBotHealthInput): BotHealthSumma
       ok: false,
       status: "error",
       label: "Scheduler Otomatis",
-      detail: "Belum pernah memanggil server sama sekali.",
+      detail: "Belum ada ping scheduler",
     };
   } else if (pingAge > SCHEDULER_DELAYED_MAX_AGE_MINUTES) {
     schedulerCheck = {
       ok: false,
       status: "error",
       label: "Scheduler Otomatis",
-      detail: `Terakhir aktif ${pingAge} menit lalu${sourceLabel} (batas > ${SCHEDULER_DELAYED_MAX_AGE_MINUTES} mnt).`,
+      detail: `Terhenti${viaSource} · ${ageText}`,
     };
   } else if (pingAge > SCHEDULER_HEALTHY_MAX_AGE_MINUTES) {
     schedulerCheck = {
       ok: false,
       status: "warning",
       label: "Scheduler Otomatis",
-      detail: `Sedikit lambat · terakhir ${pingAge} menit lalu${sourceLabel}.`,
+      detail: `Lambat${viaSource} · ${ageText}`,
     };
   } else {
     schedulerCheck = {
       ok: true,
       status: "ok",
       label: "Scheduler Otomatis",
-      detail:
-        pingAge === 0
-          ? `Aktif${sourceLabel} · baru saja`
-          : `Aktif${sourceLabel} · ${pingAge} mnt lalu`,
+      detail: `Aktif${viaSource} · ${ageText}`,
     };
   }
 
@@ -177,7 +175,7 @@ export function evaluateBotHealth(input: EvaluateBotHealthInput): BotHealthSumma
         ok: true,
         status: "ok",
         label: "Layanan Email / SMTP",
-        detail: "Siap mengirim email tanpa kendala.",
+        detail: "Gmail",
       };
 
   const checks = {
@@ -308,7 +306,7 @@ export function evaluateBotHealth(input: EvaluateBotHealthInput): BotHealthSumma
     state: "active",
     label: "Bot Aktif",
     severity: "ok",
-    summary: "Seluruh sistem sehat dan siap mengirim tepat waktu.",
+    summary: "Semua layanan normal.",
     detail: `${schedulerCheck.detail} · ${scheduleCheck.detail}`,
     checkedAt,
     checks,

@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertCircle, Loader2, Mail, MessageCircle, Send, X } from "lucide-react";
+import { AlertCircle, AlertTriangle, Loader2, Mail, MessageCircle, Send, X } from "lucide-react";
 import type { AttendanceIcsConfig, NotificationChannel } from "@/lib/types";
+
+export type WaGatewayHealthState = "ok" | "paused" | "error";
 
 interface ManualTriggerModalProps {
   open: boolean;
@@ -11,6 +13,7 @@ interface ManualTriggerModalProps {
   recipientEmail: string;
   recipientWhatsapp?: string;
   recipientChannel?: NotificationChannel;
+  waGatewayState?: WaGatewayHealthState | null;
   waGatewayOk?: boolean | null;
   waGatewayLabel?: string;
   defaultSenderName: string;
@@ -19,7 +22,10 @@ interface ManualTriggerModalProps {
   icsConfig: AttendanceIcsConfig;
   onClose: () => void;
   onSent: () => Promise<void>;
+  onWaPausedDetected?: () => void;
 }
+
+const WA_PAUSED_ERROR_PATTERN = /\/bot\s*off|\bpaused\b|dijeda|outbound\s*(is\s*)?disabled/i;
 
 export function ManualTriggerModal({
   open,
@@ -28,6 +34,7 @@ export function ManualTriggerModal({
   recipientEmail,
   recipientWhatsapp,
   recipientChannel = "email",
+  waGatewayState = null,
   waGatewayOk = null,
   waGatewayLabel,
   defaultSenderName,
@@ -36,7 +43,10 @@ export function ManualTriggerModal({
   icsConfig,
   onClose,
   onSent,
+  onWaPausedDetected,
 }: ManualTriggerModalProps) {
+  const resolvedWaState: WaGatewayHealthState | null =
+    waGatewayState ?? (waGatewayOk === null ? null : waGatewayOk ? "ok" : "error");
   const [note, setNote] = useState(activeCustomMessage ?? "");
   const [noteTouched, setNoteTouched] = useState(false);
   const [overrideSenderOpen, setOverrideSenderOpen] = useState(false);
@@ -115,6 +125,7 @@ export function ManualTriggerModal({
     try {
       const response = await fetch("/api/attendance/trigger", {
         method: "POST",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           customNote: note.trim() || undefined,
@@ -132,19 +143,52 @@ export function ManualTriggerModal({
       const body = (await response.json()) as {
         ok: boolean;
         message?: string;
+        data?: {
+          channels?: {
+            whatsapp?: {
+              ok?: boolean;
+              paused?: boolean;
+              skipped?: boolean;
+              error?: string;
+            };
+          };
+        };
       };
+
+      const waChannelResult = body.data?.channels?.whatsapp;
+      const waPausedDetected =
+        channel !== "email" &&
+        Boolean(
+          waChannelResult?.paused === true ||
+            (waChannelResult &&
+              !waChannelResult.skipped &&
+              !waChannelResult.ok &&
+              WA_PAUSED_ERROR_PATTERN.test(
+                `${waChannelResult.error ?? ""} ${body.message ?? ""}`,
+              )) ||
+            (!response.ok && WA_PAUSED_ERROR_PATTERN.test(body.message ?? "")),
+        );
+
+      if (waPausedDetected) {
+        onWaPausedDetected?.();
+      }
 
       if (!response.ok || !body.ok) {
         setFeedback({
           type: "error",
-          text: body.message ?? "Gagal mengirim pengingat manual.",
+          text: waPausedDetected
+            ? "WA lagi dijeda via /bot off. Ketik /bot on di WA dulu, atau kirim lewat Email saja."
+            : (body.message ?? "Gagal mengirim pengingat manual."),
         });
         return;
       }
 
       setFeedback({
         type: "success",
-        text: body.message ?? `Pengingat udah terkirim ke ${recipientName}!`,
+        text:
+          response.status === 207 && waPausedDetected
+            ? "Email terkirim, tapi WA tertahan karena sedang dijeda via /bot off."
+            : (body.message ?? `Pengingat udah terkirim ke ${recipientName}!`),
       });
       await onSent();
       setTimeout(() => {
@@ -306,15 +350,23 @@ export function ManualTriggerModal({
                             Default
                           </span>
                         ) : null}
-                        {opt.showWaBadge && waGatewayOk !== null ? (
+                        {opt.showWaBadge && resolvedWaState !== null ? (
                           <span
                             className={`rounded-full border border-[var(--border-ink)] px-2 py-0.5 text-[10px] font-extrabold ${
-                              waGatewayOk
+                              resolvedWaState === "ok"
                                 ? "bg-[var(--pastel-green-bg)] text-[var(--pastel-green-fg)]"
-                                : "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)]"
+                                : resolvedWaState === "paused"
+                                  ? "bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)]"
+                                  : "bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)]"
                             }`}
                           >
-                            {waGatewayOk ? "Terhubung" : waGatewayLabel ?? "Terputus"}
+                            {resolvedWaState === "ok"
+                              ? "Terhubung"
+                              : resolvedWaState === "paused"
+                                ? "Dijeda (/bot off)"
+                                : waGatewayLabel === "Belum Dikonfigurasi"
+                                  ? "Belum Dikonfigurasi"
+                                  : "Terputus"}
                           </span>
                         ) : null}
                       </div>
@@ -330,10 +382,6 @@ export function ManualTriggerModal({
             {!recipientWhatsapp ? (
               <p className="text-xs font-semibold text-[var(--pastel-amber-fg)]">
                 Isi nomor WhatsApp di Pengaturan Bot &gt; Identitas biar bisa kirim lewat WA.
-              </p>
-            ) : waGatewayOk === false ? (
-              <p className="text-xs font-semibold text-[var(--pastel-amber-fg)]">
-                Perhatian: WA Gateway lagi terputus, pengiriman WhatsApp berisiko gagal.
               </p>
             ) : null}
           </div>
@@ -427,6 +475,34 @@ export function ManualTriggerModal({
                 <Mail className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
               )}
               <span>{feedback.text}</span>
+            </div>
+          ) : null}
+
+          {Boolean(recipientWhatsapp) &&
+          (channel === "whatsapp" || channel === "both") &&
+          (resolvedWaState === "paused" || resolvedWaState === "error") ? (
+            <div
+              role="status"
+              className={`flex items-start gap-2 rounded-2xl border-2 px-3.5 py-2.5 text-xs font-bold leading-relaxed ${
+                resolvedWaState === "paused"
+                  ? "border-[var(--border-ink)] bg-[var(--pastel-amber-bg)] text-[var(--pastel-amber-fg)] dark:border-[#FBBF24]/50"
+                  : "border-[var(--border-ink)] bg-[var(--pastel-red-bg)] text-[var(--pastel-red-fg)] dark:border-[#F87171]/50"
+              }`}
+            >
+              {resolvedWaState === "paused" ? (
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+              ) : (
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.2} aria-hidden="true" />
+              )}
+              <span>
+                {resolvedWaState === "paused"
+                  ? channel === "whatsapp"
+                    ? "WA lagi dijeda via /bot off. Ketik /bot on di WA dulu, atau kirim lewat Email saja."
+                    : "WA lagi dijeda via /bot off. Email tetap bisa terkirim, tapi WA akan tertahan sampai /bot on."
+                  : channel === "whatsapp"
+                    ? "WA Gateway lagi terputus. Cek diagnosa bot dulu, atau kirim lewat Email saja."
+                    : "WA Gateway lagi terputus. Email tetap bisa terkirim, tapi WA kemungkinan gagal."}
+              </span>
             </div>
           ) : null}
 
