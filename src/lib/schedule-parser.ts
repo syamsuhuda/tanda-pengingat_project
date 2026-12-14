@@ -1,4 +1,5 @@
 import * as XLSX from "xlsx";
+import { z } from "zod";
 import { getGeminiConfig } from "./env";
 import {
   extractRowNumberDigits,
@@ -7,16 +8,28 @@ import {
   scoreNameMatch,
 } from "./schedule-matcher";
 import {
-  GeminiScheduleParseSchema,
+  EXTRA_ROLE_COLORS,
   normalizeShiftCode,
   type ExtraRoleColor,
   type GeminiScheduleParseResult,
+  type ImageOrientation,
   type ScheduleDayEntry,
   type ScheduleLegendItem,
   type ScheduleProfile,
 } from "./schedule-schema";
 import { getDaysInYyyyMm, normalizeDaysForMonth } from "./schedule-store";
 import { getTodayWibDate, getWibDayOfWeekFromYmd } from "./timezone";
+
+export const PARSER_SCHEMA_VERSION = "v2-compact-neon";
+
+export interface GeminiUsageStats {
+  promptTokens: number;
+  outputTokens: number;
+  thinkingTokens: number;
+  totalTokens: number;
+  apiCalls: number;
+  modelsUsed: string[];
+}
 
 export interface ScheduleDraftResult {
   month: string;
@@ -248,96 +261,204 @@ export function parseExcelScheduleBuffer(
   };
 }
 
-const GEMINI_RESPONSE_SCHEMA = {
+const COMPACT_ORIENTATION_MAP: Record<"u" | "cw" | "ccw" | "180", ImageOrientation> = {
+  u: "upright",
+  cw: "rotated_90_cw",
+  ccw: "rotated_90_ccw",
+  "180": "rotated_180",
+};
+
+const COMPACT_GEMINI_RESPONSE_SCHEMA = {
   type: "OBJECT",
   properties: {
-    imageOrientation: {
+    o: {
       type: "STRING",
-      enum: ["upright", "rotated_90_cw", "rotated_90_ccw", "rotated_180"],
+      enum: ["u", "cw", "ccw", "180"],
     },
-    detectedMonth: { type: "INTEGER", nullable: true },
-    detectedYear: { type: "INTEGER", nullable: true },
-    detectedRoster: {
+    y: { type: "INTEGER", nullable: true },
+    m: { type: "INTEGER", nullable: true },
+    f: { type: "BOOLEAN" },
+    r: { type: "STRING", nullable: true },
+    n: { type: "STRING", nullable: true },
+    p: { type: "STRING", nullable: true },
+    a: { type: "STRING", nullable: true },
+    b: { type: "STRING", nullable: true },
+    l: { type: "INTEGER", nullable: true },
+    h: { type: "STRING", nullable: true },
+    s: {
       type: "ARRAY",
       items: {
         type: "OBJECT",
         properties: {
-          rowNumber: { type: "STRING" },
-          name: { type: "STRING" },
-          nip: { type: "STRING", nullable: true },
+          d: { type: "INTEGER" },
+          v: { type: "STRING" },
         },
-        required: ["rowNumber", "name", "nip"],
+        required: ["d", "v"],
       },
     },
-    matchedRowNumber: { type: "STRING", nullable: true },
-    matchedRowName: { type: "STRING", nullable: true },
-    matchedRowNip: { type: "STRING", nullable: true },
-    matchedRowFound: { type: "BOOLEAN" },
-    neighborRowAboveName: { type: "STRING", nullable: true },
-    neighborRowBelowName: { type: "STRING", nullable: true },
-    reportedOffTotal: { type: "INTEGER", nullable: true },
-    firstDayOfMonthHeader: { type: "STRING", nullable: true },
-    rawShiftSequence: { type: "STRING" },
-    legend: {
+    x: {
       type: "ARRAY",
       items: {
         type: "OBJECT",
         properties: {
-          color: { type: "STRING" },
-          label: { type: "STRING" },
-        },
-        required: ["color", "label"],
-      },
-    },
-    entries: {
-      type: "ARRAY",
-      items: {
-        type: "OBJECT",
-        properties: {
-          day: { type: "INTEGER" },
-          headerDayAbbr: { type: "STRING", nullable: true },
-          shift: { type: "STRING" },
-          extraRole: { type: "STRING", nullable: true },
-          extraRoleColor: {
+          d: { type: "INTEGER" },
+          t: { type: "STRING" },
+          c: {
             type: "STRING",
             enum: ["pink", "blue", "teal", "amber", "purple", "none"],
           },
-          confidence: {
-            type: "STRING",
-            enum: ["high", "medium", "low"],
-          },
-          hasHandwrittenRevision: { type: "BOOLEAN" },
         },
-        required: [
-          "day",
-          "headerDayAbbr",
-          "shift",
-          "extraRole",
-          "extraRoleColor",
-          "confidence",
-          "hasHandwrittenRevision",
-        ],
+        required: ["d", "t", "c"],
+      },
+    },
+    u: {
+      type: "ARRAY",
+      items: { type: "INTEGER" },
+    },
+    w: {
+      type: "ARRAY",
+      items: { type: "INTEGER" },
+    },
+    g: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          c: { type: "STRING" },
+          l: { type: "STRING" },
+        },
+        required: ["c", "l"],
+      },
+    },
+    c: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          r: { type: "STRING" },
+          n: { type: "STRING" },
+        },
+        required: ["r", "n"],
       },
     },
   },
-  required: [
-    "imageOrientation",
-    "detectedMonth",
-    "detectedYear",
-    "detectedRoster",
-    "matchedRowNumber",
-    "matchedRowName",
-    "matchedRowNip",
-    "matchedRowFound",
-    "neighborRowAboveName",
-    "neighborRowBelowName",
-    "reportedOffTotal",
-    "firstDayOfMonthHeader",
-    "rawShiftSequence",
-    "legend",
-    "entries",
-  ],
+  required: ["o", "y", "m", "f", "r", "n", "p", "a", "b", "l", "h", "s", "x", "u", "w", "g", "c"],
 } as const;
+
+const CompactGeminiResponseSchema = z.object({
+  o: z.enum(["u", "cw", "ccw", "180"]).optional().default("u"),
+  y: z.number().int().min(2020).max(2040).nullable(),
+  m: z.number().int().min(1).max(12).nullable(),
+  f: z.boolean(),
+  r: z.string().nullable().optional().default(null),
+  n: z.string().nullable(),
+  p: z.string().nullable().optional().default(null),
+  a: z.string().nullable().optional().default(null),
+  b: z.string().nullable().optional().default(null),
+  l: z.number().int().min(0).max(31).nullable(),
+  h: z.string().nullable().optional().default(null),
+  s: z
+    .array(
+      z.object({
+        d: z.number().int().min(1).max(31),
+        v: z.string(),
+      }),
+    )
+    .default([]),
+  x: z
+    .array(
+      z.object({
+        d: z.number().int().min(1).max(31),
+        t: z.string(),
+        c: z.enum(EXTRA_ROLE_COLORS).optional().default("none"),
+      }),
+    )
+    .optional()
+    .default([]),
+  u: z.array(z.number().int().min(1).max(31)).optional().default([]),
+  w: z.array(z.number().int().min(1).max(31)).optional().default([]),
+  g: z
+    .array(
+      z.object({
+        c: z.string(),
+        l: z.string(),
+      }),
+    )
+    .optional()
+    .default([]),
+  c: z
+    .array(
+      z.object({
+        r: z.string(),
+        n: z.string(),
+      }),
+    )
+    .optional()
+    .default([]),
+});
+
+type CompactGeminiResponse = z.infer<typeof CompactGeminiResponseSchema>;
+
+function expandCompactGeminiResult(compact: CompactGeminiResponse): GeminiScheduleParseResult {
+  const extraMap = new Map<number, { text: string; color: ExtraRoleColor }>();
+  for (const item of compact.x) {
+    const trimmed = item.t.trim();
+    if (trimmed) {
+      extraMap.set(item.d, { text: trimmed, color: item.c });
+    }
+  }
+
+  const uncertainSet = new Set<number>(compact.u);
+  const handwrittenSet = new Set<number>(compact.w);
+  const dedupedShifts = new Map<number, string>();
+  for (const item of compact.s) {
+    dedupedShifts.set(item.d, item.v);
+  }
+
+  const sortedDays = Array.from(dedupedShifts.keys()).sort((a, b) => a - b);
+  const entries: GeminiScheduleParseResult["entries"] = sortedDays.map((day) => {
+    const rawShift = dedupedShifts.get(day) ?? "";
+    const extra = extraMap.get(day);
+    const hasHandwrittenRevision = handwrittenSet.has(day);
+    const isUncertain = uncertainSet.has(day);
+
+    return {
+      day,
+      headerDayAbbr: day === 1 ? compact.h : null,
+      shift: rawShift,
+      extraRole: extra?.text ?? null,
+      extraRoleColor: extra ? extra.color : "none",
+      confidence: isUncertain || hasHandwrittenRevision ? "low" : "high",
+      hasHandwrittenRevision,
+    };
+  });
+
+  const rawShiftSequence = entries
+    .map((e) => normalizeShiftCode(e.shift) || "-")
+    .join(",");
+
+  return {
+    imageOrientation: COMPACT_ORIENTATION_MAP[compact.o] ?? "upright",
+    detectedMonth: compact.m,
+    detectedYear: compact.y,
+    detectedRoster: compact.c.map((item) => ({
+      rowNumber: item.r,
+      name: item.n,
+      nip: null,
+    })),
+    matchedRowNumber: compact.r,
+    matchedRowName: compact.n,
+    matchedRowNip: compact.p,
+    matchedRowFound: compact.f,
+    neighborRowAboveName: compact.a,
+    neighborRowBelowName: compact.b,
+    reportedOffTotal: compact.l,
+    firstDayOfMonthHeader: compact.h,
+    rawShiftSequence,
+    legend: compact.g.map((item) => ({ color: item.c, label: item.l })),
+    entries,
+  };
+}
 
 function buildGeminiSchedulePrompt(
   profile: ScheduleProfile,
@@ -345,44 +466,28 @@ function buildGeminiSchedulePrompt(
   correctionInstruction?: string,
 ): string {
   const variations = getCoreNameVariations(profile);
-  const aliasesText =
-    variations.length > 0 ? variations.join(" | ") : "(tidak ada alias tambahan)";
-  const targetRowStr =
+  const aliasesText = variations.length > 0 ? variations.join("|") : "-";
+  const rowHint =
     profile.rowNumber !== null && profile.rowNumber !== undefined
-      ? String(profile.rowNumber)
-      : "Tidak dikunci";
-  const monthHint = targetMonth ? `Petunjuk bulan yang sedang dibuka user: ${targetMonth}.` : "";
+      ? `NO=${profile.rowNumber}`
+      : "NO=auto";
 
-  return [
-    "Kamu adalah AI Vision Specialist pembaca tabel Jadwal Dinas Rumah Sakit di Indonesia dengan akurasi sangat tinggi (Document AI).",
-    "Gambar dapat berupa foto kertas jadwal cetak (mungkin melengkung atau ada coretan pulpen revisi), screenshot/foto miring layar laptop (WPS Office / Excel), atau foto yang terputar 90 derajat.",
-    "",
-    "ORIENTASI GAMBAR:",
-    "- Pertama, tentukan imageOrientation ('upright', 'rotated_90_cw', 'rotated_90_ccw', atau 'rotated_180').",
-    "- Jika gambar tampak terputar 90 derajat, tetap baca searah aliran tabel: NO -> NAMA LENGKAP -> NIP -> TANGGAL 1..31 -> Σ Libur.",
-    "",
-    "IDENTITAS TARGET (DUAL-ANCHOR):",
-    `- TARGET_FULL_NAME: "${profile.fullName || "(belum diisi)"}"`,
-    `- TARGET_ALIASES: ${aliasesText}`,
-    `- TARGET_ROW_NUMBER: ${targetRowStr}`,
-    `- TARGET_NIP: "${profile.nip || "Tidak diisi / bisa kosong di kertas"}"`,
-    `- Unit/Ruangan: "${profile.unitName || "(opsional)"}"`,
-    monthHint,
-    "",
-    "PROTOKOL 5 LANGKAH WAJIB:",
-    "1) TRANSKRIPSI ROSTER KIRI (detectedRoster): Baca seluruh daftar baris perawat pada sisi kiri tabel (NO, NAMA LENGKAP, NIP) dari baris pertama sampai terakhir secara jujur sesuai foto.",
-    "2) KUNCI BARIS DUAL-ANCHOR (No. Urut + Verifikasi Nama):",
-    `   - ${profile.rowNumber ? `Karena TARGET_ROW_NUMBER = ${profile.rowNumber}, periksa PERTAMA KALI baris dengan kolom NO = ${profile.rowNumber}. Baca nama yang tercetak di sebelahnya. Jika cocok dengan TARGET_FULL_NAME / TARGET_ALIASES (abaikan huruf besar/kecil, tanda baca, dan gelar seperti Ns., S.Kep, A.Md.Kep, STr.Kep), KUNCI baris tersebut!` : "Karena TARGET_ROW_NUMBER tidak dikunci, cari di seluruh detectedRoster baris yang paling cocok secara ketat dengan TARGET_FULL_NAME, TARGET_ALIASES, atau TARGET_NIP."}`,
-    `   - ${profile.rowNumber ? `Jika nama di baris NO = ${profile.rowNumber} ternyata milik orang lain (urutan bergeser), JANGAN mengambil jadwal orang lain! Cari di seluruh detectedRoster baris mana yang namanya benar-benar cocok dengan TARGET_FULL_NAME / TARGET_ALIASES.` : ""}`,
-    "   - LARANGAN KERAS HALUSINASI: Jika tidak ada baris di detectedRoster yang namanya benar-benar cocok dengan target, WAJIB set matchedRowFound: false, matchedRowNumber: null, matchedRowName: null, dan entries: []. DILARANG mengarang baris atau menebak baris perawat lain!",
-    "   - matchedRowName WAJIB disalin PERSIS seperti yang tercetak di foto (JANGAN copy-paste dari prompt).",
-    "3) KUNCI GARIS HORIZONTAL DENGAN BARIS TETANGGA: Catat neighborRowAboveName (1 baris di atas target) dan neighborRowBelowName (1 baris di bawah target) agar mata tetap di 1 jalur horizontal dari tanggal 1 sampai terakhir (perhatikan celah baris kosong antar tim).",
-    "4) BACA Σ LIBUR & TELUSURI 31 KOLOM SEL DEMI SEL: Baca angka paling kanan Σ Libur ke reportedOffTotal, lalu salin setiap sel tanggal 1..30/31 ke rawShiftSequence (dipisah koma) dan entries. Perhatikan SEMUA kode shift valid: P, S, M, L, C, T, MN, atau '' jika kosong. JANGAN mengabaikan huruf S dan JANGAN mengarang pola berulang! Bedakan warna latar kolom NIP (abaikan) dengan warna latar sel tanggal (pink/magenta = PJ Shift, biru/cyan/toska = Tim Code Blue / Oncall sesuai legenda).",
-    "5) CEK SILANG MANDIRI: Cocokkan jumlah 'L' pada transkripsimu dengan reportedOffTotal, dan pastikan matchedRowName adalah teks asli dari foto.",
-    correctionInstruction ? `\nINSTRUKSI KOREKSI KHUSUS:\n${correctionInstruction}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const lines = [
+    "OCR tabel Jadwal Dinas RS (Indonesia). Ekstrak HANYA 1 baris target.",
+    `Target: nama="${profile.fullName || "-"}", alias="${aliasesText}", ${rowHint}, nip="${profile.nip || "-"}", unit="${profile.unitName || "-"}"${targetMonth ? `, bulan=${targetMonth}` : ""}.`,
+    "Aturan:",
+    "1. Tentukan orientasi o (u/cw/ccw/180). Cari baris target (abaikan gelar Ns./S.Kep/A.Md.Kep & kapitalisasi); jika nomor baris bergeser, prioritaskan nama. Salin nama asli foto ke n. Catat tetangga atas (a) & bawah (b) untuk mengunci lurus kolom.",
+    "2. Jika cocok: f=true, c=[] (JANGAN salin pegawai lain). Jika tidak ketemu: f=false, s=[], isi c=[{r,n}] daftar baris nama di foto tanpa shift.",
+    "3. Baca header angka tgl 1..31 berurutan kiri->kanan agar tidak bergeser 1 hari. Isi h=hari tgl 1 (MG/SN/SL/RB/KM/JM/SB), l=angka kolom Σ Libur.",
+    '4. Isi s=[{d,v}] dengan kode P, S, M, L, C, T, MN, atau "" jika kosong/tak terbaca (JANGAN mengarang). Manfaatkan warna merah/kuning sel bila menandai L/C. Hanya isi x bila sel punya tugas tambahan/warna khusus (pink=PJ Shift, biru/toska=Code Blue/Oncall), u=tgl buram/ragu, w=tgl coretan pulpen, g=legenda warna.',
+    "5. Cek silang jumlah L dengan l sebelum menjawab.",
+  ];
+
+  if (correctionInstruction) {
+    lines.push(`Koreksi: ${correctionInstruction}`);
+  }
+
+  return lines.join("\n");
 }
 
 export class GeminiParseError extends Error {
@@ -405,15 +510,41 @@ function isLiteModel(modelName: string): boolean {
   return modelName.toLowerCase().includes("lite");
 }
 
-function buildGenerationConfig(useThinking: boolean) {
+function isLegacyBudgetThinkingModel(modelName: string): boolean {
+  return /^gemini-2\.5/i.test(modelName.trim());
+}
+
+function buildGenerationConfig(
+  modelName: string,
+  options: { useThinking: boolean; useMediaResolution: boolean },
+) {
+  const thinkingConfig = options.useThinking
+    ? isLegacyBudgetThinkingModel(modelName)
+      ? { thinkingBudget: 768 }
+      : { thinkingLevel: "LOW" }
+    : undefined;
+
   return {
     temperature: 0,
-    topP: 0.95,
-    maxOutputTokens: 8192,
+    maxOutputTokens: 2048,
     responseMimeType: "application/json",
-    responseSchema: GEMINI_RESPONSE_SCHEMA,
-    ...(useThinking ? { thinkingConfig: { thinkingBudget: 2048 } } : {}),
+    responseSchema: COMPACT_GEMINI_RESPONSE_SCHEMA,
+    ...(options.useMediaResolution ? { mediaResolution: "MEDIA_RESOLUTION_HIGH" } : {}),
+    ...(thinkingConfig ? { thinkingConfig } : {}),
   };
+}
+
+function isUnsupportedConfigParamError(errText: string): boolean {
+  return /thinking|media.?resolution|unknown name|cannot find field|not supported|invalid.*config/i.test(
+    errText,
+  );
+}
+
+interface SingleCallUsage {
+  promptTokens: number;
+  outputTokens: number;
+  thinkingTokens: number;
+  totalTokens: number;
 }
 
 async function callGeminiWithDeadline(params: {
@@ -423,11 +554,18 @@ async function callGeminiWithDeadline(params: {
   base64Data: string;
   prompt: string;
   deadlineMs: number;
-}): Promise<{ result: GeminiScheduleParseResult; modelUsed: string }> {
+}): Promise<{
+  result: GeminiScheduleParseResult;
+  modelUsed: string;
+  usage: SingleCallUsage;
+  apiCalls: number;
+}> {
   const { apiKey, candidateModels, mimeType, base64Data, prompt, deadlineMs } = params;
 
   let sawRateLimit = false;
   let sawBusyOrTimeout = false;
+  let sawInvalidOutput = false;
+  let apiCalls = 0;
 
   modelLoop: for (let index = 0; index < candidateModels.length; index += 1) {
     const rawModel = candidateModels[index] ?? "";
@@ -435,8 +573,10 @@ async function callGeminiWithDeadline(params: {
     if (!cleanModel) continue;
 
     const isPrimary = index === 0;
+    const perModelTimeoutCap = index === 0 ? 22_000 : index === 1 ? 16_000 : 12_000;
     const maxAttempts = isPrimary ? 2 : 1;
     let allowThinking = !isLiteModel(cleanModel);
+    let allowMediaResolution = true;
 
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       const remainingMs = deadlineMs - Date.now();
@@ -446,10 +586,14 @@ async function callGeminiWithDeadline(params: {
         break modelLoop;
       }
 
-      const timeoutMs = Math.min(18_000, remainingMs);
+      const timeoutMs = Math.max(3_500, Math.min(perModelTimeoutCap, remainingMs - 1_000));
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cleanModel)}:generateContent`;
 
-      const executeRequest = async (useThinking: boolean): Promise<Response> => {
+      const executeRequest = async (opts: {
+        useThinking: boolean;
+        useMediaResolution: boolean;
+      }): Promise<Response> => {
+        apiCalls += 1;
         const controller = new AbortController();
         const timeoutHandle = setTimeout(() => controller.abort(), timeoutMs);
         try {
@@ -475,7 +619,7 @@ async function callGeminiWithDeadline(params: {
                   ],
                 },
               ],
-              generationConfig: buildGenerationConfig(useThinking),
+              generationConfig: buildGenerationConfig(cleanModel, opts),
             }),
           });
         } finally {
@@ -485,28 +629,59 @@ async function callGeminiWithDeadline(params: {
 
       let response: Response;
       try {
-        response = await executeRequest(allowThinking);
+        response = await executeRequest({
+          useThinking: allowThinking,
+          useMediaResolution: allowMediaResolution,
+        });
 
-        // Graceful Compatibility: jika model mengembalikan 400 saat thinkingConfig aktif, ulangi tanpa thinkingConfig.
-        if (response.status === 400 && allowThinking) {
+        // Graceful parameter compatibility: jika model menolak thinkingConfig/mediaResolution (HTTP 400),
+        // ulangi 1x ke model yang sama tanpa parameter opsional yang tidak didukung.
+        if (response.status === 400 && (allowThinking || allowMediaResolution)) {
           const errPreview = await response.text().catch(() => "");
-          console.warn(
-            `[Gemini Vision] Model ${cleanModel} menolak thinkingConfig (HTTP 400), mengulang tanpa thinkingConfig:`,
-            errPreview.slice(0, 160),
-          );
-          allowThinking = false;
-          if (deadlineMs - Date.now() >= 4_000) {
-            response = await executeRequest(false);
+          if (isUnsupportedConfigParamError(errPreview)) {
+            const mentionsThinking = /thinking/i.test(errPreview);
+            const mentionsMediaRes = /media.?resolution/i.test(errPreview);
+            if (mentionsThinking) allowThinking = false;
+            if (mentionsMediaRes) allowMediaResolution = false;
+            if (!mentionsThinking && !mentionsMediaRes) {
+              allowThinking = false;
+              allowMediaResolution = false;
+            }
+
+            console.warn(
+              `[Gemini Vision] Model ${cleanModel} menolak parameter opsional (HTTP 400), mengulang dengan thinking=${allowThinking} mediaRes=${allowMediaResolution}.`,
+            );
+
+            if (deadlineMs - Date.now() >= 4_000) {
+              response = await executeRequest({
+                useThinking: allowThinking,
+                useMediaResolution: allowMediaResolution,
+              });
+            }
+          } else {
+            // Error 400 permanen (mis. gambar korup / API key tidak valid) -> fail fast tanpa fallback.
+            console.error(
+              `[Gemini Vision] Error klien permanen pada model ${cleanModel} (HTTP 400):`,
+              errPreview.slice(0, 240),
+            );
+            throw new GeminiParseError(
+              "Foto tidak dapat diproses oleh layanan pembaca jadwal. Coba pilih ulang foto yang jelas.",
+              "GEMINI_FATAL_ERROR",
+              400,
+            );
           }
         }
       } catch (err) {
+        if (err instanceof GeminiParseError) {
+          throw err;
+        }
         const isTimeout = err instanceof Error && err.name === "AbortError";
         console.warn(
           `[Gemini Vision] Model ${cleanModel} percobaan ${attempt} gagal (${isTimeout ? "timeout" : "network_error"}).`,
         );
         sawBusyOrTimeout = true;
-        if (isPrimary && attempt < maxAttempts && deadlineMs - Date.now() > 5_500) {
-          await sleep(1_500);
+        if (isPrimary && attempt < maxAttempts && deadlineMs - Date.now() > 24_000) {
+          await sleep(1_200);
           continue;
         }
         break;
@@ -518,7 +693,7 @@ async function callGeminiWithDeadline(params: {
           const errDetail = await response.text().catch(() => "");
           console.error(
             `[Gemini Vision] Error fatal pada model ${cleanModel} (HTTP ${status}):`,
-            errDetail.slice(0, 300),
+            errDetail.slice(0, 240),
           );
           throw new GeminiParseError(
             "Layanan pembaca jadwal belum dapat memproses permintaan ini. Silakan hubungi admin.",
@@ -543,8 +718,8 @@ async function callGeminiWithDeadline(params: {
 
         if (status === 503 || status === 500 || status === 502 || status === 504) {
           sawBusyOrTimeout = true;
-          if (isPrimary && attempt < maxAttempts && deadlineMs - Date.now() > 5_500) {
-            await sleep(1_500);
+          if (isPrimary && attempt < maxAttempts && deadlineMs - Date.now() > 24_000) {
+            await sleep(1_200);
             continue;
           }
           break;
@@ -554,53 +729,87 @@ async function callGeminiWithDeadline(params: {
         break;
       }
 
-      const json = (await response.json()) as {
+      let json: {
         candidates?: Array<{
+          finishReason?: string;
           content?: { parts?: Array<{ text?: string }> };
         }>;
+        usageMetadata?: {
+          promptTokenCount?: number;
+          candidatesTokenCount?: number;
+          thoughtsTokenCount?: number;
+          totalTokenCount?: number;
+        };
       };
-
-      const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) {
-        throw new GeminiParseError(
-          "Hasil pembacaan foto kosong. Coba ambil foto ulang yang lebih terang dan fokus.",
-          "EMPTY_GEMINI_RESPONSE",
-          400,
+      try {
+        json = (await response.json()) as typeof json;
+      } catch {
+        console.warn(
+          `[Gemini Vision] Model ${cleanModel} mengembalikan body non-JSON, lanjut fallback.`,
         );
+        sawInvalidOutput = true;
+        break;
+      }
+
+      const candidate = json.candidates?.[0];
+      const rawText = candidate?.content?.parts?.find((part) => typeof part.text === "string")?.text;
+      if (!rawText) {
+        console.warn(
+          `[Gemini Vision] Model ${cleanModel} mengembalikan respons kosong (finishReason=${candidate?.finishReason ?? "unknown"}), lanjut fallback.`,
+        );
+        sawInvalidOutput = true;
+        break;
       }
 
       let parsedJson: unknown;
       try {
         parsedJson = JSON.parse(rawText);
       } catch {
-        throw new GeminiParseError(
-          "Format hasil pembacaan foto tidak sesuai. Silakan coba foto ulang.",
-          "INVALID_GEMINI_JSON",
-          400,
+        console.warn(
+          `[Gemini Vision] Model ${cleanModel} mengembalikan JSON terpotong/korup (finishReason=${candidate?.finishReason ?? "unknown"}), lanjut fallback.`,
         );
+        sawInvalidOutput = true;
+        break;
       }
 
-      const validated = GeminiScheduleParseSchema.safeParse(parsedJson);
+      const validated = CompactGeminiResponseSchema.safeParse(parsedJson);
       if (!validated.success) {
-        throw new GeminiParseError(
-          "Data jadwal dari foto belum lengkap. Coba foto lebih dekat agar tabel terbaca jelas.",
-          "INCOMPLETE_GEMINI_DATA",
-          400,
+        console.warn(
+          `[Gemini Vision] Model ${cleanModel} tidak sesuai skema OCR, lanjut fallback.`,
         );
+        sawInvalidOutput = true;
+        break;
       }
 
-      console.info(
-        `[Gemini Vision] Berhasil memakai model ${cleanModel} (percobaan ${attempt}, HTTP ${response.status}).`,
-      );
-      return { result: validated.data, modelUsed: cleanModel };
+      const usage: SingleCallUsage = {
+        promptTokens: json.usageMetadata?.promptTokenCount ?? 0,
+        outputTokens: json.usageMetadata?.candidatesTokenCount ?? 0,
+        thinkingTokens: json.usageMetadata?.thoughtsTokenCount ?? 0,
+        totalTokens: json.usageMetadata?.totalTokenCount ?? 0,
+      };
+
+      return {
+        result: expandCompactGeminiResult(validated.data),
+        modelUsed: cleanModel,
+        usage,
+        apiCalls,
+      };
     }
   }
 
-  if (sawRateLimit && !sawBusyOrTimeout) {
+  if (sawRateLimit && !sawBusyOrTimeout && !sawInvalidOutput) {
     throw new GeminiParseError(
       "Permintaan sedang terlalu banyak. Tunggu sebentar lalu coba lagi ya.",
       "RATE_LIMITED",
       429,
+    );
+  }
+
+  if (sawInvalidOutput && !sawBusyOrTimeout && !sawRateLimit) {
+    throw new GeminiParseError(
+      "Hasil pembacaan foto belum valid atau tidak lengkap. Coba foto ulang yang lebih terang dan fokus.",
+      "INVALID_GEMINI_JSON",
+      400,
     );
   }
 
@@ -719,7 +928,11 @@ export async function parseScheduleImagesWithGemini(params: {
   images: Array<{ mimeType: string; base64Data: string }>;
   profile: ScheduleProfile;
   targetMonth?: string;
-}): Promise<{ results: GeminiScheduleParseResult[]; usedLiteFallback: boolean }> {
+}): Promise<{
+  results: GeminiScheduleParseResult[];
+  usedLiteFallback: boolean;
+  usage: GeminiUsageStats;
+}> {
   const { apiKey, candidateModels } = getGeminiConfig();
   if (!apiKey) {
     throw new GeminiParseError(
@@ -750,6 +963,34 @@ export async function parseScheduleImagesWithGemini(params: {
       ? getDaysInYyyyMm(params.targetMonth)
       : 30;
 
+  const usage: GeminiUsageStats = {
+    promptTokens: 0,
+    outputTokens: 0,
+    thinkingTokens: 0,
+    totalTokens: 0,
+    apiCalls: 0,
+    modelsUsed: [],
+  };
+
+  const recordUsage = (pass: {
+    modelUsed: string;
+    usage: SingleCallUsage;
+    apiCalls: number;
+  }) => {
+    usage.promptTokens += pass.usage.promptTokens;
+    usage.outputTokens += pass.usage.outputTokens;
+    usage.thinkingTokens += pass.usage.thinkingTokens;
+    usage.totalTokens += pass.usage.totalTokens;
+    usage.apiCalls += pass.apiCalls;
+    if (!usage.modelsUsed.includes(pass.modelUsed)) {
+      usage.modelsUsed.push(pass.modelUsed);
+    }
+  };
+
+  for (const pass of initialPasses) {
+    recordUsage(pass);
+  }
+
   let usedLiteFallback = initialPasses.some((p) => isLiteModel(p.modelUsed));
   const finalResults: GeminiScheduleParseResult[] = [];
 
@@ -762,20 +1003,23 @@ export async function parseScheduleImagesWithGemini(params: {
     let chosen = pass1.result;
     let chosenModel = pass1.modelUsed;
     let didSelfCorrect = false;
-    let finalAnomalies = anomalies1;
     let nameCheck = scoreNameMatch(chosen.matchedRowName, params.profile, chosen.matchedRowNip);
 
-    // Kasus A: AI salah pilih baris (atau tidak ketemu), tapi target sebenarnya ada di detectedRoster -> Targeted Self-Correction
-    if ((!chosen.matchedRowFound || !nameCheck.matched) && chosen.detectedRoster.length > 0) {
-      const rosterMatch = findBestRosterMatch(chosen.detectedRoster, params.profile);
-      if (rosterMatch && deadlineMs - Date.now() >= 16_000) {
-        didSelfCorrect = true;
-        const targetedInstruction = [
-          `Pada pembacaan sebelumnya kamu salah memilih baris "${chosen.matchedRowName ?? "(tidak terbaca)"}".`,
-          `Berdasarkan daftar baris yang terbaca di foto, target sebenarnya ada di baris NO ${rosterMatch.entry.rowNumber} bernama "${rosterMatch.entry.name}".`,
-          `Baca ulang HANYA baris NO ${rosterMatch.entry.rowNumber} dari tanggal 1 sampai tanggal terakhir.`,
-        ].join(" ");
+    // Kasus A: AI salah pilih baris atau belum ketemu -> Targeted Self-Correction (maks 1x)
+    if ((!chosen.matchedRowFound || !nameCheck.matched) && deadlineMs - Date.now() >= 16_000) {
+      const rosterMatch =
+        chosen.detectedRoster.length > 0
+          ? findBestRosterMatch(chosen.detectedRoster, params.profile)
+          : null;
 
+      const targetedInstruction = rosterMatch
+        ? `Baris sebelumnya salah. Target sebenarnya ada di NO ${rosterMatch.entry.rowNumber} ("${rosterMatch.entry.name}"). Baca ulang HANYA baris NO ${rosterMatch.entry.rowNumber} tgl 1..${expectedDaysCount}.`
+        : chosen.matchedRowFound && !nameCheck.matched
+          ? `Baris "${chosen.matchedRowName ?? "?"}" BUKAN target. Cari ulang nama target di seluruh tabel; jika tidak ada, set f=false, s=[], dan isi c=[{r,n}].`
+          : null;
+
+      if (targetedInstruction) {
+        didSelfCorrect = true;
         try {
           const correctionModels = [
             pass1.modelUsed,
@@ -793,6 +1037,7 @@ export async function parseScheduleImagesWithGemini(params: {
             ),
             deadlineMs,
           });
+          recordUsage(passTargeted);
           if (isLiteModel(passTargeted.modelUsed)) {
             usedLiteFallback = true;
           }
@@ -805,7 +1050,6 @@ export async function parseScheduleImagesWithGemini(params: {
             chosen = passTargeted.result;
             chosenModel = passTargeted.modelUsed;
             nameCheck = targetedCheck;
-            finalAnomalies = detectExtractionAnomalies(chosen, expectedForImage);
           }
         } catch (err) {
           console.warn(
@@ -816,7 +1060,7 @@ export async function parseScheduleImagesWithGemini(params: {
       }
     }
 
-    // Auto Self-Correction Pass untuk Σ Libur / loop (maksimal 1x jika sisa budget waktu >= 18 detik)
+    // Kasus B: Auto Self-Correction Pass untuk Σ Libur / loop (maksimal 1x jika sisa budget waktu >= 18 detik)
     if (
       !didSelfCorrect &&
       params.images.length === 1 &&
@@ -827,10 +1071,8 @@ export async function parseScheduleImagesWithGemini(params: {
     ) {
       didSelfCorrect = true;
       const correctionInstruction = [
-        `Pembacaan sebelumnya menghasilkan ${anomalies1.countL} hari L dengan urutan "${pass1.result.rawShiftSequence}" (${anomalies1.reasons.join("; ")}),`,
-        `padahal kolom Σ Libur di baris nomor ${pass1.result.matchedRowNumber ?? "?"} tertulis ${pass1.result.reportedOffTotal ?? "tidak terbaca"}.`,
-        `Baca ulang secara sangat cermat baris "${pass1.result.matchedRowName ?? params.profile.fullName}"`,
-        `di antara "${pass1.result.neighborRowAboveName ?? "?"}" (atas) dan "${pass1.result.neighborRowBelowName ?? "?"}" (bawah) untuk setiap tanggal 1..${expectedDaysCount}.`,
+        `Pembacaan awal menghasilkan ${anomalies1.countL} L (${anomalies1.reasons.join("; ")}), sedangkan Σ Libur=${pass1.result.reportedOffTotal ?? "?"}.`,
+        `Periksa ulang baris NO ${pass1.result.matchedRowNumber ?? "?"} antara "${pass1.result.neighborRowAboveName ?? "?"}" dan "${pass1.result.neighborRowBelowName ?? "?"}" untuk tgl 1..${expectedDaysCount}.`,
       ].join(" ");
 
       try {
@@ -850,6 +1092,7 @@ export async function parseScheduleImagesWithGemini(params: {
           ),
           deadlineMs,
         });
+        recordUsage(pass2);
 
         if (isLiteModel(pass2.modelUsed)) {
           usedLiteFallback = true;
@@ -866,7 +1109,6 @@ export async function parseScheduleImagesWithGemini(params: {
           chosen = pass2.result;
           chosenModel = pass2.modelUsed;
           nameCheck = pass2NameCheck;
-          finalAnomalies = detectExtractionAnomalies(chosen, expectedForImage);
         }
       } catch (err) {
         console.warn(
@@ -875,20 +1117,6 @@ export async function parseScheduleImagesWithGemini(params: {
         );
       }
     }
-
-    console.info("[Gemini Vision] Extraction summary:", {
-      imageIndex: i,
-      modelUsed: chosenModel,
-      detectedOrientation: chosen.imageOrientation,
-      targetRowNumber: params.profile.rowNumber,
-      matchedRowNumber: chosen.matchedRowNumber,
-      nameMatchScore: nameCheck.score,
-      rosterCount: chosen.detectedRoster.length,
-      countL: finalAnomalies.countL,
-      reportedOffTotal: chosen.reportedOffTotal,
-      didSelfCorrect,
-      anomalies: finalAnomalies.reasons,
-    });
 
     // Kasus C: Anti-Halusinasi Gate — tolak hasil jika nama target sama sekali tidak cocok / tidak ditemukan
     if (!chosen.matchedRowFound || !nameCheck.matched) {
@@ -902,7 +1130,7 @@ export async function parseScheduleImagesWithGemini(params: {
     finalResults.push(chosen);
   }
 
-  return { results: finalResults, usedLiteFallback };
+  return { results: finalResults, usedLiteFallback, usage };
 }
 
 const CONFIDENCE_RANK: Record<"high" | "medium" | "low", number> = {

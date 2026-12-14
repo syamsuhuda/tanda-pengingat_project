@@ -1,17 +1,77 @@
+import crypto from "node:crypto";
 import { handleRouteError, jsonError, jsonOk, withNoStore } from "@/lib/api-helpers";
+import { getGeminiConfig } from "@/lib/env";
+import { getRedis } from "@/lib/redis";
+import { normalizeNipDigits, normalizePersonName } from "@/lib/schedule-matcher";
 import {
   crossValidateAndBuildDraft,
   GeminiParseError,
   parseExcelScheduleBuffer,
+  PARSER_SCHEMA_VERSION,
   parseScheduleImagesWithGemini,
+  type ScheduleDraftResult,
 } from "@/lib/schedule-parser";
-import { computeShiftCounts } from "@/lib/schedule-schema";
+import { computeShiftCounts, type ShiftCountsSummary } from "@/lib/schedule-schema";
 import { getScheduleProfile } from "@/lib/schedule-store";
 import { hasScheduleAccess } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 export const maxDuration = 60;
+
+const PARSE_CACHE_TTL_SECONDS = 20 * 60; // 20 menit
+
+interface CachedImageParsePayload {
+  draft: ScheduleDraftResult;
+  counts: ShiftCountsSummary;
+  modelsUsed: string[];
+}
+
+function buildParseCacheKey(params: {
+  imageBuffers: Array<{ mimeType: string; buffer: Buffer }>;
+  normalizedTargetName: string;
+  normalizedAliases: string[];
+  rowNumber: number | null;
+  normalizedNip: string;
+  targetMonth: string | undefined;
+  activeModelPrimary: string;
+}): string {
+  const hash = crypto.createHash("sha256");
+  hash.update(`schema:${PARSER_SCHEMA_VERSION}\n`);
+  hash.update(`model:${params.activeModelPrimary}\n`);
+  hash.update(`name:${params.normalizedTargetName}\n`);
+  hash.update(`aliases:${params.normalizedAliases.join("|")}\n`);
+  hash.update(`row:${params.rowNumber ?? ""}\n`);
+  hash.update(`nip:${params.normalizedNip}\n`);
+  hash.update(`month:${params.targetMonth ?? ""}\n`);
+  for (const img of params.imageBuffers) {
+    hash.update(`img:${img.mimeType}:${img.buffer.byteLength}:`);
+    hash.update(img.buffer);
+    hash.update("\n");
+  }
+  return `schedule:parse_cache:${hash.digest("hex")}`;
+}
+
+function isTruthyFlag(val: FormDataEntryValue | string | null): boolean {
+  if (typeof val !== "string") return false;
+  const cleaned = val.trim().toLowerCase();
+  return cleaned === "1" || cleaned === "true" || cleaned === "yes";
+}
+
+function parseCachedJson<T>(raw: unknown): T | null {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === "string") {
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      return null;
+    }
+  }
+  if (typeof raw === "object") {
+    return raw as T;
+  }
+  return null;
+}
 
 const ALLOWED_IMAGE_TYPES = new Set([
   "image/jpeg",
@@ -112,18 +172,83 @@ export async function POST(request: Request) {
       }
     }
 
-    const images = await Promise.all(
+    const startedAtMs = Date.now();
+    const requestUrl = new URL(request.url);
+    const bypassCache =
+      isTruthyFlag(formData.get("force")) ||
+      isTruthyFlag(formData.get("bypassCache")) ||
+      isTruthyFlag(requestUrl.searchParams.get("force")) ||
+      isTruthyFlag(requestUrl.searchParams.get("bypassCache"));
+
+    const imageBuffers = await Promise.all(
       files.map(async (file) => {
         const arrayBuf = await file.arrayBuffer();
-        const base64Data = Buffer.from(arrayBuf).toString("base64");
+        const buffer = Buffer.from(arrayBuf);
         return {
           mimeType: file.type === "image/jpg" ? "image/jpeg" : file.type,
-          base64Data,
+          buffer,
         };
       }),
     );
 
-    const { results: parsedImages, usedLiteFallback } = await parseScheduleImagesWithGemini({
+    const { model: activeModelPrimary } = getGeminiConfig();
+    const cacheKey = buildParseCacheKey({
+      imageBuffers,
+      normalizedTargetName: normalizePersonName(profile.fullName),
+      normalizedAliases: profile.aliases
+        .map((alias) => normalizePersonName(alias))
+        .filter((alias) => alias.length > 0)
+        .sort(),
+      rowNumber: profile.rowNumber ?? null,
+      normalizedNip: normalizeNipDigits(profile.nip),
+      targetMonth,
+      activeModelPrimary,
+    });
+
+    if (!bypassCache) {
+      try {
+        const redis = getRedis();
+        const rawCached = await redis.get<unknown>(cacheKey);
+        const cached = parseCachedJson<CachedImageParsePayload>(rawCached);
+        if (cached && cached.draft && Array.isArray(cached.draft.days) && cached.counts) {
+          console.info("[Schedule OCR]", {
+            cacheHit: true,
+            modelsUsed: cached.modelsUsed ?? [activeModelPrimary],
+            durationMs: Date.now() - startedAtMs,
+            imageCount: imageBuffers.length,
+            totalKb: Math.round(totalSize / 1024),
+            promptTokens: 0,
+            outputTokens: 0,
+            thinkingTokens: 0,
+            totalTokens: 0,
+          });
+
+          return withNoStore(
+            jsonOk("Foto jadwal berhasil dibaca. Silakan periksa kembali sebelum disimpan.", {
+              sourceType: "image",
+              draft: cached.draft,
+              counts: cached.counts,
+            }),
+          );
+        }
+      } catch (cacheReadError) {
+        console.warn(
+          "[Schedule OCR] Gagal membaca cache parse Redis:",
+          cacheReadError instanceof Error ? cacheReadError.message : "unknown",
+        );
+      }
+    }
+
+    const images = imageBuffers.map((item) => ({
+      mimeType: item.mimeType,
+      base64Data: item.buffer.toString("base64"),
+    }));
+
+    const {
+      results: parsedImages,
+      usedLiteFallback,
+      usage,
+    } = await parseScheduleImagesWithGemini({
       images,
       profile,
       targetMonth,
@@ -136,11 +261,48 @@ export async function POST(request: Request) {
       usedLiteFallback,
     });
 
+    const counts = computeShiftCounts(draft.days);
+
+    if (draft.matchedRowFound) {
+      try {
+        const redis = getRedis();
+        const cachePayload: CachedImageParsePayload = {
+          draft,
+          counts,
+          modelsUsed: usage.modelsUsed,
+        };
+        await redis.set(cacheKey, JSON.stringify(cachePayload), {
+          ex: PARSE_CACHE_TTL_SECONDS,
+        });
+      } catch (cacheWriteError) {
+        console.warn(
+          "[Schedule OCR] Gagal menyimpan cache parse Redis:",
+          cacheWriteError instanceof Error ? cacheWriteError.message : "unknown",
+        );
+      }
+    }
+
+    console.info("[Schedule OCR]", {
+      cacheHit: false,
+      bypassCache,
+      modelsUsed: usage.modelsUsed,
+      apiCalls: usage.apiCalls,
+      durationMs: Date.now() - startedAtMs,
+      imageCount: images.length,
+      totalKb: Math.round(totalSize / 1024),
+      promptTokens: usage.promptTokens,
+      outputTokens: usage.outputTokens,
+      thinkingTokens: usage.thinkingTokens,
+      totalTokens: usage.totalTokens,
+      flaggedDaysCount: draft.flaggedDays.length,
+      warningsCount: draft.warnings.length,
+    });
+
     return withNoStore(
       jsonOk("Foto jadwal berhasil dibaca. Silakan periksa kembali sebelum disimpan.", {
         sourceType: "image",
         draft,
-        counts: computeShiftCounts(draft.days),
+        counts,
       }),
     );
   } catch (error) {

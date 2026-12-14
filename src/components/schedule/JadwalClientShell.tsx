@@ -546,7 +546,7 @@ export function JadwalClientShell({
     setSelectedDayNum(null);
 
     try {
-      const maxLongestEdgePx = stagedPhotos.length === 1 ? 2800 : 2200;
+      const maxLongestEdgePx = stagedPhotos.length === 1 ? 2048 : 1800;
       const preparedFiles = await Promise.all(
         stagedPhotos.map((item) =>
           compressScheduleFileForUpload(item.file, {

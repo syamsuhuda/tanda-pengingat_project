@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+const DEFAULT_GEMINI_PRIMARY_MODEL = "gemini-4-neon";
+const DEFAULT_GEMINI_FALLBACK_MODELS = "gemini-4-hydrogen,gemini-3.8-flash";
+
 const envSchema = z.object({
   GMAIL_USER: z.string().trim().email("GMAIL_USER harus berupa alamat email valid"),
   // Google menampilkan App Password dalam blok spasi 4x4; hapus spasi agar SMTP selalu konsisten.
@@ -51,12 +54,12 @@ const envSchema = z.object({
     .transform((value) => value.replace(/^models\//i, ""))
     .pipe(z.string().min(1))
     .optional()
-    .default("gemini-4-hydrogen"),
+    .default(DEFAULT_GEMINI_PRIMARY_MODEL),
   GEMINI_FALLBACK_MODELS: z
     .string()
     .trim()
     .optional()
-    .default("gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite"),
+    .default(DEFAULT_GEMINI_FALLBACK_MODELS),
   WA_WEBHOOK_SECRET: z
     .string()
     .trim()
@@ -109,10 +112,9 @@ export function getEnv(): ServerEnv {
     APP_URL: process.env.APP_URL,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
     GEMINI_MODEL:
-      process.env.GEMINI_MODEL?.trim().replace(/^models\//i, "") || "gemini-4-hydrogen",
+      process.env.GEMINI_MODEL?.trim().replace(/^models\//i, "") || DEFAULT_GEMINI_PRIMARY_MODEL,
     GEMINI_FALLBACK_MODELS:
-      process.env.GEMINI_FALLBACK_MODELS?.trim() ||
-      "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite",
+      process.env.GEMINI_FALLBACK_MODELS?.trim() || DEFAULT_GEMINI_FALLBACK_MODELS,
     WA_WEBHOOK_SECRET: process.env.WA_WEBHOOK_SECRET,
     WA_OWNER_PHONE: process.env.WA_OWNER_PHONE,
   });
@@ -153,9 +155,6 @@ export function getAppBaseUrl(requestOrigin?: string): string {
 
   return "http://localhost:3000";
 }
-
-const DEFAULT_GEMINI_PRIMARY_MODEL = "gemini-4-hydrogen";
-const DEFAULT_GEMINI_FALLBACK_MODELS = "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite";
 
 function normalizeGeminiModelName(raw: string): string {
   return raw.trim().replace(/^models\//i, "").trim();
